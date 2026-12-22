@@ -38,7 +38,7 @@ Models are scaled to the listed size and should face +Z.
 The sample catalog is 35 made-up pieces with our own models. See them all at `/catalog-sheet.html` (`?type=sofa,bed` for a
 close-up, `?turn=180` for the backs). Change a shape in `tools/models/pieces.mjs`, then `npm run models` rebuilds the GLBs
 and `catalog.json`. Wood grain and fabric are added by `web/models/finish.js`, from the finish name on each material.
-After a change to a model run `node tools/make-cards.mjs`, which draws the catalog's pictures again (35 files, about 380 KB).
+After a change to a model run `node tools/make-cards.mjs`, which draws the catalog's pictures again (35 files, about 360 KB).
 The boucle, weave, leather and ash textures come from `tools/make-textures.mjs` (needs ffmpeg).
 
 Furniture found by a scan has no model of its own, so 3D shows the closest shape, stretched to the scanned size. Fixtures

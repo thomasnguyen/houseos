@@ -5,7 +5,7 @@
 // In the showroom, by the name or sku of a piece: {pick: name} taps it, {carry: [name, dx, dz, ms]} drags it that many metres and
 // lets go; {carry: [..., "hold"]} keeps it in the hand.
 // "block": a pattern of addresses that fail to load, for pictures of what happens then.
-// "film": seconds → also saves <name>-strip.jpg, frames read left to right, for anything that moves. "play": steps that run while the film does. "clip": [x, y, w, h], the part of the page to film.
+// "film": seconds → also saves <name>-strip.jpg, frames read left to right, for anything that moves. "play": steps that run while the film does. "clip": [x, y, w, h], the part of the page to film. "every": n → every nth frame, six across, for a move that is over in a moment.
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -57,8 +57,8 @@ try {
         const dir = mkdtempSync(join(tmpdir(), 'film-')), end = Date.now() + s.film * 1000
         let n = 0; const playing = run(s.play)
         while (Date.now() < end) await page.screenshot({ path: join(dir, `${String(n++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 80, ...(s.clip ? { clip: { x: s.clip[0], y: s.clip[1], width: s.clip[2], height: s.clip[3] } } : {}) })
-        await playing; if (s.clip) console.log(`${s.name}: ${n} frames in ${s.film} s`); const pick = Math.max(1, Math.floor(n / 12))
-        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, '%04d.jpg'), '-vf', `select=not(mod(n\\,${pick})),scale=640:-1,tile=3x4`, '-frames:v', '1', join(out, `${s.name}-strip.jpg`)])
+        await playing; if (s.clip) console.log(`${s.name}: ${n} frames in ${s.film} s`); const pick = s.every ?? Math.max(1, Math.floor(n / 12)), cols = s.every ? 6 : 3, rows = s.every ? Math.ceil(n / pick / cols) : 4
+        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, '%04d.jpg'), '-vf', `select=not(mod(n\\,${pick})),scale=${s.every ? 340 : 640}:-1,tile=${cols}x${rows}`, '-frames:v', '1', join(out, `${s.name}-strip.jpg`)])
       }
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (wide > 1) bad.push(`${s.name}: page scrolls sideways by ${wide}px`)

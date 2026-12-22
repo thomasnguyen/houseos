@@ -587,9 +587,9 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   function yoursFor(room, id) { const i = room.items.find(i => i.id === id), m = i && i.mine; if (!m) return null; if (m.at === stood(i)) { const g = group(room, id, true); if (!fitter(room, g)(m.item)) return clone(m.item); } return inSpot(room, id, m.item); }
   // Catalog pieces of the same type that fit this spot, cheapest first, each where it would stand.
   function fits(room, id, catalog) {
-    const i = room.items.find(i => i.id === id), same = catalog.filter(c => c.type === i.type), list = [];
-    same.forEach(c => { if (c.sku === i.sku) return; const at = inSpot(room, id, asItem(c)); if (at) list.push(at); }); const has = same.some(c => c.sku === i.sku);
-    return { here: i, mine: yoursFor(room, id), list: list.sort((a, b) => a.price - b.price), fit: list.length + (has ? 1 : 0), all: same.length };
+    const i = room.items.find(i => i.id === id), same = catalog.filter(c => c.type === i.type), list = []; let cut = 0; // cut: they fit, but would block a door or the way to something
+    same.forEach(c => { if (c.sku === i.sku) return; const at = inSpot(room, id, asItem(c)); if (at && !swapPiece(room, id, at).why) list.push(at); else if (at) cut++; }); const has = same.some(c => c.sku === i.sku);
+    return { here: i, mine: yoursFor(room, id), list: list.sort((a, b) => a.price - b.price), fit: list.length + (has ? 1 : 0), all: same.length, cut };
   }
   function swapPiece(room, id, it) {
     const g = group(room, id, true), old = g.base, next = clone(it), m = old.sku ? old.mine : { item: old, at: null }; delete next.mine;

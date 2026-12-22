@@ -11,7 +11,7 @@ let house = null, view = null, theme = { dots: {}, dot: '#ffb456' };
 const hands = () => view && view.arranger; // each house's view has an arranger of its own: what is selected, tried and undoable there
 const start = createStart({ phone, panel, draw: () => house && draw(), show: (h, v) => { hands()?.leave(); house = h; view = v; }, house: () => house, view: () => view });
 // what a room's list shows: its pieces, then the lights that belong to it. The laptops are dressing and are not listed.
-const listed = (r) => [...r.items, ...r.fittings.filter((f) => f.kind !== 'laptop')], counted = (r) => listed(r).filter((i) => !i.added).length, whose = (i) => (i.added ? 'added' : 'yours'), // a ceiling light we put in a scan is listed, tagged and not counted
+const listed = (r) => [...r.items, ...r.fittings.filter((f) => f.kind !== 'laptop')], counted = (r) => listed(r).filter((i) => !i.added).length, tally = (r, count) => { const n = listed(r).length - counted(r); return count(counted(r), 'piece') + (n ? ` · ${n} added` : ''); }, whose = (i) => (i.added ? 'added' : 'yours'), // a ceiling light we put in a scan is listed, tagged and not counted
   fixed = (i) => i.type === 'fixture' || /^(pendant|hood|mirror)$/.test(i.kind || '');
 const at = () => { const f = view ? view.focus : { level: 'house', floor: null, room: null }, floor = f.floor == null ? null : house.floors[f.floor]; return { level: f.level, floor, k: f.floor, room: floor && f.room ? floor.rooms.find((r) => r.id === f.room) : null }; };
 
@@ -20,12 +20,12 @@ function draw() {
   const { level, floor, k, room } = at(), rooms = C.roomsOf(house), sum = (l) => l.reduce((s, r) => s + area(r), 0).toFixed(0), count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   body.classList.remove('lv-house', 'lv-floor', 'lv-room'); body.classList.add('lv-' + level);
   $('#title').textContent = room ? room.name : floor ? floor.name : start.name();
-  $('#sub').textContent = room ? `${area(room).toFixed(1)} m² · ${count(counted(room), 'piece')}` : floor ? `${count(floor.rooms.length, 'room')} · ${sum(floor.rooms)} m²` : `${count(house.floors.length, 'floor')} · ${count(rooms.length, 'room')} · ${sum(rooms)} m²`;
+  $('#sub').textContent = room ? `${area(room).toFixed(1)} m² · ${tally(room, count)}` : floor ? `${count(floor.rooms.length, 'room')} · ${sum(floor.rooms)} m²` : `${count(house.floors.length, 'floor')} · ${count(rooms.length, 'room')} · ${sum(rooms)} m²`;
   const dot = (r) => `<i class="dot" style="--c:${start.dot(theme, r)}"></i>`, here = (r) => (room === r ? 'aria-current="true"' : ''), floors = house.floors.map((f, n) => ({ f, n })).reverse();
   const row = (r) => `<li><button class="room" data-room="${esc(r.id)}">${dot(r)}<b>${esc(r.name)}</b><span>${area(r).toFixed(1)} m²</span></button></li>`, cost = (i) => (i.sku ? `<span class="new">${money(i.price)}</span>` : `<span class="mine">${whose(i)}</span>`);
   const piece = !!hands()?.on; $('#list').scrollTop = 0;
   if (!piece) $('#list').innerHTML = room
-    ? (counted(room) ? '' : '<p class="note">Nothing here yet. Ask for a change and the room gets furnished from the sample catalog.</p>') + (listed(room).length ? `<div class="floor">In this room <span>${count(counted(room), 'piece')}</span></div><ul class="rooms">${listed(room).map((i) => `<li><div class="room piece"><b>${esc(i.name)}<small>${i.w.toFixed(2)} × ${i.d.toFixed(2)} m${fixed(i) ? ' · fixed' : ''}</small></b>${cost(i)}</div></li>`).join('')}</ul>` : '')
+    ? (counted(room) ? '' : '<p class="note">Nothing here yet. Ask for a change and the room gets furnished from the sample catalog.</p>') + (listed(room).length ? `<div class="floor">In this room <span>${tally(room, count)}</span></div><ul class="rooms">${listed(room).map((i) => `<li><div class="room piece"><b>${esc(i.name)}<small>${i.w.toFixed(2)} × ${i.d.toFixed(2)} m${fixed(i) ? ' · fixed' : ''}</small></b>${cost(i)}</div></li>`).join('')}</ul>` : '')
     : floors.map(({ f, n }) => `<button class="floor" data-floor="${n}">${esc(f.name)} <span>${count(f.rooms.length, 'room')}</span></button><ul class="rooms">${f.rooms.map(row).join('')}</ul>`).join('');
   // phone: one row of places to go, and at room level a second row with the room's pieces
   $('#chips').innerHTML = floor ? floor.rooms.map((r) => `<button class="chip" data-room="${esc(r.id)}" ${here(r)}>${dot(r)}${esc(r.name)}</button>`).join('') : floors.map(({ f, n }) => `<button class="chip" data-floor="${n}" aria-label="${esc(f.name)}, ${count(f.rooms.length, 'room')}"><i class="dot" style="--c:${theme.dot}"></i>${esc(f.name)} · ${f.rooms.length}</button>`).join('');

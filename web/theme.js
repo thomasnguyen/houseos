@@ -48,6 +48,6 @@ export const theme = {
   post: { vignette: .3, bloom: 1.1, bloomThr: .9, grain: .035 },
   // the light under one piece (docs/design/05-arrange.md): cream when it is yours to move, amber while it is new, night with a red rim where it can't go
   // `no` is the light that comes out as --no (#ff6b5e) on screen: put in as it is, the tone curve turns it pale pink
-  piece: { light: '#f4ead9', amber: '#ffb456', no: [1.2, -.05, -.03], gain: .9, amberGain: 1, locked: .45, flash: 1.5, rim: .04, lift: .08, drop: .35 },
+  piece: { light: '#f4ead9', amber: '#ffb456', no: [1.2, -.05, -.03], gain: .9, amberGain: 1.35, locked: .45, flash: 1.5, rim: .04, lift: .08, drop: .35 },
   roomTagY: 1.5, focusDim: .08, focusNight: .6, smallRoom: 10, liftAbove: 11, settleFade: 280, motion: { travel: 900, walls: 250 },
 };

@@ -19,7 +19,7 @@ export function createArranger({ view, house, catalog, look, draw: drawPanel, mo
   function say(text, cls = 'no', ms = 2400) { clearTimeout(note?.timer); if (note?.text === text && !ms) return; note = text ? { text, cls, timer: ms ? setTimeout(() => { note = null; sub(); }, ms) : 0 } : null; sub(); }
   function sub() {
     const i = item(), el = $('#sub'); if (!i) return; const fixed = !C.movable(i), was = el.textContent;
-    el.className = note ? `${note.cls} long` : fixed ? 'long' : ''; if (note) el.textContent = note.text; else if (fixed) el.textContent = i.added ? 'We added this light. It stays where it is.' : 'Part of the house. It stays where it is.'; else el.innerHTML = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m · ${i.sku ? `<span class="new">${money(i.price)}</span>` : 'yours'}`;
+    el.className = note ? `${note.cls} long` : fixed ? 'long' : ''; if (note) el.textContent = note.text; else if (fixed) el.textContent = i.added ? 'We added this light. It stays where it is.' : 'Part of the house. It stays where it is.'; else el.innerHTML = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m · ${i.sku ? `<span class="new">${money(i.price)}</span>` : 'yours'}${C.group(room(), i.id).fittings.some((f) => f.kind !== 'laptop') ? ' · carries its lamp' : ''}`;
     if (el.textContent !== was && !still) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
   }
   const lockedNote = (i) => say(`The ${C.inWords(i.name)} is locked. Unlock it to move it.`, 'soft');
@@ -62,15 +62,16 @@ export function createArranger({ view, house, catalog, look, draw: drawPanel, mo
   function lock() { const i = item(); if (!i || hand || busy || !C.movable(i)) return; if (trying) keep(); i.locked = !i.locked; say(null); mark(); draw(); }
   function keep() { if (!trying) return; trying = null; const d = $('#diff'); if (d.textContent && !still) { d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }).finished.finally(() => draw()); d.dataset.leaving = '1'; } mark(); draw(); }
   // Show `next` where the selected piece was. The model is in before anything changes, so a file that fails changes nothing.
-  async function change(r, from, next, out, step) {
+  async function change(r, from, next, out, step, wanted = () => true) {
     busy = true; try { await view.ready(next, r); } catch (e) { console.warn(e); busy = false; say(`That one didn't load. The ${word(inRoom(r, from).type)} stays.`); return false; }
+    if (!wanted()) { busy = false; draw(); return false; } // the visitor let go of the piece or left the room while the model was on its way
     step(); if (sel === from) sel = next.id; const l = inRoom(r, next.id); view.swap(from, l, light(l)); busy = false; return true;
   }
   async function tryOne(key) {
     const i = item(), r = room(), next = offer && [offer.mine, ...offer.list].find((o) => o && (o.sku || o.id) === key); if (!i || !next || busy || hand || blocked.has(key)) return; const l = lockedOne(r, i.id); if (l) return lockedNote(l);
     if (trying && next.id === trying.old.id) return putBack();
     const out = C.swapPiece(r, i.id, next); if (out.why) { blocked.add(key); say(out.why.kind === 'path' ? C.reason(near(), r, out.why, next).replace('That would', 'That one would') : C.reason(near(), r, out.why, next)); return draw(); }
-    if (await change(r, i.id, next, out, () => { if (sel === i.id) trying ??= { old: C.clone(i), before: C.holds(r) }; commit(r, out.room, i.id, next.id); })) { say(null); draw(); warm(); }
+    if (await change(r, i.id, next, out, () => { if (sel === i.id) trying ??= { old: C.clone(i), before: C.holds(r) }; commit(r, out.room, i.id, next.id); }, () => sel === i.id)) { say(null); draw(); warm(); }
   }
   async function putBack() { const i = item(), r = room(), t = trying; if (!t || busy) return; if (await change(r, i.id, t.old, null, () => { trying = null; commit(r, C.restore(r, t.before), i.id, t.old.id); })) { say(null); draw(); warm(); } }
   async function step(way) {
@@ -86,7 +87,7 @@ export function createArranger({ view, house, catalog, look, draw: drawPanel, mo
   function card(i, r, here) { // one node per piece, kept: a picture is asked for once and never flickers
     const key = i.sku || i.id; let li = cards.get(key);
     if (!li) { li = document.createElement('li'); li.innerHTML = `<button class="card" data-act="try" data-key="${esc(key)}" style="--c:${esc(i.color || '#b9aea4')}"><span class="pic"><img alt="" hidden></span><b></b><span class="line"><span class="size"></span>${i.sku ? `<span class="new">${money(i.price)}</span>` : '<span class="mine">yours</span>'}</span></button>`; cards.set(key, li); const img = li.querySelector('img'); img.loading = i.sku ? 'eager' : 'auto'; img.onload = () => { img.hidden = false; }; if (i.sku) img.src = `cards/${encodeURIComponent(i.sku.toLowerCase())}.jpg`; else picture(i, r, img); }
-    const b = li.firstChild; b.querySelector('b').textContent = i.name; b.querySelector('.size').textContent = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m`; const tag = b.querySelector('i'); if (here && !tag) b.insertAdjacentHTML('beforeend', '<i>In the room</i>'); else if (!here && tag) tag.remove();
+    const b = li.firstChild; b.title = i.name; { const [name, ...tint] = i.name.split(','); b.querySelector('b').innerHTML = `${esc(name)}${tint.length ? `<span class="tint">,${esc(tint.join(','))}</span>` : ''}`; } // on a phone the colour is left to the picture b.querySelector('.size').textContent = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m`; const tag = b.querySelector('i'); if (here && !tag) b.insertAdjacentHTML('beforeend', '<i>In the room</i>'); else if (!here && tag) tag.remove();
     if (here) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); return li;
   }
   function paint(r) {
@@ -94,11 +95,11 @@ export function createArranger({ view, house, catalog, look, draw: drawPanel, mo
     const i = r && inRoom(r, sel), on = !!i; if (!on) { sel = null; shown = null; } body.classList.toggle('lv-piece', on); body.classList.toggle('trying', !!trying); $('#toroom').hidden = $('#toroom-sep').hidden = !on; const acts = $('#acts'), fits = $('#fits'), no = $('#nofit'), diff = $('#diff');
     if (trying || !diff.dataset.leaving) { const n = trying && on ? price(i) - price(trying.old) : 0; diff.textContent = n ? `${n > 0 ? '+' : '−'}${money(Math.abs(n))}` : ''; } if (!trying) delete diff.dataset.leaving;
     acts.hidden = fits.hidden = no.hidden = true; no.className = 'nofit'; fits.className = 'fits'; if (!on) { $('#sub').className = ''; return; }
-    $('#title').textContent = i.name; $('#toroom').textContent = r.name; sub(); const list = $('#list'); if (!C.movable(i)) { list.replaceChildren(); return; }
+    $('#title').textContent = phone() && i.sku ? i.name.split(',')[0] : i.name; $('#toroom').textContent = r.name; sub(); const list = $('#list'); if (!C.movable(i)) { list.replaceChildren(); return; }
     const isLocked = !!lockedOne(r, i.id); acts.hidden = false;
     acts.innerHTML = trying ? `<button class="pill main" data-act="keep">Keep it</button><button class="pill" data-act="back">Put the ${word(trying.old.type)} back</button>` : `<button class="pill" data-act="turn" aria-disabled="${isLocked}">${svg('turn')}Turn</button><button class="pill" data-act="lock" aria-pressed="${!!i.locked}">${svg(i.locked ? 'locked' : 'lock')}${i.locked ? 'Locked' : 'Lock'}</button>`;
     if (hand) { fits.hidden = false; if (!fits.innerHTML || shown !== sel) { offer = C.fits(r, sel, catalog); } else return; }
-    offer ??= C.fits(r, sel, catalog); const { mine, list: rest, fit, all } = offer, left = all - fit, big = (n) => `${n} more ${n === 1 ? 'is' : 'are'} too big for this spot.`, more = [mine, ...rest].filter(Boolean).slice(0, 11);
+    offer ??= C.fits(r, sel, catalog); const { mine, list: rest, fit, all } = offer, left = all - fit, big = (n) => (offer.cut ? `${n} more ${n === 1 ? "doesn't" : "don't"} fit this spot.` : `${n} more ${n === 1 ? 'is' : 'are'} too big for this spot.`), more = [mine, ...rest].filter(Boolean).slice(0, 11);
     fits.hidden = false; if (isLocked) { fits.className = 'fits said'; fits.textContent = 'Unlock it to move or swap it.'; } else fits.innerHTML = `Things that fit here <span>${fit} of ${all} ${words(i.type, all)}</span>`;
     if (!more.length) { list.replaceChildren(); no.hidden = false; no.className = 'nofit only'; no.textContent = i.sku ? `Only this one fits here.${left ? ' ' + big(left) : ''}` : `Nothing else in the sample catalog fits this spot. Move the ${word(i.type)} somewhere roomier and look again.`; shown = sel; return; }
     if (left) { no.hidden = false; no.textContent = big(left); }

@@ -43,7 +43,7 @@ async function chat(messages, { images = [], ms = 120000, schema, use } = {}) {
       const oss = model.includes('gpt-oss'); // it thinks before it answers, and a system line is the only way to ask it to be brief through the proxy
       r = await fetch(PROXY.url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + PROXY.token }, body: JSON.stringify({ model, max_tokens: 8000, temperature: .2, messages: turns(oss ? [{ role: 'system', content: 'Reasoning: low' }, ...messages] : messages), ...(schema && !oss ? { response_format: { type: 'json_schema', json_schema: { name: 'answer', schema } } } : {}) }), signal: AbortSignal.timeout(ms) });
     }
-    j = await r.json().catch(e => { if (e.name === 'TimeoutError') throw e; return {}; });
+    j = (await r.json().catch(e => { if (e.name === 'TimeoutError') throw e; return {}; })) || {}; // a body of `null` is valid JSON
   } catch (e) { note(e.name === 'TimeoutError' ? 'timed out' : `not reached ${kind(e)}`); throw e.name === 'TimeoutError' ? fail(504, 'timeout', 'The AI took too long to answer. Try again.') : fail(502, 'offline', 'The AI can’t be reached right now. Check the internet connection and try again.'); }
   if (!r.ok) { // the reason stays short and is never passed on: it comes from outside
     const why = String((j.error && j.error.message) || ''); note(`error ${r.status}${type(j)}`);
