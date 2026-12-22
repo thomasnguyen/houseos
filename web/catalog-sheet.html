@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Catalog contact sheet</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- Every catalog piece from its GLB, one scale, all facing front. ?type=sofa,armchair for a close-up, ?turn=180 to see the backs. -->
+<!-- Every catalog piece from its GLB, one scale, all facing front. ?type=sofa,armchair for a close-up, ?turn=180 to see the backs, ?set=fixtures for what a scan finds but a shop doesn't sell. -->
 <style>html,body{margin:0;height:100%;background:#e7e8e6;overflow:hidden;font:12px/1.25 system-ui,sans-serif;color:#2a2f33}canvas{position:absolute;inset:0;width:100%;height:100%}
-#names div{position:absolute;transform:translate(-50%,0);text-align:center;width:max-content;max-width:210px}#names b{display:block;font-weight:600}#names span{white-space:pre-line;color:#61686c}
+#names div{position:absolute;transform:translate(-50%,0);text-align:center;width:max-content;max-width:128px}#names b{display:block;font-weight:600}#names span{white-space:pre-line;color:#61686c}
 header{position:absolute;left:22px;top:16px}h1{font-size:19px;margin:0 0 3px}header p{margin:0;color:#565e63}</style>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js"}}</script></head>
 <body><canvas id="c"></canvas><div id="names"></div><header><h1>Catalog contact sheet</h1><p id="note"></p></header>
@@ -10,20 +10,21 @@ header{position:absolute;left:22px;top:16px}h1{font-size:19px;margin:0 0 3px}hea
 import * as T from 'three';
 import { GLTFLoader } from '/vendor/three/examples/jsm/loaders/GLTFLoader.js';
 import { finish } from './models/finish.js';
-const q = new URLSearchParams(location.search), want = q.get('type')?.split(','), skus = q.get('sku')?.split(','), turn = (+q.get('turn') || 0) * Math.PI / 180, cat = (await (await fetch('catalog.json')).json()).items.filter(i => i.model && (!want || want.includes(i.type)) && (!skus || skus.includes(i.sku)));
+import { loadShapes } from './models/fixtures.js';
+const q = new URLSearchParams(location.search), want = q.get('type')?.split(','), skus = q.get('sku')?.split(','), turn = (+q.get('turn') || 0) * Math.PI / 180, shapes = q.get('set') === 'fixtures' && await loadShapes(), cat = (shapes ? [...shapes.fixtures, ...shapes.borrowed].map(i => ({ ...i, sku: i.kind, scan: i.h, h: i.top })) : (await (await fetch('catalog.json')).json()).items).filter(i => i.model && (!want || want.includes(i.type)) && (!skus || skus.includes(i.sku)));
 const R = new T.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }), W = innerWidth, H = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(W, H, false); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
 const S = new T.Scene(); S.background = new T.Color('#e7e8e6'); S.add(new T.HemisphereLight('#ffffff', '#cfc8bd', 1.9)); const L = new GLTFLoader();
 const models = await Promise.all(cat.map(async i => finish(T, (await L.loadAsync(i.model)).scene)));
 // Rows, packed by width: narrow the row until the whole sheet fills the window.
-const TILT = .5, YAW = -.5, gap = .42, foot = i => Math.max(.8, i.w * Math.cos(YAW) + i.d * Math.abs(Math.sin(YAW))), tall = i => i.h * Math.cos(TILT) + (i.d * Math.cos(YAW) + i.w * Math.abs(Math.sin(YAW))) * Math.sin(TILT);
+const TILT = .5, YAW = -.5, gap = .42, foot = i => Math.max(wide, i.w * Math.cos(YAW) + i.d * Math.abs(Math.sin(YAW))), tall = i => i.h * Math.cos(TILT) + (i.d * Math.cos(YAW) + i.w * Math.abs(Math.sin(YAW))) * Math.sin(TILT);
 const pack = max => { const rows = []; let r = null; cat.forEach((i, k) => { const f = foot(i) + gap; if (!r || r.w + f > max) rows.push(r = { w: 0, h: 0, it: [] }); r.it.push(k); r.w += f; r.h = Math.max(r.h, tall(i)); }); return rows; };
-const top = 60, pad = 62; let best = null; for (let m = 1.2; m < 40; m += .1) { const rows = pack(m), w = Math.max(...rows.map(r => r.w)), h = rows.reduce((a, r) => a + r.h, 0), s = Math.min((W - 40) / w, (H - top - rows.length * pad - 10) / h); if (!best || s > best.s) best = { s, rows }; }
+const top = 60, pad = 80; let best = null, wide = .3; for (let t = 0; t < 6; t++) { best = null; for (let m = 1.2; m < 40; m += .1) { const rows = pack(m), w = Math.max(...rows.map(r => r.w)), h = rows.reduce((a, r) => a + r.h, 0), s = Math.min((W - 40) / w, (H - top - rows.length * pad - 10) / h); if (!best || s > best.s) best = { s, rows }; } wide = Math.max(.1, 134 / best.s - gap); }
 const { s, rows } = best, cam = new T.OrthographicCamera(0, W / s, 0, -H / s, -60, 60); cam.rotation.x = -TILT; cam.updateMatrixWorld();
-const sun = new T.DirectionalLight('#fff3e4', 2.5); sun.position.set(-8, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); const e = Math.max(W, H) / s * .75; Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e, near: -60, far: 90 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .01; sun.shadow.radius = 5; S.add(sun, sun.target);
+const sun = new T.DirectionalLight('#fff3e4', 2.5); sun.position.set(-8, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); const e = Math.max(W, H / Math.sin(TILT)) / s * .6; Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e, near: -60, far: 90 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .01; sun.shadow.radius = 5; S.add(sun, sun.target);
 let y = top + Math.max(0, (H - top - 10 - rows.reduce((a, r) => a + r.h * s + pad, 0)) / 2); rows.forEach(r => { let x = (W / s - r.w) / 2 + gap / 2; y += r.h * s;
   r.it.forEach(k => { const i = cat[k], g = new T.Group(); g.add(models[k]); g.rotation.y = -YAW * -1 + turn; const px = x + foot(i) / 2, low = (i.d * Math.cos(YAW) + i.w * Math.abs(Math.sin(YAW))) / 2 * Math.sin(TILT), sy = -y / s + low;
-    g.position.set(px, 0, -sy / Math.sin(TILT)); S.add(g); const n = document.createElement('div'); n.style.cssText = `left:${px * s}px;top:${y + 8}px`; n.innerHTML = '<b></b><span></span>'; n.firstChild.textContent = i.name; n.lastChild.textContent = `${i.w} × ${i.d} × ${i.h} m\n${i.sku} · $${i.price}`; names.append(n); x += foot(i) + gap; }); y += pad; });
+    g.position.set(px, 0, -sy / Math.sin(TILT)); S.add(g); const n = document.createElement('div'); n.style.cssText = `left:${px * s}px;top:${y + 8}px`; n.innerHTML = '<b></b><span></span>'; n.firstChild.textContent = i.name; n.lastChild.textContent = `${i.w} × ${i.d} × ${i.scan || i.h} m` + (shapes ? '' : `\n${i.sku} · $${i.price}`); names.append(n); x += foot(i) + gap; }); y += pad; });
 const fl = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new T.ShadowMaterial({ color: '#2c2a30', opacity: .22 })); fl.position.set(W / s / 2, 0, 0); fl.receiveShadow = true; S.add(fl); const mid = H / s / 2 / Math.sin(TILT); sun.position.add(new T.Vector3(W / s / 2, 0, mid)); sun.target.position.set(W / s / 2, 0, mid);
-note.textContent = `${cat.length} pieces, all at ${Math.round(s)} pixels per metre, all facing the same way. Names and prices are made-up samples.`;
+note.textContent = `${cat.length} ${shapes ? 'shapes for things a scan finds, not for sale' : 'pieces'}, all at ${Math.round(s)} pixels per metre, all facing the same way. ${shapes ? 'Heights are the scanned ones, without what stands on top.' : 'Names and prices are made-up samples.'}`; if (shapes) document.querySelector('h1').textContent = 'Fixtures and borrowed shapes';
 R.render(S, cam); document.body.dataset.ready = models.length;
 </script></body></html>

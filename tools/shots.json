@@ -6,5 +6,16 @@
   { "name": "catalog-seating", "path": "/catalog-sheet.html?type=sofa,armchair,chair", "size": "1800x1300", "steps": [{ "waitFor": "body[data-ready]" }] },
   { "name": "catalog-beds", "path": "/catalog-sheet.html?type=bed", "size": "1800x700", "steps": [{ "waitFor": "body[data-ready]" }] },
   { "name": "catalog-bedroom", "path": "/", "size": "1440x900", "steps": [{ "eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Main bedroom').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500 }] },
-  { "name": "catalog-makeover", "path": "/", "size": "1440x900", "steps": [{ "click": "#run" }, { "waitFor": "[data-opt='1']", "wait": 2000 }] }
+  { "name": "catalog-makeover", "path": "/", "size": "1440x900", "steps": [{ "click": "#run" }, { "waitFor": "[data-opt='1']", "wait": 2000 }] },
+  {"name": "catalog-sheet-1440", "path": "/catalog-sheet.html", "size": "1440x1700", "steps": [{"waitFor": "body[data-ready]"}]},
+  {"name": "catalog-backs", "path": "/catalog-sheet.html?type=shelf,sideboard,tv&turn=180", "size": "1800x800", "steps": [{"waitFor": "body[data-ready]"}]},
+  {"name": "fixtures-sheet", "path": "/catalog-sheet.html?set=fixtures", "size": "1800x1700", "steps": [{"waitFor": "body[data-ready]"}]},
+  {"name": "fixtures-kitchen", "path": "/", "size": "1440x900", "steps": [{"eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Kitchen').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500}]},
+  {"name": "fixtures-kitchen-front", "path": "/", "size": "1440x900", "steps": [{"eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Kitchen').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500}, {"drag": [700, 120, 320, 120]}]},
+  {"name": "fixtures-bathroom", "path": "/", "size": "1440x900", "steps": [{"eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Upstairs bathroom').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500}]},
+  {"name": "fixtures-bathroom-front", "path": "/", "size": "1440x900", "steps": [{"eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Upstairs bathroom').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500}, {"drag": [700, 120, 320, 120]}]},
+  {"name": "fixtures-stairs", "path": "/", "size": "1440x900", "steps": [{"eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Entry hall').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500}]},
+  {"name": "fixtures-stairs-top", "path": "/", "size": "1440x900", "steps": [{"eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Landing').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500}]},
+  {"name": "fixtures-laundry", "path": "/", "size": "1440x900", "steps": [{"eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Laundry').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500}, {"drag": [700, 120, 320, 120]}]},
+  {"name": "fixtures-kids-room", "path": "/", "size": "1440x900", "steps": [{"eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Kids\\' room').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500}]}
 ]
