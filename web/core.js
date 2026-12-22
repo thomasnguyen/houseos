@@ -468,7 +468,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     });
     r.wall = want.has('dark') ? (bold ? '#4a3a45' : '#8b6f74') : want.has('light') ? '#f3f0ea' : bold ? '#c98f74' : '#e4d3c3';
     r.floor = want.has('dark') ? 'walnut' : want.has('light') ? 'ash' : 'oak';
-    return { room: r, issues: check(r, { baseline: base, budget }), why, title: bold ? 'Bolder version' : 'Close to your request', summary: 'Made by the built-in basic planner, using simple placement rules.' };
+    return { room: r, issues: check(r, { baseline: base, budget }), why, title: bold ? 'Bolder version' : 'Simple version', summary: 'Made by the built-in basic planner, using simple placement rules. It may miss what you asked for.' };
   }
 
   // ---------- prompts ----------
@@ -518,11 +518,11 @@ Reply with JSON only, in this shape:
   }
   function parseJson(text) {
     const s = String(text), a = s.indexOf('{'), b = s.lastIndexOf('}');
-    if (a < 0 || b <= a) throw new Error("Claude's answer couldn't be read.");
-    try { return JSON.parse(s.slice(a, b + 1)); } catch { throw new Error("Claude's answer couldn't be read."); }
+    if (a < 0 || b <= a) throw new Error("The AI's answer couldn't be read.");
+    try { return JSON.parse(s.slice(a, b + 1)); } catch { throw new Error("The AI's answer couldn't be read."); }
   }
   function fromEstimate(o) {
-    if (o.error) throw new Error('Claude could not make out a room in those images.');
+    if (o.error) throw new Error('The AI could not make out a room in those images.');
     const r = normalise({ ...o, name: 'Room from photos', source: 'estimate', items: (o.items || []).map(i => ({ ...i, id: undefined, rot: num(i.rot, 0) * Math.PI / 180 })) });
     r.items.forEach(i => { if (itemIssues(r, i).length) { const s = settle(r, i, 1.5); if (s) Object.assign(i, s); } });
     return r;
@@ -539,7 +539,7 @@ Reply with JSON only, in this shape:
     for (let t = 0; t < 3; t++) {
       if (onTry) onTry(t);
       let opts;
-      try { opts = parseJson(await ask({ room, request, budget, catalog: list, issues, previous, house })).options; if (!Array.isArray(opts) || !opts.length) throw new Error("Claude's answer couldn't be read."); }
+      try { opts = parseJson(await ask({ room, request, budget, catalog: list, issues, previous, house })).options; if (!Array.isArray(opts) || !opts.length) throw new Error("The AI's answer couldn't be read."); }
       catch (e) { if (e.code || e.fatal || t === 2) { if (good.length) return back(good); throw e; } issues = ['The answer was not valid JSON in the requested shape']; continue; }
       const done = opts.slice(0, 3).map(o => applyPlan(room, o || {}, list, budget)), ok = done.filter(d => !d.issues.length);
       if (ok.length > good.length) good.splice(0, good.length, ...ok);
