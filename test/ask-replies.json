@@ -1,0 +1,250 @@
+{
+ "@cf/openai/gpt-oss-120b": {
+  "Warmer sofa": {
+   "seconds": 6.9,
+   "replies": [
+    {
+     "seconds": 6.9,
+     "text": "{\n  \"reply\": \"Swapped the sofa for a warmer rust‑toned piece.\",\n  \"changes\": [\n    {\n      \"do\": \"swap\",\n      \"id\": \"scan-54\",\n      \"sku\": \"SF-104\",\n      \"why\": \"Its rust colour adds warm, cosy feel to the living room.\"\n    }\n  ],\n  \"cannot\": []\n}"
+    }
+   ]
+  },
+  "Movie nights under $1,500": {
+   "seconds": 7,
+   "replies": [
+    {
+     "seconds": 7,
+     "text": "{\n  \"reply\":\"I swapped the sofa for a cozier rust one, added a plush rug and a warm floor lamp.\",\n  \"changes\": [\n    {\n      \"do\": \"swap\",\n      \"id\": \"scan-54\",\n      \"sku\": \"SF-104\",\n      \"why\": \"The rust sofa adds warmth and depth for movie nights.\"\n    },\n    {\n      \"do\": \"add\",\n      \"sku\": \"RG-121\",\n      \"x\": 2.8,\n      \"z\": 2.5,\n      \"rot\": 0,\n      \"why\": \"A berry rug softens the floor and absorbs sound.\"\n    },\n    {\n      \"do\": \"add\",\n      \"sku\": \"LP-112\",\n      \"x\": 4.6,\n      \"z\": 2.0,\n      \"rot\": 0,\n      \"why\": \"A paper‑shade lamp gives gentle, cosy lighting.\"\n    }\n  ],\n  \"cannot\": []\n}"
+    }
+   ]
+  },
+  "Bed to the window": {
+   "seconds": 14.8,
+   "replies": [
+    {
+     "seconds": 14.7,
+     "text": "{\n  \"reply\":\"I turned the bed so it faces the window.\",\n  \"changes\":[\n    {\n      \"do\":\"turn\",\n      \"id\":\"scan-117\",\n      \"rot\":0,\n      \"why\":\"It lets you wake up to the window view.\"\n    }\n  ],\n  \"cannot\":[]\n}"
+    }
+   ]
+  },
+  "This, in leather": {
+   "seconds": 3.5,
+   "replies": [
+    {
+     "seconds": 3.5,
+     "text": "{\n  \"reply\":\"I swapped the armchair for a leather club chair.\",\n  \"changes\": [\n    {\n      \"do\": \"swap\",\n      \"id\": \"scan-58\",\n      \"sku\": \"AC-203\",\n      \"why\": \"A leather chair adds a rich, tactile accent.\"\n    }\n  ],\n  \"cannot\": []\n}"
+    }
+   ]
+  },
+  "Green walls, darker floor": {
+   "seconds": 10.2,
+   "replies": [
+    {
+     "seconds": 10.1,
+     "text": "{\n  \"reply\": \"I painted the walls a calm green and switched the floor to walnut.\",\n  \"changes\": [\n    {\n      \"do\": \"wall\",\n      \"colour\": \"#8FBC8F\",\n      \"name\": \"sea green\",\n      \"why\": \"The green walls create a soothing backdrop.\"\n    },\n    {\n      \"do\": \"floor\",\n      \"floor\": \"walnut\",\n      \"why\": \"Walnut adds a richer, darker tone to the room.\"\n    }\n  ],\n  \"cannot\": []\n}"
+    }
+   ]
+  },
+  "More space": {
+   "seconds": 2.1,
+   "replies": [
+    {
+     "seconds": 2.1,
+     "text": "{\n  \"reply\": \"Removed the bookshelf to free up space.\",\n  \"changes\": [\n    {\n      \"do\": \"remove\",\n      \"id\": \"scan-107\",\n      \"why\": \"It clears floor space for easier movement.\"\n    }\n  ],\n  \"cannot\": []\n}"
+    }
+   ]
+  },
+  "Fridge and chairs": {
+   "seconds": 7.9,
+   "replies": [
+    {
+     "seconds": 7.9,
+     "text": "{\n  \"reply\":\"I swapped the four dining chairs for black metal chairs. The built‑in fridge can’t be changed.\",\n  \"changes\":[\n    {\"do\":\"swap\",\"id\":\"scan-74\",\"sku\":\"CH-302\",\"why\":\"Black chairs add a sleek modern touch.\"},\n    {\"do\":\"swap\",\"id\":\"scan-75\",\"sku\":\"CH-302\",\"why\":\"Black chairs add a sleek modern touch.\"},\n    {\"do\":\"swap\",\"id\":\"scan-76\",\"sku\":\"CH-302\",\"why\":\"Black chairs add a sleek modern touch.\"},\n    {\"do\":\"swap\",\"id\":\"scan-77\",\"sku\":\"CH-302\",\"why\":\"Black chairs add a sleek modern touch.\"}\n  ],\n  \"cannot\":[\n    {\"what\":\"replace the fridge with a bigger model\",\"why\":\"The fridge is a built‑in fixture and cannot be moved or swapped.\"}\n  ]\n}"
+    }
+   ]
+  },
+  "Nonsense": {
+   "seconds": 2.8,
+   "replies": [
+    {
+     "seconds": 2.8,
+     "text": "{\n  \"reply\": \"I’m not sure what you’d like to change. I can help add a purple accent, such as a plum sofa or a berry rug.\",\n  \"changes\": []\n}"
+    }
+   ]
+  },
+  "Locked sofa": {
+   "seconds": 13,
+   "replies": [
+    {
+     "seconds": 13,
+     "text": "{\n  \"reply\":\"I moved the bookshelf to the opposite wall and left the sofa as‑is because it’s locked.\",\n  \"changes\": [\n    {\n      \"do\": \"move\",\n      \"id\": \"scan-59\",\n      \"x\": 0.52,\n      \"z\": 1.5,\n      \"rot\": 90,\n      \"why\": \"It frees wall space and balances the room.\"\n    }\n  ],\n  \"cannot\": [\n    {\n      \"what\": \"replace the sofa with a bigger one\",\n      \"why\": \"The sofa is locked and cannot be swapped.\"\n    }\n  ]\n}"
+    }
+   ]
+  },
+  "Impossible": {
+   "seconds": 5.1,
+   "replies": [
+    {
+     "seconds": 5.1,
+     "text": "{\n  \"reply\":\"I couldn't fit king beds in the study.\",\n  \"changes\":[],\n  \"cannot\":[{\"what\":\"add two king size beds\",\"why\":\"king bed dimensions exceed room size\"}]\n}"
+    }
+   ]
+  },
+  "More than the money allows": {
+   "seconds": 31.3,
+   "replies": [
+    {
+     "seconds": 31.3,
+     "text": "{\n  \"reply\":\"I added a floor lamp and noted the rug can’t fit the budget.\",\n  \"changes\": [\n    {\n      \"do\": \"add\",\n      \"sku\": \"LP-112\",\n      \"x\": 5.0,\n      \"z\": 4.0,\n      \"rot\": 0,\n      \"why\": \"The lamp adds soft lighting without crowding the room.\"\n    }\n  ],\n  \"cannot\": [\n    {\n      \"what\": \"add a big rug\",\n      \"why\": \"All rugs exceed the remaining $55 budget.\"\n    }\n  ]\n}"
+    }
+   ]
+  },
+  "Plant by the window": {
+   "seconds": 42.3,
+   "replies": [
+    {
+     "seconds": 42.3,
+     "text": "{\n  \"reply\": \"Added a rubber plant by the right‑hand window.\",\n  \"changes\": [\n    {\n      \"do\": \"add\",\n      \"sku\": \"PL-141\",\n      \"x\": 5.16,\n      \"z\": 2.0,\n      \"rot\": 270,\n      \"why\": \"A green plant brightens the window area.\"\n    }\n  ],\n  \"cannot\": []\n}"
+    }
+   ]
+  }
+ },
+ "@cf/meta/llama-4-scout-17b-16e-instruct": {
+  "Bed to the window": {
+   "seconds": 4,
+   "replies": [
+    {
+     "seconds": 4,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"turn\",\"id\":\"scan-117\",\"rot\":0,\"why\":\"The bed now faces the window.\"}],\"reply\":\"I turned the bed to face the window.\"}"
+    }
+   ]
+  },
+  "Warmer sofa": {
+   "seconds": 4.8,
+   "replies": [
+    {
+     "seconds": 4.8,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"swap\",\"id\":\"scan-54\",\"sku\":\"SF-104\",\"why\":\"Its rust colour warms up the pale walls.\"}],\"reply\":\"I swapped the sofa for a warm and cosy one.\"}"
+    }
+   ]
+  },
+  "This, in leather": {
+   "seconds": 2.3,
+   "replies": [
+    {
+     "seconds": 2.3,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"swap\",\"id\":\"scan-58\",\"sku\":\"AC-203\",\"why\":\"The leather chair adds a luxurious feel.\"}],\"reply\":\"I swapped the armchair for a leather club chair.\"}"
+    }
+   ]
+  },
+  "Plant by the window": {
+   "seconds": 2.8,
+   "replies": [
+    {
+     "seconds": 2.8,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"add\",\"sku\":\"PL-141\",\"why\":\"A plant adds a touch of greenery.\",\"x\":5.2,\"z\":4.2}],\"reply\":\"I added a plant by the window.\"}"
+    }
+   ]
+  },
+  "More space": {
+   "seconds": 3.4,
+   "replies": [
+    {
+     "seconds": 3.4,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"remove\",\"id\":\"scan-107\",\"why\":\"This clears space for other uses.\"}],\"reply\":\"I removed the bookshelf to give you more space.\"}"
+    }
+   ]
+  },
+  "Locked sofa": {
+   "seconds": 28,
+   "replies": [
+    {
+     "seconds": 28,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"swap\",\"id\":\"scan-54\",\"sku\":\"SF-103\",\"why\":\"The three-seater sofa provides more space.\"},{\"do\":\"move\",\"id\":\"scan-59\",\"rot\":90,\"why\":\"The bookshelf now stands on the opposite wall.\"}],\"reply\":\"I swapped the sofa for a three-seater and moved the bookshelf.\"}"
+    }
+   ]
+  },
+  "Green walls, darker floor": {
+   "seconds": 35.9,
+   "replies": [
+    {
+     "seconds": 12,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"wall\",\"name\":\"calm green\",\"why\":\"Its green tone calms the room.\",\"x\":0,\"z\":0.05},{\"do\":\"floor\",\"floor\":\"walnut\",\"why\":\"Walnut gives a darker floor.\"}],\"reply\":\"I painted the walls a calm green and changed the floor to walnut.\"}"
+    },
+    {
+     "seconds": 8.7,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"wall\",\"name\":\"calm green\",\"why\":\"Its green tone calms the room.\",\"x\":0,\"z\":0.05},{\"do\":\"floor\",\"floor\":\"walnut\",\"why\":\"Walnut gives a darker floor.\"}],\"reply\":\"I painted the walls a calm green and changed the floor to walnut.\"}"
+    },
+    {
+     "seconds": 15.1,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"wall\",\"name\":\"calm green\",\"why\":\"Its green tone calms the room.\",\"x\":0,\"z\":0.05},{\"do\":\"floor\",\"floor\":\"walnut\",\"why\":\"Walnut gives a darker floor.\"}],\"reply\":\"I painted the walls a calm green and changed the floor to walnut.\"}"
+    }
+   ]
+  },
+  "Fridge and chairs": {
+   "seconds": 22.2,
+   "replies": [
+    {
+     "seconds": 22.1,
+     "text": "{\"cannot\":[{\"what\":\"a bigger fridge\",\"why\":\"The existing fridge is built-in and cannot be swapped.\"}],\"changes\":[{\"do\":\"swap\",\"id\":\"scan-74\",\"sku\":\"CH-302\",\"why\":\"The black chair matches the modern look.\"},{\"do\":\"swap\",\"id\":\"scan-75\",\"sku\":\"CH-302\",\"why\":\"The black chair matches the modern look.\"},{\"do\":\"swap\",\"id\":\"scan-76\",\"sku\":\"CH-302\",\"why\":\"The black chair matches the modern look.\"},{\"do\":\"swap\",\"id\":\"scan-77\",\"sku\":\"CH-302\",\"why\":\"The black chair matches the modern look.\"}],\"reply\":\"I swapped the chairs for black ones. The fridge is built-in, so I couldn't change it.\"}"
+    }
+   ]
+  },
+  "Movie nights under $1,500": {
+   "seconds": 19.7,
+   "replies": [
+    {
+     "seconds": 12.7,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"swap\",\"id\":\"scan-54\",\"sku\":\"SF-101\",\"why\":\"Its plum colour adds a cosy feel.\"},{\"do\":\"add\",\"sku\":\"LP-112\",\"why\":\"Its warm light creates a cosy ambience.\",\"x\":1.2,\"z\":0.4},{\"do\":\"wall\",\"name\":\"soft plum\",\"why\":\"The walls now match the sofa.\",\"x\":0,\"z\":0},{\"do\":\"wall\",\"name\":\"soft plum\",\"why\":\"The walls now match the sofa.\",\"x\":5.4,\"z\":0},{\"do\":\"wall\",\"name\":\"soft plum\",\"why\":\"The walls now match the sofa.\",\"x\":0,\"z\":4.4},{\"do\":\"wall\",\"name\":\"soft plum\",\"why\":\"The walls now match the sofa.\",\"x\":5.4,\"z\":4.4}],\"reply\":\"I swapped the sofa for a cosier one and added a floor lamp. I also changed the wall colour to soft plum.\"}"
+    },
+    {
+     "seconds": 6.9,
+     "text": "{\"cannot\":[{\"what\":\"wall colour\",\"why\":\"The colour #7a4357 is too dark to read.\"}],\"changes\":[{\"do\":\"swap\",\"id\":\"scan-54\",\"sku\":\"SF-101\",\"why\":\"Its plum colour adds a cosy feel.\"},{\"do\":\"add\",\"sku\":\"LP-112\",\"why\":\"Its warm light creates a cosy ambience.\",\"x\":1.2,\"z\":0.4}],\"reply\":\"I swapped the sofa for a cosier one and added a floor lamp.\"}"
+    }
+   ]
+  },
+  "Impossible": {
+   "seconds": 3.6,
+   "replies": [
+    {
+     "seconds": 3.6,
+     "text": "{\"cannot\":[{\"what\":\"add two king size beds\",\"why\":\"The room is too small for two king size beds.\"}],\"changes\":[],\"reply\":\"I can't do that, the room is too small. I can swap one chair for a smaller one to make space.\"}"
+    }
+   ]
+  },
+  "Nonsense": {
+   "seconds": 51.7,
+   "replies": [
+    {
+     "seconds": 11.4,
+     "text": "{\"cannot\":[{\"what\":\"change wall colour to purple\",\"why\":\"not a colour\"}],\"changes\":[{\"do\":\"wall\",\"name\":\"soft plum\",\"why\":\"Its plum colour warms up the pale walls.\",\"x\":0,\"z\":0},{\"do\":\"swap\",\"id\":\"scan-54\",\"sku\":\"SF-101\",\"why\":\"The sofa now has a cosy look.\"}],\"reply\":\"I changed the wall colour and sofa.\"}"
+    },
+    {
+     "seconds": 19.9,
+     "text": "{\"cannot\":[{\"what\":\"change wall colour to purple\",\"why\":\"not a colour\"}],\"changes\":[{\"do\":\"wall\",\"name\":\"soft plum\",\"why\":\"Its plum colour warms up the pale walls.\",\"x\":0,\"z\":0},{\"do\":\"swap\",\"id\":\"scan-54\",\"sku\":\"SF-101\",\"why\":\"The sofa now has a cosy look.\"}],\"reply\":\"I changed the wall colour and sofa.\"}"
+    },
+    {
+     "seconds": 20.4,
+     "text": "{\"cannot\":[{\"what\":\"change wall colour to purple\",\"why\":\"not a colour\"}],\"changes\":[{\"do\":\"wall\",\"name\":\"soft plum\",\"why\":\"Its plum colour warms up the pale walls.\",\"x\":0,\"z\":0},{\"do\":\"swap\",\"id\":\"scan-54\",\"sku\":\"SF-101\",\"why\":\"The sofa now has a cosy look.\"}],\"reply\":\"I changed the wall colour and sofa.\"}"
+    }
+   ]
+  },
+  "More than the money allows": {
+   "seconds": 60.6,
+   "replies": [
+    {
+     "seconds": 17.8,
+     "text": "{\"cannot\":[],\"changes\":[{\"do\":\"add\",\"sku\":\"LP-112\",\"why\":\"The lamp adds warm cosy light.\",\"x\":2.7,\"z\":0.5}, {\"do\":\"add\",\"sku\":\"RG-122\",\"why\":\"The rug adds warm natural feel.\",\"x\":2.7,\"z\":2.2}],\"reply\":\"I added a floor lamp and a rug.\"}"
+    },
+    {
+     "seconds": 26.3,
+     "text": "{\"cannot\":[{\"what\":\"add a bigger rug\",\"why\":\"The budget is $200 and a suitable rug costs $140, leaving $60 for a $70 lamp.\"}],\"changes\":[{\"do\":\"add\",\"sku\":\"LP-112\",\"why\":\"The lamp adds warm cosy light.\",\"x\":2.7,\"z\":0.5},{\"do\":\"add\",\"sku\":\"RG-123\",\"why\":\"The rug adds a modern touch.\",\"x\":1.7,\"z\":2.2}],\"reply\":\"I added a floor lamp and a smaller rug.\"}"
+    },
+    {
+     "seconds": 16.5,
+     "text": "{\"cannot\":[{\"what\":\"add a bigger rug\",\"why\":\"The budget of $200 is too small for a suitable rug and a lamp.\"}],\"changes\":[{\"do\":\"add\",\"sku\":\"LP-112\",\"why\":\"The lamp adds warm cosy light.\",\"x\":2.7,\"z\":0.5}],\"reply\":\"I added a floor lamp, as a rug was too expensive.\"}"
+    }
+   ]
+  }
+ }
+}
