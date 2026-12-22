@@ -1,8 +1,10 @@
 // Starts this checkout's server on a free port, takes every picture in tools/shots.json, fails on any page error.
 //   node tools/shoot.mjs --out <dir> [--only name,name]
 // Steps: {click}, {fill:[sel,text]}, {upload:[sel,file]}, {drag:[x1,y1,x2,y2]}, {waitFor}, {wait: ms}, {eval}, {shot: suffix}
+// In the showroom, by the name or sku of a piece: {pick: name} taps it, {carry: [name, dx, dz, ms]} drags it that many metres and
+// lets go; {carry: [..., "hold"]} keeps it in the hand.
 // "block": a pattern of addresses that fail to load, for pictures of what happens then.
-// "film": seconds → also saves <name>-strip.jpg, frames read left to right, for anything that moves.
+// "film": seconds → also saves <name>-strip.jpg, frames read left to right, for anything that moves. "play": steps that run while the film does. "clip": [x, y, w, h], the part of the page to film.
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -35,7 +37,10 @@ try {
     try {
       await page.goto(base + s.path, { waitUntil: 'load' })
       await page.waitForTimeout(s.settle ?? 2500)
-      for (const t of s.steps ?? []) {
+      const spot = (n, o) => page.evaluate(([n, o]) => { const h = window.__house, r = window.Core.findRoom(h.house, h.focus.room).room; return h.whereIs(r.items.find((i) => i.name === n || i.sku === n).id, ...o) }, [n, o])
+      const run = async (steps) => { for (const t of steps ?? []) {
+        if (t.pick) await page.mouse.click(...await spot(t.pick, [.5]))
+        if (t.carry) { const [n, dx, dz, ms, hold] = t.carry, a = await spot(n, [.3]), b = await spot(n, [.3, dx, dz]), k = Math.max(8, Math.round(ms / 16)), t0 = Date.now(); await page.mouse.move(...a); await page.mouse.down(); for (let j = 1; j <= k; j++) { const u = j / k, e = u * u * (3 - 2 * u); await page.mouse.move(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e); await page.waitForTimeout(Math.max(0, t0 + ms * u - Date.now())) } if (!hold) await page.mouse.up() }
         if (t.click) await page.locator(t.click).first().click()
         if (t.fill) await page.locator(t.fill[0]).first().fill(t.fill[1])
         if (t.upload) await page.locator(t.upload[0]).first().setInputFiles(join(ROOT, t.upload[1]))
@@ -44,12 +49,13 @@ try {
         if (t.eval) await page.evaluate(t.eval)
         if (t.shot) await page.screenshot({ path: join(out, `${s.name}-${t.shot}.png`) })
         await page.waitForTimeout(t.wait ?? 500)
-      }
+      } }
+      await run(s.steps)
       if (s.film) {
         const dir = mkdtempSync(join(tmpdir(), 'film-')), end = Date.now() + s.film * 1000
-        let n = 0
-        while (Date.now() < end) await page.screenshot({ path: join(dir, `${String(n++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 80 })
-        const pick = Math.max(1, Math.floor(n / 12))
+        let n = 0; const playing = run(s.play)
+        while (Date.now() < end) await page.screenshot({ path: join(dir, `${String(n++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 80, ...(s.clip ? { clip: { x: s.clip[0], y: s.clip[1], width: s.clip[2], height: s.clip[3] } } : {}) })
+        await playing; if (s.clip) console.log(`${s.name}: ${n} frames in ${s.film} s`); const pick = Math.max(1, Math.floor(n / 12))
         execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, '%04d.jpg'), '-vf', `select=not(mod(n\\,${pick})),scale=640:-1,tile=3x4`, '-frames:v', '1', join(out, `${s.name}-strip.jpg`)])
       }
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)

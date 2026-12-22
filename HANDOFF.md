@@ -24,6 +24,9 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 - `web/showroom.json`: the pieces, wall colours and lamps `furnish()` in `core.js` adds to the sample scan.
 - `web/workbench.html`, `web/app.js`: the workbench, which was the first page before. No build step or framework in either.
 - The showroom and the workbench don't show the same house. The workbench opens the plain sample scan: all three floors, without the showroom's 16 catalog pieces, colours and lamps. Once someone has imported a scan, a request sent from the showroom lands on **their** house, in the room with the same id if there is one, else the room they had open.
+- **Arranging a piece** (spec: `docs/design/05-arrange.md`) happens in the showroom, at room level. `core.js` decides (`slide`, `land`, `turnPiece`, `fits`, `swapPiece`, `makeHistory`), `web/arrange.js` holds what is selected, tried and undoable and fills the panel, `web/house.js` draws it (`lift`, `hold`, `drop`, `turn`, `swap`). `node tools/play-arrange.mjs` plays it all at both sizes (about 45 s); `--bench` adds frame times, `__house.bench({ drag: true })` moves one piece a frame.
+- A TV moves with the sideboard it stands on, and a table lamp or laptop with its table: `Core.group`. Tapping such a lamp picks the piece under it. A swapped-in piece remembers the one you owned in `item.mine`.
+- Not built: levels in the address, Back and a one-step way next door (brief 08), moving a piece to another room, keeping an arrangement across a reload.
 - `tools/first-visit.mjs` times the first picture, for a first and a later visit.
 - Left undone in the showroom: the side rail at the top of the stairs is closed all the way, so nobody could step off (its last 0.8 m should be open; that is a fix to the `stairs-top` model), and the TV's moving picture was cut because it kept the living room from settling.
 - `.design/variants/direction/A/house-kit.js` has two lines swallowed by a comment, so it never adds the floor slab. `web/house.js` does.
@@ -94,7 +97,7 @@ like "under $1,500", also caps what that request buys. Allow 80 seconds; most an
 
 1. **Compile and run `ios/`** on a LiDAR phone. Scan two rooms, then two floors. Save the JSON as a test fixture, without photos.
 2. **Try more real makeovers.** Seven have been answered through the proxy, in 13 to 34 s. In the last five, 4 of 10 options failed the fit check, and the study got none that fit (`docs/runs.md`). Next: small rooms, and how often the page's own retry saves them.
-3. **Stacked house view: built**, as the showroom (`web/house.js`), not in `view3d.js`. It shows the sample house only. Next: show a scanned house in it, tap a piece to select it, and try it on a real iPhone.
+3. **Stacked house view: built**, as the showroom (`web/house.js`), not in `view3d.js`. It shows the sample house only. Next: show a scanned house in it, and try it on a real iPhone.
 4. **Whole-floor plan** in `drawPlan`: every room on the floor, tap to select, zoom to a room.
 5. **Whole-house makeover**: a "This room / Whole house" choice, `houseJobs()` for the split, `makeover({..., house})` per room, three at a time, rooms appearing as they finish. A failed room keeps its layout.
    Done when the total stays in budget, undo reverts the whole makeover, and before/after works on the house.
