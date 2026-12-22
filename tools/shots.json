@@ -1,0 +1,5 @@
+[
+  { "name": "home", "path": "/", "size": "1440x900" },
+  { "name": "home-phone", "path": "/", "size": "390x844" },
+  { "name": "plan", "path": "/", "size": "1440x900", "steps": [{ "click": "#vplan" }] }
+]
