@@ -1,7 +1,7 @@
 // Fixed things a scan finds (kitchen units, bathroom, stairs), plus a few shapes only scanned furniture borrows.
 // None of these are products: no price, never in catalog.json. `h` is the height a scanner measures (worktop, rim, tank);
 // taps, kettles and towels may stand above it, so the model scales by h and not by its full height.
-import { box, Piece, V, rng, noise, smooth, rbox, cushion, sweep, curve, ell, tube, rod, lathe, slab, rings, loft, superell, rrect, leaf, displace, deform } from './kit.mjs'
+import { box, plate, Piece, V, rng, noise, smooth, rbox, cushion, sweep, curve, ell, tube, rod, lathe, slab, rings, loft, superell, rrect, leaf, displace, deform } from './kit.mjs'
 import { OAK, WALNUT, BRASS, LINEN, vase, basket, stack, bedding, framedBack } from './pieces.mjs'
 const { PI, sin, cos, abs, min, max } = Math
 const SAGE = '#7f978a', CREAM = '#efe5d3', IRON = '#2c2e31', STEEL = '#b4babc', CHINA = '#f6f3ec'
@@ -52,9 +52,12 @@ fixture('stove', 'Stove', [.75, .62, .92], () => {
   return p })
 fixture('oven', 'Built-in oven', [.6, .58, .72], () => {
   const p = new Piece(103), s = p.mat('steel', 'metal', STEEL, { main: true }), k = p.mat('dark', 'gloss', '#1d1f22'), m = p.mat('trim', 'metal', BRASS), c = p.mat('cabinet', 'paint', SAGE), g = p.mat('glow', 'paper', '#7a4a26', { emissive: '#ff9a3d', glow: .5, light: 'oven', roughness: .4 })
-  p.add(rbox(.6, .72, .54, { r: .006 }), c, { at: [0, .36, -.02], tone: .92 }); p.add(rbox(.57, .11, .03, { r: .006 }), s, { at: [0, .64, .262] }); for (const x of [-.2, .2]) p.add(lathe([[0, 0], [.022, 0], [.02, .022], [0, .024]], { seg: 20, r: .004 }), m, { at: [x, .64, .276], rot: [PI / 2, 0, 0] }); p.add(rbox(.16, .05, .004, { r: .001 }), k, { at: [0, .64, .2785] })
-  const W = .57, H = .53, w = .42, h = .27, y = .305; for (const q of [-1, 1]) { p.add(rbox(W, (H - h) / 2, .03, { r: .006 }), k, { at: [0, y + q * (H + h) / 4, .262] }); p.add(rbox((W - w) / 2, H, .03, { r: .006 }), k, { at: [q * (W + w) / 4, y, .262] }) }
-  p.add(rbox(w + .01, h + .01, .003, { r: .001, seg: 1 }), g, { at: [0, y, .257], shade: false, picture: true }); for (let i = 0; i < 3; i++) p.add(rod([-w / 2, y - .07 + i * .07, .263], [w / 2, y - .07 + i * .07, .263], .0025, .0025, { radial: 6, n: 1 }), s); bar(p, m, [-.24, .51, .273], [.24, .51, .273], .008, .012)
+  const o = p.mat('worktop', 'wood', OAK), F = .262, y0 = .07, y1 = .684; p.add(rbox(.55, .072, .46, { r: .002 }), c, { at: [0, .036, -.03], tone: .42 }); p.add(rbox(.588, y1 - y0, .54, { r: .004 }), c, { at: [0, (y0 + y1) / 2, -.015], tone: .9 }); top(p, o, .6, .58, .72)
+  // sage frame, then the oven standing a little proud inside it
+  p.both((q) => p.add(rbox(.045, y1 - y0, .02, { r: .005 }), c, { at: [q * .2715, (y0 + y1) / 2, F] })); p.add(rbox(.5, .035, .02, { r: .005 }), c, { at: [0, y1 - .0175, F] }); p.add(rbox(.5, .05, .02, { r: .005 }), c, { at: [0, y0 + .025, F] }); p.add(rbox(.5, .53, .01, { r: .002 }), k, { at: [0, .385, F - .004], tone: .5 })
+  p.add(rbox(.486, .088, .026, { r: .005 }), s, { at: [0, .6, F + .004] }); for (const x of [-.18, .18]) p.add(lathe([[0, 0], [.02, 0], [.018, .02], [0, .022]], { seg: 20, r: .004 }), m, { at: [x, .6, F + .016], rot: [PI / 2, 0, 0] }); p.add(rbox(.15, .042, .004, { r: .001 }), k, { at: [0, .6, F + .0175] })
+  const W = .486, H = .42, w = .36, h = .22, y = .338; for (const q of [-1, 1]) { p.add(rbox(W, (H - h) / 2, .026, { r: .006 }), k, { at: [0, y + q * (H + h) / 4, F + .004] }); p.add(rbox((W - w) / 2, H, .026, { r: .006 }), k, { at: [q * (W + w) / 4, y, F + .004] }) }
+  p.add(rbox(w + .01, h + .01, .003, { r: .001, seg: 1 }), g, { at: [0, y, F + .004], shade: false, picture: true }); for (let i = 0; i < 3; i++) p.add(rod([-w / 2, y - .06 + i * .06, F + .009], [w / 2, y - .06 + i * .06, F + .009], .0025, .0025, { radial: 6, n: 1 }), s); bar(p, m, [-.2, .508, F + .014], [.2, .508, F + .014], .008, .026)
   return p })
 const kitchen = (seed, w, more) => { const p = new Piece(seed), c = p.mat('cabinet', 'paint', SAGE, { main: true }), o = p.mat('worktop', 'wood', OAK), m = p.mat('trim', 'metal', BRASS); more(p, c, o, m, p.mat('objects', 'paint', '#ffffff')); return p }
 fixture('kitchen-sink', 'Kitchen sink', [1, .6, .9], () => kitchen(104, 1, (p, c, o, m, b) => {
@@ -109,9 +112,9 @@ const vanity = (seed, w, bowls) => () => {
   const p = new Piece(seed), c = p.mat('cabinet', 'wood', OAK, { main: true }), s = p.mat('china', 'gloss', CHINA), m = p.mat('trim', 'metal', BRASS), t = p.mat('towel', 'boucle', '#ffffff'), o = p.mat('objects', 'paint', '#ffffff'), l = p.mat('leaf', 'leaf', '#6d8f5e'), h = .85, d = .52, T = .03, bw = .4, bd = .3, bz = .04
   p.both((q) => { for (const z of [-1, 1]) p.add(rbox(.04, h - T, .04, { r: .008 }), c, { at: [q * (w / 2 - .035), (h - T) / 2, z * (d / 2 - .035)] }) }); hollow(p, c, w - .05, .3, d - .06, h - T - .3, -.004, .135, true); p.add(slab(rrect(w - .04, d - .04, .01), .022, { r: .005 }), c, { at: [0, .16, 0], grain: 0 })
   const n = bowls === 2 ? 2 : w > 1 ? 3 : 2, dw = (w - .085) / n; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * dw; p.add(rbox(dw - .008, .27, .016, { r: .004 }), c, { at: [x, h - T - .152, d / 2 - .03], grain: 0 }); bar(p, m, [x - .055, h - T - .07, d / 2 - .023], [x + .055, h - T - .07, d / 2 - .023], .005, .022) }
-  // stone top cut round each basin
-  const xs = bowls === 2 ? [-w / 4, w / 4] : [0]; let x0 = -w / 2; for (const x of [...xs, null]) { const x1 = x === null ? w / 2 : x - bw / 2; p.add(rbox(x1 - x0, T, d, { r: .005 }), s, { at: [(x0 + x1) / 2, h - T / 2, 0] }); x0 = x + bw / 2 }
-  for (const x of xs) { const zf = d / 2 - (bz + bd / 2), zb = d / 2 + bz - bd / 2; p.add(rbox(bw + .006, T, zf, { r: .005 }), s, { at: [x, h - T / 2, d / 2 - zf / 2] }); p.add(rbox(bw + .006, T, zb, { r: .005 }), s, { at: [x, h - T / 2, -d / 2 + zb / 2] }); p.add(bowl(rrect(bw + .004, bd + .004, .07, 6, 5), .15, { t: .014, deep: .13, foot: .03, slope: .025 }), s, { at: [x, h - .148, bz] }); p.add(lathe([[0, 0], [.02, 0], [.017, .004], [0, .003]], { seg: 16, r: .001 }), m, { at: [x, h - .127, bz] }); tap(p, m, x, h, bz - bd / 2 - .045, { h: .17, reach: .12 }) }
+  // one stone top, cut round each basin
+  const xs = bowls === 2 ? [-w / 4, w / 4] : [0]; p.add(plate(rrect(w, d, .008, 3, 6), xs.map((x) => rrect(bw - .012, bd - .012, .064, 8, 3).map(([a, b]) => [a + x, b + bz])), T, { r: .005 }), s, { at: [0, h - T, 0] })
+  for (const x of xs) { p.add(bowl(rrect(bw + .004, bd + .004, .07, 6, 5), .15, { t: .014, deep: .13, foot: .03, slope: .025 }), s, { at: [x, h - .158, bz] }); p.add(lathe([[0, 0], [.02, 0], [.017, .004], [0, .003]], { seg: 16, r: .001 }), m, { at: [x, h - .137, bz] }); tap(p, m, x, h, bz - bd / 2 - .045, { h: .17, reach: .12 }) }
   folded(p, t, -w * .22, .182, 0, .3, .3, 4, ['#f1ebdf', '#a9bcae', '#f1ebdf', '#e3b9a0']); basket(p, o, w * .22, .182, 0, min(.32, w * .34), .2, .3, '#c9a878')
   const e = w / 2 - .075; bottle(p, o, -e, h, -.12, .17, .028, '#c98a5a'); bottle(p, o, -e + .01, h, -.03, .12, .024, '#6f8577'); vase(p, o, e, h, -.12, .5, '#efe6d6', 0); sprig(p, l, e, h + .1, -.12, 14, .1, 12); return p }
 fixture('vanity', 'Bathroom sink', [.9, .52, .85], vanity(110, .9, 1))
@@ -143,6 +146,10 @@ fixture('stairs', 'Stairs', [.95, 2.8, 2.4], () => {
   for (let i = 0; i < n; i++) { const z = -D / 2 + g * (i + .5), y = u * (i + 1); p.add(rbox(W - .074, .034, g + .024, { r: .012, seg: 2, cell: .3 }), o, { at: [0, y - .017, z - .012], grain: 0, tone: .94 + .06 * ((i * 5) % 3) / 2 }); p.add(rbox(W - .074, u - .03, .016, { r: .002, seg: 1, cell: .3 }), c, { at: [0, y - u / 2 - .017, z - g / 2 + .012] })
     for (const [x, w, t] of [[0, .4, '#8a3f52'], [-.222, .044, '#e6cdb9'], [.222, .044, '#e6cdb9'], [-.262, .036, '#6d2f42'], [.262, .036, '#6d2f42']]) { p.add(rbox(w, .009, g + .034, { r: .004, seg: 1, cell: 1 }), r, { at: [x, y + .0005, z - .013], tone: t }); p.add(box(w, u - .036, .008), r, { at: [x, y - u / 2 - .017, z - g / 2 + .001], tone: t }) }
     if (i) p.add(rod([-.31, y - u + .015, z - g / 2 - .006], [.31, y - u + .015, z - g / 2 - .006], .006, .006, { radial: 8, n: 1 }), m) }
+  // Balustrade on one side only, the open one: `shapeFor` mirrors the flight when the wall is on the other side. Same parts as at the top.
+  const x = -(W / 2 - .0225), line = (z) => u * .93 + (z + D / 2) * (H - .015 - u * .93) / D, z0 = -D / 2 + .035, z1 = D / 2 - .035, post = (z, a, b) => { p.add(rbox(.07, b - a, .07, { r: .008 }), c, { at: [x + .0125, (a + b) / 2, z] }); p.add(slab(rrect(.084, .084, .014, 3, 2), .024, { r: .009 }), o, { at: [x + .0125, b - .002, z] }) }
+  post(z0, 0, line(z0) + .93); post(z1, H - .34, H + .88)
+  p.add(sweep(curve([[x, line(z0) + .84, z0], [x, line(0) + .84, 0], [x, line(z1) + .84, z1]], 8), () => ell(.055, .04, 12, 2.6), { up: [0, 1, 0], round: .01 }), o); for (let i = 1; i < 25; i++) { const z = z0 + i * (z1 - z0) / 25; p.add(rod([x, line(z) - .012, z], [x, line(z) + .835, z], .0095, .0095, { radial: 7, n: 1, round: 0 }), c) }
   return p.about() })
 // Upstairs, the same box is only the opening: a guard rail round treads that sink into shadow. Open where you step off, over the top of the flight below.
 fixture('stairs-top', 'Top of the stairs', [.95, 2.8, .9], () => {

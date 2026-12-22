@@ -2,7 +2,7 @@
 "fixtures":[
 {"kind":"fridge","name":"Fridge","w":0.75,"d":0.72,"h":1.8,"top":1.96,"model":"models/fixtures/fridge.glb","light":{"mesh":"glow","kind":"display","at":[0.12,1.55,0.328],"size":[0.13,0.05,0.003]}},
 {"kind":"stove","name":"Stove","w":0.75,"d":0.65,"h":0.92,"top":1.16,"model":"models/fixtures/stove.glb","light":{"mesh":"glow","kind":"oven","at":[0,0.399,0.25],"size":[0.47,0.23,0.003]}},
-{"kind":"oven","name":"Built-in oven","w":0.6,"d":0.59,"h":0.72,"top":0.72,"model":"models/fixtures/oven.glb","light":{"mesh":"glow","kind":"oven","at":[0,0.305,0.252],"size":[0.43,0.28,0.003]}},
+{"kind":"oven","name":"Built-in oven","w":0.6,"d":0.6,"h":0.72,"top":0.72,"model":"models/fixtures/oven.glb","light":{"mesh":"glow","kind":"oven","at":[0,0.338,0.256],"size":[0.37,0.23,0.003]}},
 {"kind":"kitchen-sink","name":"Kitchen sink","w":1.02,"d":0.61,"h":0.9,"top":1.25,"model":"models/fixtures/kitchen-sink.glb"},
 {"kind":"counter","name":"Kitchen counter","w":0.9,"d":0.61,"h":0.9,"top":1.16,"model":"models/fixtures/counter.glb"},
 {"kind":"dishwasher","name":"Dishwasher","w":0.6,"d":0.62,"h":0.88,"top":0.98,"model":"models/fixtures/dishwasher.glb","light":{"mesh":"glow","kind":"display","at":[0.2,0.793,0.276],"size":[0.09,0.026,0.003]}},
@@ -13,11 +13,11 @@
 {"kind":"vanity-wide","name":"Double bathroom sink","w":1.21,"d":0.52,"h":0.85,"top":1.03,"model":"models/fixtures/vanity-wide.glb"},
 {"kind":"basin","name":"Small sink","w":0.55,"d":0.42,"h":0.85,"top":1.02,"model":"models/fixtures/basin.glb"},
 {"kind":"fireplace","name":"Fireplace","w":1.2,"d":0.36,"h":1.1,"top":1.29,"model":"models/fixtures/fireplace.glb","light":{"mesh":"glow","kind":"fire","at":[-0.001,0.309,-0.053],"size":[0.391,0.318,0.097]}},
-{"kind":"stairs","name":"Stairs","w":0.95,"d":2.83,"h":2.41,"top":2.41,"model":"models/fixtures/stairs.glb"},
+{"kind":"stairs","name":"Stairs","w":0.96,"d":2.84,"h":2.4,"top":3.3,"model":"models/fixtures/stairs.glb"},
 {"kind":"stairs-top","name":"Top of the stairs","w":0.95,"d":2.81,"h":0.9,"top":0.9,"model":"models/fixtures/stairs-top.glb"}
 ],
 "borrowed":[
-{"kind":"single-bed","name":"Single bed","type":"bed","w":1.13,"d":2.04,"h":0.82,"top":0.82,"model":"models/fixtures/single-bed.glb"},
+{"kind":"single-bed","name":"Single bed","type":"bed","w":1.13,"d":2.02,"h":0.82,"top":0.82,"model":"models/fixtures/single-bed.glb"},
 {"kind":"dresser","name":"Tall dresser","type":"sideboard","w":1,"d":0.44,"h":1.1,"top":1.1,"model":"models/fixtures/dresser.glb"},
 {"kind":"wardrobe","name":"Wardrobe","type":"shelf","w":1.2,"d":0.61,"h":2,"top":2,"model":"models/fixtures/wardrobe.glb"}
 ]}

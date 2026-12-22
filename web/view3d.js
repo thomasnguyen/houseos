@@ -48,10 +48,10 @@ export async function makeView(canvas, { onPick, onDrag, onDrop }) {
     const m = new T.Mesh(new T.CylinderGeometry(.011, .011, y - h - .1, 8), new T.MeshBasicMaterial({ color })); m.position.y = (y + h - .1) / 2; g.add(m); return g;
   }
   const load = url => { if (!models.has(url)) { gltf = gltf || import('/vendor/three/examples/jsm/loaders/GLTFLoader.js').then(m => new m.GLTFLoader()); const e = { done: null }; e.wait = gltf.then(l => l.loadAsync(url)).then(g => finish(T, g.scene)).then(o => (e.done = o)); models.set(url, e); } return models.get(url); };
-  // Puts the GLB in, scaled to the item's size. `as` is the stand-in's own height and turn, when it isn't a product. The simple built-in shape stays only if the model can't load.
+  // Puts the GLB in, scaled to the item's size. `as` is the stand-in's own height, turn and mirroring, when it isn't a product. The simple built-in shape stays only if the model can't load.
   function swapModel(i, holder, url, colour, as) {
     const e = load(url), put = root => {
-      const key = url + colour, o = colour ? (tints.get(key) || tints.set(key, tint(root, colour)).get(key)).clone(true) : root.clone(true); if (as && as.turn) o.rotation.y = as.turn; const b = new T.Box3().setFromObject(o), s = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()), k = new T.Group(); if (as) s.y = as.h;
+      const key = url + colour, o = colour ? (tints.get(key) || tints.set(key, tint(root, colour)).get(key)).clone(true) : root.clone(true); if (as && as.turn) o.rotation.y = as.turn; if (as && as.flip) o.scale.x *= -1; const b = new T.Box3().setFromObject(o), s = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()), k = new T.Group(); if (as) s.y = as.h;
       o.position.set(-c.x, -b.min.y, -c.z); k.add(o); k.scale.set(i.w / (s.x || 1), i.h / (s.y || 1), i.d / (s.z || 1));
       holder.remove(holder.userData.body); free(holder.userData.body); holder.userData.body = k; holder.add(k); dirty = true;
     };
@@ -98,7 +98,7 @@ export async function makeView(canvas, { onPick, onDrag, onDrop }) {
     });
     room.items.forEach(i => {
       const g = new T.Group(), c = i.sku && catalog.find(k => k.sku === i.sku); g.userData.body = piece(i); g.add(g.userData.body); g.userData.id = i.id; if (i.sku || (i.locked && i.type !== 'fixture')) g.add(pin(i.sku ? '#b5622a' : '#2f6597', i.h)); s.add(g); s.userData.items.set(i.id, g);
-      const own = !i.sku && shapeFor(i, catalog, shapes); if (c && c.model) swapModel(i, g, c.model); else if (own) swapModel(i, g, own.model, own.tint, own);
+      const own = !i.sku && shapeFor(i, catalog, shapes, room); if (c && c.model) swapModel(i, g, c.model); else if (own) swapModel(i, g, own.model, own.tint, own);
     });
     place(s, room); return s;
   }

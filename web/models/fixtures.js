@@ -2,7 +2,7 @@
 //   const shapes = await loadShapes()                    // { fixtures: [...], borrowed: [...] } from fixtures.json
 //   shapes.fixtures.find(f => f.kind === 'stove').model  // by kind: fridge, stove, oven, dishwasher, kitchen-sink, counter, washer,
 //                                                        // toilet, bathtub, vanity, vanity-wide, basin, fireplace, stairs, stairs-top
-//   shapeFor(item, catalog, shapes)                      // { model, w, d, h, turn (radians), tint } or null
+//   shapeFor(item, catalog, shapes, room)                // { model, w, d, h, turn (radians), flip (mirror it), tint } or null
 // Scale a model by item size / the w, d, h given here. h is what a scanner measures (worktop, rim), so taps and kettles stand above it.
 export const loadShapes = async () => (await fetch(new URL('./fixtures.json', import.meta.url))).json();
 
@@ -29,12 +29,18 @@ export function fixtureKind(i) {
 export const STRETCH = Math.log(1.35);
 const TINT = new Set(['sofa', 'armchair', 'chair', 'coffee table', 'dining table', 'nightstand', 'desk', 'shelf', 'sideboard', 'bed']);
 const LOOSE = { tv: [1, 0, 1], rug: [1, 1, 0], bed: [1, 1, .5] }; // a scan can't tell how deep a TV is or how thick a rug, and may miss a headboard
-export function shapeFor(i, catalog, shapes) {
+// How far it is from a point to the room's wall, going one way.
+const reach = (poly, x, z, dx, dz) => { let best = 99; poly.forEach(([ax, az], k) => { const [bx, bz] = poly[(k + 1) % poly.length], ex = bx - ax, ez = bz - az, n = dx * ez - dz * ex; if (Math.abs(n) < 1e-9) return; const t = ((ax - x) * ez - (az - z) * ex) / n, u = ((ax - x) * dz - (az - z) * dx) / n; if (t > 0 && u >= 0 && u <= 1) best = Math.min(best, t); }); return best; };
+// A scanned box doesn't say which end of the stairs is up. Our guess: you step on where there is more floor in front of them,
+// and the banister is on the side away from the wall. The model's first step faces front (+Z), its banister is on +X.
+function climb(i, room) {
+  const long = i.w > i.d ? Math.PI / 2 : 0, free = a => (room ? reach(room.poly, i.x, i.z, Math.sin(a), Math.cos(a)) : 0), a = (i.rot || 0) + long, turn = free(a + Math.PI) > free(a) ? long + Math.PI : long, right = (i.rot || 0) + turn + Math.PI / 2;
+  return { turn, flip: free(right + Math.PI) > free(right) };
+}
+export function shapeFor(i, catalog, shapes, room) {
   if (i.type === 'fixture') {
     const kind = fixtureKind(i), f = kind && shapes.fixtures.find(f => f.kind === kind);
-    // A scanned box doesn't say which end of the stairs is up. Our guess: they climb towards the box's front, or its right when it lies sideways.
-    const turn = f && f.kind.startsWith('stairs') ? (i.w > i.d ? -Math.PI / 2 : Math.PI) : 0;
-    return f ? { ...f, turn, tint: null } : null;
+    return f ? { ...f, turn: 0, tint: null, ...(f.kind.startsWith('stairs') ? climb(i, room) : {}) } : null;
   }
   const use = LOOSE[i.type] || [1, 1, 1]; let best = null;
   [...catalog, ...shapes.borrowed].forEach(c => {

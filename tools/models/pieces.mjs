@@ -201,16 +201,32 @@ piece('SB-802', 'White sideboard', 'sideboard', 280, '#f1ede6', ['light', 'moder
   return p })
 
 // ---------- beds ----------
+// Evens out a hanging hem: walks round the bed from one side, over the foot corner, to the middle of the foot, finds how low the
+// cloth reaches at each step, and stretches the drop so it ends at `to`. Corners included, which gravity alone leaves in a point.
+function evenHem(g, hw, front, top, to, seed) {
+  const R = .3, w = hw - .12, f = front - .12, step = .095, off = 40, key = (x, z) => (z < f ? z - f : abs(x) < w ? R * PI / 2 + w - abs(x) : R * Math.atan2(z - f, abs(x) - w)), low = [new Map(), new Map()], a = g.attributes.position
+  const each = (fn) => { for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i); if (y < top - .05 && (abs(x) > w || z > f)) fn(i, y, x < 0 ? 0 : 1, key(x, z) / step + off) } }
+  each((i, y, s, k) => { k = Math.round(k); low[s].set(k, min(low[s].get(k) ?? 9, y)) })
+  const runs = low.map((m) => { const ks = [...m.keys()], lo = min(...ks), hi = max(...ks); let v = Array.from({ length: hi - lo + 1 }, (_, i) => m.get(lo + i)); v = v.map((q, i) => q ?? v.slice(0, i).reverse().find((t) => t != null)); return [lo, v.map((q, i) => (v[max(0, i - 1)] + 2 * q + v[min(v.length - 1, i + 1)]) / 4)] })
+  each((i, y, s, k) => { const [lo, v] = runs[s], t = clamp(k - lo, 0, v.length - 1), j = min(Math.floor(t), v.length - 2), h = v[j] + (v[j + 1] - v[j]) * (t - j), end = to + .004 * noise(k * .4, seed, s); a.setY(i, top - .05 - (top - .05 - y) * (top - .05 - end) / (top - .05 - h)) })
+}
 export const bedding = (p, { w, l, y, z = 0, duvet, sheet, thr, seed = 1, fold = .34, pillows, throwAt = .5, throwL = .5, over = .27, quilt = 0, block }) => {
   // y = mattress top. Mattress, then a duvet that really falls over the edges, a turned-back cuff and a throw.
   const mat = { at: [0, y - .11, z], size: [w, .22, l], r: .05 }; p.add(cushion(w, .22, l, { r: .05, crown: .006, pinch: .004, crease: .002, seed, cell: .12 }), sheet, { at: mat.at })
   // Cloth hangs from one block as wide as the frame, so nothing pokes through it.
   const [bw, bz] = block, back = z - l / 2 + .52, front = bz, len = front - back + over, solid = (g, top) => { const f = front + g, r = z - l / 2 - .2; return { at: [0, (y + top) / 2 + .04, (f + r) / 2], size: [bw + 2 * g, y + top - .08, f - r], r: .055 } }
-  // foot corners are cut round, so they fold instead of hanging in points
-  const W0 = bw + 2 * over, cut = .6, D = drape(W0, len, (u, v) => { const t = clamp((v * len - len + cut) / cut, 0, 1); return V((u - .5) * (W0 - 2 * cut * (1 - Math.sqrt(1 - .93 * t * t))), y + .05 + .008 * sin(u * 30), back + v * len) }, [solid(0, 0)], { cell: .042, th: .03, puff: .014, seed, quilt, stiff: .2, steps: 260, pin: (u, v) => v < .03 && abs(u - .5) < .38, floor: .05, grip: .3, tuck: [bw / 2 + .035, front + .035], shaped: true }); p.add(D, duvet)
+  // Foot corners are cut so the cloth is a little shorter there than along the hems: it turns the corner in one round fold.
+  const W0 = bw + 2 * over, reach = (q) => { if (q <= 0) return over; let a = 0, b = over; for (let i = 0; i < 24; i++) { const m = (a + b) / 2, f = Math.atan2(q, m); hypot(m, q) < over * (1 - .06 * Math.sin(2 * f) ** 2) ? (a = m) : (b = m) } return a }
+  // Gravity leaves a pinched point at a foot corner. There each bit of cloth goes where its place in the flat sheet puts it instead:
+  // the same way round the corner, and as far down as it was out from the edge.
+  const corner = (x0, z0, p) => { const ax = abs(x0), dx = ax - bw / 2, dz = z0 - front, cx = dx + .1, cz = dz + .1; if (cx <= 0 || cz <= 0) return
+    const d = dx > 0 && dz > 0 ? hypot(dx, dz) : max(dx, dz), a = Math.atan2(cz, cx), s2 = sin(2 * a), k = smooth(0, .55, s2) * smooth(-.07, -.01, d); if (!k) return
+    const e = max(0, d + .06), f = min(e / .06, PI / 2), t = clamp(d / over, 0, 1), R = .06 + .02 * s2 + .06 * sin(f) + s2 * t * (.03 + .012 * sin(a * 7 + seed)), Y = y + .03, to = [Math.sign(x0) * (bw / 2 - .1 + R * cos(a)), f < PI / 2 ? Y - .06 * (1 - cos(f)) : Y - .06 - (Y - .14) * (e - .06 * PI / 2) / (over - .034), front - .1 + R * sin(a)]
+    for (let c = 0; c < 3; c++) p[c] += (to[c] - p[c]) * k }
+  const D = drape(W0, len, (u, v) => V((u - .5) * (bw + 2 * reach(back + v * len - front)), y + .05 + .008 * sin(u * 30), back + v * len), [solid(0, 0)], { cell: .042, th: .03, puff: .014, seed, quilt, stiff: .2, steps: 260, pin: (u, v) => v < .03 && abs(u - .5) < .38, floor: .02, grip: .3, tuck: [bw / 2 + .035, front + .035], shaped: true, after: corner }); for (let i = 0; i < 3; i++) evenHem(D, bw / 2, front, y, .062, seed); p.add(D, duvet)
   const on = { top: (x, zz) => (abs(x) < bw / 2 - .05 && zz < front - .06 ? D.top(x, zz) : null) }, cuffW = bw + 2 * min(over, .25) - .03
   p.add(drape(cuffW, fold, (u, v) => V((u - .5) * cuffW, y + .08, back - .015 + v * fold), [solid(.036, .034)], { tuck: [bw / 2 + .06, 9], cell: .042, th: .018, puff: .005, seed: seed + 3, stiff: .2, steps: 220, on, grip: .3, pin: (u, v) => abs(u - .5) < .3 }), sheet)
-  if (thr) p.add(drape(cuffW, throwL, (u, v) => V((u - .5) * cuffW, y + .085, front - throwAt - throwL / 2 + v * throwL + .05 * (u - .5)), [solid(.036, .034)], { tuck: [bw / 2 + .06, 9], cell: .036, th: .012, puff: .003, seed: seed + 8, stiff: .12, steps: 220, on, grip: .3, pin: (u, v) => abs(u - .5) < .3 }), thr)
+  if (thr) p.add(drape(cuffW, throwL, (u, v) => V((u - .5) * cuffW, y + .085, front - throwAt - throwL / 2 + v * throwL + .05 * (u - .5)), [solid(.052, .034)], { tuck: [bw / 2 + .078, 9], cell: .036, th: .012, puff: .003, seed: seed + 8, stiff: .12, steps: 220, on, grip: .3, pin: (u, v) => abs(u - .5) < .3 }), thr)
   for (const [m, x, yy, zz, s, h, t, lean, yaw, sd, tone, cord] of pillows) throwPillow(p, m, x, y + yy, z - l / 2 + zz, s, { h, t, lean, yaw, seed: sd, tone, cord }) }
 piece('BD-901', 'Upholstered queen bed', 'bed', 780, '#a79aa0', ['cosy', 'modern'], () => {
   const p = new Piece(23), f = p.mat('fabric', 'weave', '#a79aa0', { main: true }), s = p.mat('linen', 'weave', LINEN), d = p.mat('duvet', 'weave', '#dcd3cb'), t = p.mat('throw', 'boucle', '#7a4357'), w = p.mat('legs', 'walnut', '#4a3327')
@@ -251,8 +267,10 @@ piece('LP-112', 'Paper shade floor lamp', 'lamp', 70, '#c79a68', ['warm', 'cosy'
   for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * PI + PI / 2; p.add(rod([.03 * cos(a), .98, .03 * sin(a)], [.21 * cos(a), 0, .21 * sin(a)], .013, .009), w) } p.add(lathe([[0, .95], [.045, .95], [.045, .985], [0, .985]], { seg: 24 }), w)
   p.add(lathe([[0, 1.0], [.1, 1.0], ...Array.from({ length: 73 }, (_, i) => { const t = i / 72; return [(.2 - .035 * t) * (.86 + .14 * sin(PI * clamp(t * .94 + .03, 0, 1)) ** .4) + .007 * abs(sin(PI * i / 4)), 1.0 + .43 * t] }), [.08, 1.43], [0, 1.43]], { seg: 32, r: 0 }), g, { shade: false }); p.add(rod([0, 1.42, 0], [0, 1.45, 0], .008), w)
   return p })
+// Polished metal needs a room to mirror and the app has none, so a soft window, its dark edges and the floor are painted in by direction.
+const polish = (_, [x, y, z]) => { const a = Math.atan2(x, z), g = (at, w) => Math.exp(-((((a - at + 9.4248) % 6.2832 - 3.1416) / w) ** 2)), side = Math.sqrt(Math.max(0, 1 - y * y)); return .46 + .36 * smooth(-.2, 1, y) + side * (.6 * g(-.55, .3) + .3 * g(1.3, .22) + .4 * g(2.7, .35) - .14 * g(.35, .35)) }
 piece('LP-113', 'Brass reading lamp', 'lamp', 120, '#b48f57', ['reading', 'warm', 'compact'], () => {
-  const p = new Piece(29), m = p.mat('metal', 'metal', BRASS, { main: true }), g = p.mat('glow', 'paper', '#fff0d2', { light: 'lamp' })
+  const p = new Piece(29), m = p.mat('metal', 'metal', '#e2ae52', { main: true, roughness: .24, metalness: .5, paint: polish }), g = p.mat('glow', 'paper', '#fff0d2', { light: 'lamp' })
   p.add(lathe([[0, 0], [.13, 0], [.13, .014], [.02, .024], [0, .024]], { seg: 44 }), m, { at: [0, 0, -.1] }); p.add(rod([0, .02, -.1], [0, 1.38, -.1], .01, .01, { radial: 16 }), m); p.add(lathe([[0, -.026], [.017, -.026], [.017, .026], [0, .026]], { seg: 18 }), m, { at: [0, 1.26, -.1] })
   p.add(tube([[0, 1.26, -.13], [0, 1.27, 0], [0, 1.28, .12], [0, 1.284, .17]], .0075), m); const sh = lathe([[0, .15], [.026, .15], [.034, .138], [.05, .09, .03], [.132, 0], [.127, 0], [.045, .083, .03], [.03, .13], [0, .134]], { seg: 44, r: .003 }); p.add(sh, m, { at: [0, 1.165, .22], rot: [-.35, 0, 0] }); p.add(lathe([[0, 0], [.034, .012], [.044, .044], [.02, .09], [0, .095]], { seg: 20, r: .012 }), g, { at: [0, 1.157, .222], rot: [-.35, 0, 0], shade: false })
   return p })
@@ -285,13 +303,16 @@ piece('RG-123', 'Striped rug, blue', 'rug', 185, '#56759c', ['modern', 'social']
 
 // ---------- tv ----------
 piece('TV-131', '55-inch TV', 'tv', 480, '#1d1f23', ['lounge', 'modern'], () => {
-  const p = new Piece(33), m = p.mat('body', 'metal', '#26282c', { main: true }), s = p.mat('glow', 'gloss', '#1b2734', { roughness: .16, light: 'screen' }), f = p.mat('grille', 'weave', '#2f3236'), b = p.mat('bezel', 'metal', '#4a4d54'), W = 1.23, H = .71, y = .405, e = .013
-  p.add(rbox(W, H, .024, { r: .004 }), m, { at: [0, y, -.004] }); p.add(rbox(.8, .4, .034, { r: .014, seg: 3 }), m, { at: [0, y - .06, -.03] })
+  const p = new Piece(33), m = p.mat('body', 'metal', '#26282c', { main: true }), s = p.mat('glow', 'gloss', '#33485e', { roughness: .07, light: 'screen' }), c = p.mat('shell', 'metal', '#50545c', { roughness: .5 }), b = p.mat('bezel', 'metal', '#4a4d54'), W = 1.23, H = .71, y = .405, e = .013
+  p.add(rbox(W, H, .024, { r: .004 }), m, { at: [0, y, -.004] })
+  // the back shows whenever the TV faces away: a stepped shell with vents, a socket bay and the neck running into it
+  const back = (w, h, th, r, z, yy, tone) => p.add(deform(slab(rrect(w, h, r, 6, 6), th, { edge: [[0, 0], [.004, .35], [.02, .85], [.03, 1]] }), (v) => v.set(v.x, v.z, -v.y)), c, { at: [0, yy, z], tone }); back(1.02, .52, .024, .07, -.015, y - .02, 1); back(.62, .3, .018, .05, -.038, y - .08, .9)
+  for (let i = 0; i < 17; i++) p.add(rbox(.034, .006, .004, { r: .001, seg: 1 }), m, { at: [(i - 8) * .048, y + .17, -.0395], tone: .5 }); p.add(rbox(.2, .07, .004, { r: .001, seg: 1 }), m, { at: [.18, y - .06, -.0565], tone: .55 }); for (let i = 0; i < 4; i++) p.add(rbox(.026, .013, .004, { r: .001, seg: 1 }), c, { at: [.12 + i * .04, y - .06, -.0585], tone: 1 })
   // bezel stands 7 mm proud of the glass
   p.both((q) => { p.add(rbox(e, H, .02, { r: .003 }), b, { at: [q * (W - e) / 2, y, .009] }); p.add(rbox(W - 2 * e + .002, e, .02, { r: .003 }), b, { at: [0, y + q * (H - e) / 2, .009] }) })
-  p.add(rbox(W - 2 * e + .002, H - 2 * e + .002, .002, { r: .001, seg: 1 }), s, { at: [0, y, .011], shade: false, picture: true })
-  // one solid centre foot, with a sound bar filling the gap under the screen
-  p.add(slab(rrect(.5, .23, .03), .014, { r: .005 }), m); p.add(rbox(.2, .16, .034, { r: .008 }), m, { at: [0, .085, -.036] }); p.add(rbox(.98, .046, .062, { r: .018, seg: 3 }), f, { at: [0, .0375, .012] })
+  p.add(rbox(W - 2 * e + .002, H - 2 * e + .002, .002, { r: .001, seg: 1, cell: .06 }), s, { at: [0, y, .011], shade: false, picture: true, paint: ([x, yy]) => .4 + .6 * smooth(.02, .5, (yy - y) * .9 - x * .55 + .1) * (1 - .55 * smooth(.42, .5, (yy - y) * .9 - x * .55 + .1)) })
+  // one solid centre foot and a broad neck, nothing else under the screen
+  p.add(slab(rrect(.56, .23, .045), .016, { r: .006 }), c, { tone: .95 }); p.add(deform(rbox(.3, .2, .03, { r: .008, seg: 3 }), (v) => { v.x *= 1 - .9 * (v.y + .1) }), c, { at: [0, .105, -.034], tone: .95 })
   return p })
 
 // ---------- plants ----------

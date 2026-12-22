@@ -20,7 +20,14 @@ const loader = new GLTFLoader(), wrong = []
 const open = async (model) => { const b = readFileSync(join(WEB, model)), { scene } = await loader.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''); scene.updateMatrixWorld(true); return scene }
 // lowest point of everything made of one material
 const lowest = (scene, name) => { let y = 9; const v = new Vector3(); scene.traverse((o) => { if (!o.isMesh || o.material.name !== name) return; const p = o.geometry.attributes.position; for (let k = 0; k < p.count; k++) y = Math.min(y, v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld).y) }); return y }
-const hem = (scene, id) => { const y = lowest(scene, 'duvet'); if (y < .05 || y > .08) wrong.push(`${id} duvet stops ${y.toFixed(3)} m above the floor`) }
+const hem = (scene, id) => {
+  const y = lowest(scene, 'duvet'); if (y < .05 || y > .08) wrong.push(`${id} duvet stops ${y.toFixed(3)} m above the floor`)
+  // round each foot corner too, in 10 degree steps: no pinched ear reaching down, no notch
+  const at = [], v = new Vector3(); scene.traverse((o) => { if (!o.isMesh || o.material.name !== 'duvet') return; const p = o.geometry.attributes.position; for (let k = 0; k < p.count; k++) at.push(v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld).toArray()) })
+  const X = Math.max(...at.map((p) => p[0])) - .3, Z = Math.max(...at.map((p) => p[2])) - .3
+  for (const side of [-1, 1]) { const low = Array(9).fill(9); for (const [x, y, z] of at) { const a = side * x - X, b = z - Z; if (a > 0 && b > 0) { const k = Math.min(8, Math.floor(Math.atan2(b, a) / Math.PI * 18)); low[k] = Math.min(low[k], y) } }
+    low.forEach((y, k) => { if (y < .05 || y > .08) wrong.push(`${id} duvet stops ${y.toFixed(3)} m up at its ${side < 0 ? 'left' : 'right'} foot corner, ${k * 10} degrees`) }) }
+}
 for (const i of items) {
   count[i.type] = (count[i.type] || 0) + 1
   assert.match(i.model || '', /^models\/[\w-]+\.glb$/, `${i.sku} has no model`); assert(existsSync(join(WEB, i.model)), `${i.model} is missing`); assert(sources.includes(i.model.slice(7)), `${i.model} is not in SOURCES.md`)
@@ -52,6 +59,9 @@ const { load, roomsOf } = createRequire(import.meta.url)('../web/core.js'), thin
 assert(things.length > 40, `${things.length} things in the sample house`); assert.deepEqual(things.filter((i) => !shapeFor(i, items, shapes)).map((i) => i.name), [], 'left as plain blocks')
 const kind = (name, w, d, h) => fixtureKind({ name, w, d, h })
 for (const [want, ...a] of [['stairs', 'Stairs', .95, 2.8, 2.4], ['stairs-top', 'Stairs', .95, 2.8, .9], ['dishwasher', 'Dishwasher', .6, .6, .88], ['washer', 'Washer', .6, .6, .9], ['kitchen-sink', 'Sink', .8, .6, .9], ['vanity', 'Sink', .9, .5, .85], ['vanity-wide', 'Sink', 1.2, .5, .85], ['basin', 'Sink', .5, .4, .85], ['bathtub', 'Bathtub', 1.6, .7, .55], [null, 'Shower', .9, .9, 2], [null, 'Mystery', 1, 1, 1]]) assert.equal(kind(...a), want, a.join(' '))
+// Stairs start at the end with more free floor, with the banister on the side away from the wall. `at` is a room 6 deep and 3 wide.
+const climb = (x, z, rot = 0, w = .95, d = 2.8) => { const m = shapeFor({ type: 'fixture', name: 'Stairs', x, z, w, d, h: 2.4, rot }, items, shapes, { poly: [[0, 0], [3, 0], [3, 6], [0, 6]] }), a = rot + m.turn, s = m.flip ? -1 : 1, n = (v) => Math.round(v) + 0; return [n(Math.sin(a)), n(Math.cos(a)), n(s * Math.cos(a)), n(-s * Math.sin(a))].join() } // way the first step faces, then way the banister faces
+assert.equal(climb(.5, 1.5), '0,1,1,0'); assert.equal(climb(.5, 4.5), '0,-1,1,0'); assert.equal(climb(2.5, 1.5), '0,1,-1,0'); assert.equal(climb(2.5, 4.5, Math.PI), '0,-1,-1,0'); assert.equal(climb(2.5, 1.5, Math.PI / 2, 2.8, .95), '0,1,-1,0')
 // Tall storage borrows tall shapes; a box nothing resembles borrows nothing.
 const near = (type, w, d, h) => shapeFor({ type, w, d, h, color: '#888888' }, items, shapes)
 assert.equal(near('sideboard', 1, .45, 1.1).kind, 'dresser'); assert.equal(near('shelf', 1.2, .6, 2).kind, 'wardrobe'); assert.equal(near('bed', 1, 2, .6).kind, 'single-bed'); assert.equal(near('sideboard', 3, 1.2, 2.4), null)

@@ -119,8 +119,15 @@ export function slab(outline, th, { r = .005, edge, y = 0 } = {}) {
 }
 
 // ---------- cloth ----------
+// A flat slab with holes cut through it, every edge rounded over. Outlines are [x, z] lists.
+export function plate(outline, holes, th, { r = .005 } = {}) {
+  const path = (o) => o.map(([x, z]) => new T.Vector2(x, -z)), s = new T.Shape(path(outline)); s.holes = holes.map((h) => new T.Path(path(h)))
+  const g = new T.ExtrudeGeometry(s, { depth: th - 2 * r, bevelThickness: r, bevelSize: r, bevelOffset: -r, bevelSegments: 3, curveSegments: 1 }), a = g.attributes.position, pos = Array.from({ length: a.count }, (_, i) => V(a.getX(i), a.getZ(i) + r, -a.getY(i)))
+  return mesh(pos, [...pos.keys()])
+}
+
 // Drops a sheet over rounded boxes and lets it settle, then gives it thickness. start(u, v) places it, u and v in 0..1.
-export function drape(w, l, start, solids, { cell = .045, steps = 260, th = .012, puff = 0, floor = .004, seed = 1, stiff = .35, hem = 1, quilt = 0, pin = null, on = null, grip = .75, tuck = null, shaped = false } = {}) {
+export function drape(w, l, start, solids, { cell = .045, steps = 260, th = .012, puff = 0, floor = .004, seed = 1, stiff = .35, hem = 1, quilt = 0, pin = null, on = null, grip = .75, tuck = null, shaped = false, after = null } = {}) {
   const nx = ceil(w / cell), nz = ceil(l / cell), N = nx + 1, M = nz + 1, R = rng(seed), P = new Float64Array(N * M * 3), O = new Float64Array(N * M * 3), cons = [], id = (i, j) => j * N + i
   for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const p = start(i / nx, j / nz), k = id(i, j) * 3; P[k] = p.x + (R() - .5) * .002; P[k + 1] = p.y + (R() - .5) * .004; P[k + 2] = p.z + (R() - .5) * .002 } O.set(P)
   const flatDist = (a, b) => hypot(P[a * 3] - P[b * 3], P[a * 3 + 2] - P[b * 3 + 2]), link = (a, b, r, s) => cons.push([a * 3, b * 3, shaped ? flatDist(a, b) : r, s]), cx = w / nx, cz = l / nz
@@ -139,6 +146,7 @@ export function drape(w, l, start, solids, { cell = .045, steps = 260, th = .012
     for (let it = 0; it < 14; it++) { for (const [a, b, r, st] of cons) { const x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-9, f = (d - r) / d * .5 * st; P[a] += x * f; P[a + 1] += y * f; P[a + 2] += z * f; P[b] -= x * f; P[b + 1] -= y * f; P[b + 2] -= z * f } if (it % 3 === 1 || it === 13) for (let k = 0; k < P.length; k += 3) if (collide(k) && it === 13) for (let c = 0; c < 3; c++) O[k + c] += (P[k + c] - O[k + c]) * grip; if (held && it % 3 === 1) for (let k = 0; k < P.length; k += 3) if (held[k / 3]) { P[k] = PX[k]; P[k + 2] = PX[k + 2] } }
   }
   if (tuck) for (let k = 0; k < P.length; k += 3) { const s = (v, l) => (v > l ? l + (v - l) * .3 : v); P[k] = sign(P[k]) * s(abs(P[k]), tuck[0]); P[k + 2] = s(P[k + 2], tuck[1]) }
+  if (after) for (let k = 0; k < P.length; k += 3) { const q = [P[k], P[k + 1], P[k + 2]]; after(PX[k], PX[k + 2], q); P.set(q, k) } // a last say, given where each point lay in the flat sheet
   // sheet -> closed shell with a soft hem
   const flat = [], fi = []; for (let k = 0; k < P.length; k += 3) flat.push(V(P[k], P[k + 1], P[k + 2])); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) quads(fi, id(i, j), id(i, j + 1), id(i + 1, j + 1), id(i + 1, j))
   const g0 = new T.BufferGeometry(); g0.setAttribute('position', new T.Float32BufferAttribute(flat.flatMap((p) => [p.x, p.y, p.z]), 3)); g0.setIndex(fi); g0.computeVertexNormals(); const nn = g0.attributes.normal, pos = [], idx = []
@@ -167,11 +175,11 @@ export class Piece {
   constructor(seed = 1) { this.parts = []; this.mats = {}; this.R = rng(seed * 7919) }
   // name -> { color, finish, main }. `main` is the material a colour change should tint.
   mat(name, finish, color, more = {}) { this.mats[name] = { name, finish, color, ...LOOK[finish], ...more }; return name }
-  add(g, mat, { at = [0, 0, 0], rot = [0, 0, 0], tone = 1, grain, shade = true, picture = false } = {}) {
+  add(g, mat, { at = [0, 0, 0], rot = [0, 0, 0], tone = 1, grain, shade = true, picture = false, paint = null } = {}) {
     if (!this.mats[mat]) throw new Error('no material ' + mat)
     g = g.clone(); g.computeBoundingBox(); const s = g.boundingBox.getSize(V()), G = grain ?? [s.x, s.y, s.z].indexOf(max(s.x, s.y, s.z)); g.computeVertexNormals()
     const p = g.attributes.position, n = g.attributes.normal, x = g.index ? g.index.array : [...Array(p.count).keys()], m = new T.Matrix4().compose(V(...at), new T.Quaternion().setFromEuler(new T.Euler(...rot)), V(1, 1, 1)), ou = this.R() * 1.5 - .75, ov = this.R() * 1.5 - .75
-    const o = { mat, pos: [], nor: [], uv: [], idx: [], id: [], tone: typeof tone === 'number' ? [tone, tone, tone] : lin(tone), shade }, seen = new Map(), a = V(), b = V(), c = V(), v = V(), q = V()
+    const o = { mat, pos: [], nor: [], uv: [], idx: [], id: [], tone: typeof tone === 'number' ? [tone, tone, tone] : lin(tone), shade, paint }, seen = new Map(), a = V(), b = V(), c = V(), v = V(), q = V()
     for (let i = 0; i < x.length; i += 3) { a.fromBufferAttribute(p, x[i]); b.fromBufferAttribute(p, x[i + 1]).sub(a); c.fromBufferAttribute(p, x[i + 2]).sub(a); b.cross(c); const e = [abs(b.x), abs(b.y), abs(b.z)], ax = e.indexOf(max(...e)), other = [0, 1, 2].filter((k) => k !== ax), vv = other.includes(G) ? G : other[1], uu = other.find((k) => k !== vv)
       for (let k = 0; k < 3; k++) { const j = x[i + k], key = j * 3 + ax; if (!seen.has(key)) { seen.set(key, o.pos.length / 3); v.fromBufferAttribute(p, j); o.uv.push(v.getComponent(uu) + ou, v.getComponent(vv) + ov); v.applyMatrix4(m); q.fromBufferAttribute(n, j).transformDirection(m); o.pos.push(v.x, v.y, v.z); o.nor.push(q.x, q.y, q.z); o.id.push(j) } o.idx.push(seen.get(key)) } }
     // `picture`: UVs run 0..1 across the front, top left first, so an image fits the part exactly
@@ -224,7 +232,7 @@ export function glb(piece, name) {
   const S = max(piece.size[0] / 2, piece.size[1], piece.size[2] / 2) * 1.0001, q16 = (v) => Math.round(clamp(v, -1, 1) * 32767), tris = { v: 0, t: 0 }
   for (const m of Object.values(piece.mats)) { const ps = piece.parts.filter((o) => o.mat === m.name); if (!ps.length) continue
     const c = ps.reduce((s, o) => s + o.pos.length / 3, 0), P = new Int16Array(c * 4), Nn = new Int8Array(c * 4), U = new Int16Array(c * 2), C = new Uint8Array(c * 4), I = []; let b = 0
-    for (const o of ps) { const k = o.pos.length / 3; for (let i = 0; i < k; i++) { for (let j = 0; j < 3; j++) { P[(b + i) * 4 + j] = q16(o.pos[i * 3 + j] / S); Nn[(b + i) * 4 + j] = Math.round(o.nor[i * 3 + j] * 127); C[(b + i) * 4 + j] = Math.round(clamp(o.ao[i] * o.tone[j], 0, 1) * 255) } C[(b + i) * 4 + 3] = 255; U[(b + i) * 2] = q16(o.uv[i * 2] / UVR); U[(b + i) * 2 + 1] = q16(o.uv[i * 2 + 1] / UVR) } for (const i of o.idx) I.push(i + b); b += k }
+    for (const o of ps) { const k = o.pos.length / 3, paint = o.paint || m.paint; for (let i = 0; i < k; i++) { const f = paint ? paint(o.pos.slice(i * 3, i * 3 + 3), o.nor.slice(i * 3, i * 3 + 3)) : 1; for (let j = 0; j < 3; j++) { P[(b + i) * 4 + j] = q16(o.pos[i * 3 + j] / S); Nn[(b + i) * 4 + j] = Math.round(o.nor[i * 3 + j] * 127); C[(b + i) * 4 + j] = Math.round(clamp(o.ao[i] * o.tone[j] * f, 0, 1) * 255) } C[(b + i) * 4 + 3] = 255; U[(b + i) * 2] = q16(o.uv[i * 2] / UVR); U[(b + i) * 2 + 1] = q16(o.uv[i * 2 + 1] / UVR) } for (const i of o.idx) I.push(i + b); b += k }
     const lo = [0, 1, 2].map((j) => { let v = 1e9; for (let i = 0; i < c; i++) v = min(v, P[i * 4 + j]); return v }), hi = [0, 1, 2].map((j) => { let v = -1e9; for (let i = 0; i < c; i++) v = max(v, P[i * 4 + j]); return v }), a = (o) => acc.push(o) - 1
     const attributes = { POSITION: a({ bufferView: push(P, 34962, 8), componentType: 5122, normalized: true, count: c, type: 'VEC3', min: lo, max: hi }), NORMAL: a({ bufferView: push(Nn, 34962, 4), componentType: 5120, normalized: true, count: c, type: 'VEC3' }), TEXCOORD_0: a({ bufferView: push(U, 34962, 4), componentType: 5122, normalized: true, count: c, type: 'VEC2' }), COLOR_0: a({ bufferView: push(C, 34962, 4), componentType: 5121, normalized: true, count: c, type: 'VEC4' }) }
     const big = c > 65535, ix = big ? Uint32Array.from(I) : Uint16Array.from(I), indices = a({ bufferView: push(ix, 34963), componentType: big ? 5125 : 5123, count: I.length, type: 'SCALAR' }); tris.v += c; tris.t += I.length / 3
