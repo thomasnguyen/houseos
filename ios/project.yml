@@ -1,0 +1,21 @@
+# XcodeGen project: brew install xcodegen && xcodegen && open RoomMakeover.xcodeproj
+name: RoomMakeover
+options: { bundleIdPrefix: com.example, deploymentTarget: { iOS: "17.0" } }
+targets:
+  RoomMakeover:
+    type: application
+    platform: iOS
+    sources: [RoomMakeover]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.roommakeover
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+    info:
+      path: RoomMakeover/Info.plist
+      properties:
+        CFBundleDisplayName: Room Makeover
+        UILaunchScreen: {}
+        NSCameraUsageDescription: The camera and LiDAR measure your room.
+        NSLocalNetworkUsageDescription: Connects to the Room Makeover server on your network.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
