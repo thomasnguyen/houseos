@@ -25,8 +25,7 @@ try {
     await new Promise((r) => setTimeout(r, 250))
   }
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] })
-  for (const s of JSON.parse(readFileSync(join(ROOT, 'tools/shots.json'), 'utf8'))) {
-    if (only && !only.includes(s.name)) continue
+  const take = async (s) => {
     const [width, height] = s.size.split('x').map(Number)
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1 })
     page.on('pageerror', (e) => bad.push(`${s.name}: ${e.message}`))
@@ -57,6 +56,11 @@ try {
     } catch (e) { bad.push(`${s.name}: ${e.message.split('\n')[0]}`) }
     await page.close()
   }
+  // stills three at a time; films one by one, so nothing else steals their frames
+  const all = JSON.parse(readFileSync(join(ROOT, 'tools/shots.json'), 'utf8')).filter((s) => !only || only.includes(s.name))
+  const stills = all.filter((s) => !s.film)
+  await Promise.all([0, 1, 2].map(async () => { while (stills.length) await take(stills.shift()) }))
+  for (const s of all.filter((s) => s.film)) await take(s)
 } catch (e) { bad.push(e.message) } finally { await browser?.close(); srv.kill() }
 writeFileSync(join(out, 'faults.json'), JSON.stringify(bad, null, 2))
 if (bad.length) { console.log(`FAULTS\n${bad.join('\n')}`); process.exit(1) }
