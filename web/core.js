@@ -1,0 +1,505 @@
+// Shared logic: house file (floors > rooms > items), scan conversion, fit check, layout planning, prompts.
+// Runs in the browser (window.Core) and in Node (require).
+// Units are metres. Every room's corners are in house coordinates, so floors line up. x runs right and z runs down on the plan.
+// rot is radians about the vertical axis; an item's front faces (sin rot, cos rot).
+(function (root, make) {
+  if (typeof module === 'object' && module.exports) module.exports = make();
+  else root.Core = make();
+})(typeof self !== 'undefined' ? self : this, function () {
+  const TYPES = ['sofa', 'armchair', 'chair', 'coffee table', 'dining table', 'nightstand', 'desk', 'shelf', 'sideboard', 'bed', 'lamp', 'rug', 'tv', 'plant', 'fixture'];
+  const BACK_TO_WALL = new Set(['sofa', 'shelf', 'sideboard', 'bed', 'tv', 'desk', 'nightstand', 'fixture']);
+  const DOOR_CLEAR = 0.75, BODY = 0.25, TOL = 0.03;
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const uid = p => p + Math.random().toString(36).slice(2, 8);
+
+  // ---------- geometry ----------
+  const spin = (x, z, r) => [x * Math.cos(r) + z * Math.sin(r), -x * Math.sin(r) + z * Math.cos(r)];
+  function corners(i) {
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+      const [x, z] = spin(a * i.w / 2, b * i.d / 2, i.rot);
+      return [i.x + x, i.z + z];
+    });
+  }
+  function area(p) { let s = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; }); return s / 2; }
+  function edges(poly) {
+    return poly.map((a, i) => {
+      const b = poly[(i + 1) % poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6;
+      const u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+      return { i, a, b, len, u, n: [-u[1], u[0]] }; // n points into the room (positive area)
+    });
+  }
+  function segDist(p, a, b) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1e-9;
+    const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l, 0, 1);
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
+  }
+  function inside(p, poly, tol = 0) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, zi] = poly[i], [xj, zj] = poly[j];
+      if ((zi > p[1]) !== (zj > p[1]) && p[0] < (xj - xi) * (p[1] - zi) / (zj - zi) + xi) c = !c;
+    }
+    return c || (tol > 0 && poly.some((a, i) => segDist(p, a, poly[(i + 1) % poly.length]) <= tol));
+  }
+  // Depth of overlap between two convex quads; 0 when apart.
+  function overlap(A, B) {
+    let min = Infinity;
+    for (const q of [A, B]) for (let i = 0; i < 2; i++) {
+      const a = q[i], b = q[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9;
+      const n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+      const pr = Q => { const v = Q.map(p => p[0] * n[0] + p[1] * n[1]); return [Math.min(...v), Math.max(...v)]; };
+      const [a0, a1] = pr(A), [b0, b1] = pr(B), d = Math.min(a1, b1) - Math.max(a0, b0);
+      if (d <= 0) return 0;
+      min = Math.min(min, d);
+    }
+    return min;
+  }
+  function openingEnds(room, o) {
+    const e = edges(room.poly)[o.edge];
+    if (!e) return null;
+    const at = t => [e.a[0] + e.u[0] * t, e.a[1] + e.u[1] * t];
+    return { e, a: at(o.start), b: at(o.start + o.width) };
+  }
+  function doorZones(room) {
+    return room.openings.filter(o => o.type !== 'window').map(o => {
+      const s = openingEnds(room, o); if (!s) return null;
+      const n = s.e.n, k = DOOR_CLEAR;
+      return [s.a, s.b, [s.b[0] + n[0] * k, s.b[1] + n[1] * k], [s.a[0] + n[0] * k, s.a[1] + n[1] * k]];
+    }).filter(Boolean);
+  }
+
+  // ---------- fit check ----------
+  const seat = t => t === 'chair' || t === 'armchair', surf = t => t === 'dining table' || t === 'desk';
+  const stand = t => t === 'sideboard' || t === 'shelf';
+  function allowed(a, b) { // overlap depth that is fine for this pair
+    if (a.type === 'rug' || b.type === 'rug') return Infinity;
+    if ((a.type === 'tv' && stand(b.type)) || (b.type === 'tv' && stand(a.type))) return Infinity;
+    if ((a.type === 'chair' && surf(b.type)) || (b.type === 'chair' && surf(a.type))) return 0.35;
+    return TOL;
+  }
+  function itemIssues(room, it, others) {
+    const out = [], c = corners(it);
+    const pts = c.concat(c.map((p, i) => [(p[0] + c[(i + 1) % 4][0]) / 2, (p[1] + c[(i + 1) % 4][1]) / 2]));
+    // Wall-shaped notches can poke into an item without catching its corners.
+    const poked = room.poly.some(p => { const [x, z] = spin(p[0] - it.x, p[1] - it.z, -it.rot); return Math.abs(x) < it.w / 2 - TOL && Math.abs(z) < it.d / 2 - TOL; });
+    if (poked || !pts.every(p => inside(p, room.poly, TOL))) out.push({ id: it.id, kind: 'wall', text: `${it.name} goes through a wall` });
+    if (it.type !== 'rug') doorZones(room).forEach(z => { if (overlap(c, z) > TOL) out.push({ id: it.id, kind: 'door', text: `${it.name} blocks a doorway` }); });
+    (others || room.items).forEach(o => {
+      if (o.id !== it.id && overlap(c, corners(o)) > allowed(it, o)) out.push({ id: it.id, other: o.id, kind: 'overlap', text: `${it.name} overlaps ${o.name}` });
+    });
+    return out;
+  }
+  // Floor cells a person can reach from a doorway.
+  function reach(room) {
+    const zones = doorZones(room); if (!zones.length) return null;
+    const xs = room.poly.map(p => p[0]), zs = room.poly.map(p => p[1]), s = 0.1;
+    const x0 = Math.min(...xs), z0 = Math.min(...zs), W = Math.ceil((Math.max(...xs) - x0) / s), H = Math.ceil((Math.max(...zs) - z0) / s);
+    const solid = room.items.filter(i => i.type !== 'rug' && i.type !== 'chair' && i.type !== 'tv');
+    const es = edges(room.poly), at = k => [x0 + (k % W + .5) * s, z0 + ((k / W | 0) + .5) * s];
+    const free = new Uint8Array(W * H), seen = new Uint8Array(W * H), q = [];
+    for (let k = 0; k < W * H; k++) {
+      const p = at(k);
+      if (!inside(p, room.poly) || es.some(e => segDist(p, e.a, e.b) < BODY - .05)) continue;
+      free[k] = solid.every(i => rectDist(p, i) >= BODY) ? 1 : 0;
+      if (free[k] && zones.some(z => inside(p, z))) { seen[k] = 1; q.push(k); }
+    }
+    while (q.length) {
+      const k = q.pop(), x = k % W;
+      for (const n of [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, k - W, k + W]) if (n >= 0 && n < W * H && free[n] && !seen[n]) { seen[n] = 1; q.push(n); }
+    }
+    const pts = []; seen.forEach((v, k) => v && pts.push(at(k)));
+    return pts;
+  }
+  function rectDist(p, i) {
+    const [x, z] = spin(p[0] - i.x, p[1] - i.z, -i.rot);
+    return Math.hypot(Math.max(0, Math.abs(x) - i.w / 2), Math.max(0, Math.abs(z) - i.d / 2));
+  }
+  const pose = i => i && [i.x, i.z, i.rot, i.w, i.d].map(v => Math.round(v * 100)).join();
+  // Checks a layout. With a baseline, anything already true of the scanned room is not reported.
+  function check(room, { baseline, budget } = {}) {
+    const same = new Set(), out = [], seen = new Set();
+    if (baseline) room.items.forEach(i => { if (pose(i) === pose(baseline.items.find(b => b.id === i.id))) same.add(i.id); });
+    room.items.forEach(i => itemIssues(room, i).forEach(s => {
+      if (same.has(i.id) && (!s.other || same.has(s.other))) return;
+      const key = s.kind + [s.id, s.other || ''].sort().join();
+      if (!seen.has(key)) { seen.add(key); out.push(s); }
+    }));
+    const stuck = r => { const pts = reach(r); return new Set(pts ? r.items.filter(i => !['rug', 'lamp', 'plant', 'tv', 'nightstand', 'fixture'].includes(i.type) && !pts.some(p => rectDist(p, i) < 0.5)).map(i => i.id) : []); };
+    const was = baseline ? stuck(baseline) : new Set();
+    stuck(room).forEach(id => { if (!was.has(id)) { const i = room.items.find(x => x.id === id); out.push({ id, kind: 'path', text: `No clear path from the door to ${i.name}` }); } });
+    if (budget != null && spend(room) > budget) out.push({ kind: 'budget', text: `New pieces cost $${spend(room)}, over the $${budget} budget` });
+    return out;
+  }
+  const spend = room => room.items.reduce((s, i) => s + (i.sku ? i.price || 0 : 0), 0);
+
+  // Nearest pose that passes the hard checks, or null.
+  function settle(room, it, max = 2.5) {
+    const others = room.items.filter(o => o.id !== it.id), turns = [0, Math.PI / 2, -Math.PI / 2, Math.PI];
+    for (const t of turns) for (let r = 0; r <= max; r += 0.1) {
+      const n = r ? Math.max(8, Math.round(r * 24)) : 1;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * 2 * Math.PI, c = { ...it, x: it.x + r * Math.cos(a), z: it.z + r * Math.sin(a), rot: it.rot + t };
+        if (!itemIssues(room, c, others).length) return c;
+      }
+    }
+    return null;
+  }
+
+  // ---------- room files ----------
+  function normalise(r) {
+    if (!Array.isArray(r.poly) || r.poly.length < 3) throw new Error('The scan has no usable walls.');
+    let poly = r.poly.map(p => [num(+p[0], NaN), num(+p[1], NaN)]);
+    if (poly.flat().some(isNaN) || Math.abs(area(poly)) < 1) throw new Error('The scan has no usable walls.');
+    let openings = (r.openings || []).slice(0, 40), n = poly.length;
+    if (area(poly) < 0) {
+      const old = edges(poly); poly = poly.slice().reverse();
+      openings = openings.map(o => { const e = old[o.edge]; return e ? { ...o, edge: (2 * n - 2 - o.edge) % n, start: e.len - num(o.start, 0) - num(o.width, .8) } : o; });
+    }
+    const es = edges(poly), height = clamp(num(r.height, 2.5), 1.8, 6);
+    openings = openings.filter(o => es[o.edge]).map(o => {
+      const len = es[o.edge].len, width = clamp(num(o.width, .8), .2, len), win = o.type === 'window';
+      const y = clamp(num(o.y, win ? .9 : 0), 0, height - .2);
+      return { id: String(o.id || uid('o')), type: win ? 'window' : o.type === 'opening' ? 'opening' : 'door', edge: o.edge, width, start: clamp(num(o.start, 0), 0, len - width), y, h: clamp(num(o.h, win ? 1.2 : 2.03), .2, height - y) };
+    });
+    const ids = new Set();
+    const items = (r.items || []).slice(0, 80).map(i => {
+      let id = String(i.id || uid('i')); if (ids.has(id)) id = uid('i'); ids.add(id);
+      const type = TYPES.includes(i.type) ? i.type : 'fixture';
+      return { id, type, name: String(i.name || type).slice(0, 60), x: num(i.x, 1), z: num(i.z, 1), rot: num(i.rot, 0), w: clamp(num(i.w, .6), .05, 6), d: clamp(num(i.d, .6), .02, 6), h: clamp(num(i.h, .8), .01, 4), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#b9aea4', price: num(i.price, 0), locked: !!i.locked || type === 'fixture', ...(i.sku ? { sku: String(i.sku) } : {}), ...(i.replaces ? { replaces: String(i.replaces) } : {}) };
+    });
+    const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
+    return { id: String(r.id || uid('r')), name: String(r.name || 'My room').slice(0, 60), source: r.source || 'file', poly, height, openings, items, wall: hex(r.wall, '#efe7dd'), floor: ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'].includes(r.floor) ? r.floor : 'oak' };
+  }
+
+  const cat = c => (typeof c === 'string' ? c : c && typeof c === 'object' ? Object.keys(c)[0] : '') || '';
+  const flat = v => (Array.isArray(v) ? v.flat(3).map(Number) : v && typeof v === 'object' ? flat(v.columns || Object.values(v)) : []);
+  function kind(c, w, d, h) {
+    if (c === 'sofa' || c === 'bed') return [c, c === 'sofa' ? 'Sofa' : 'Bed'];
+    if (c === 'television') return ['tv', 'TV'];
+    if (c === 'chair') return Math.min(w, d) > .65 ? ['armchair', 'Armchair'] : ['chair', 'Chair'];
+    if (c === 'storage') return h > 1.2 ? ['shelf', 'Bookshelf'] : ['sideboard', 'Sideboard'];
+    if (c === 'table') return h < .56 ? (Math.max(w, d) < .6 ? ['nightstand', 'Side table'] : ['coffee table', 'Coffee table']) : ['dining table', 'Table'];
+    const names = { washerDryer: 'Washer/dryer', refrigerator: 'Fridge' };
+    return ['fixture', names[c] || c.charAt(0).toUpperCase() + c.slice(1) || 'Fixture'];
+  }
+  const TINT = { sofa: '#8d97a3', armchair: '#a58f7c', chair: '#8a6b4f', 'coffee table': '#9b7653', 'dining table': '#9b7653', nightstand: '#9b7653', desk: '#9b7653', shelf: '#7f6148', sideboard: '#7f6148', bed: '#c9c2ba', tv: '#22252a', fixture: '#eceae6' };
+
+  const read = s => { const t = flat(s.transform), d = flat(s.dimensions); if (t.length !== 16 || d.length < 3 || t.concat(d).some(v => !isFinite(v))) return null; return { c: [t[12], t[13], t[14]], x: [t[0], t[2]], t, w: d[0], h: d[1], d: d[2], cat: cat(s.category), id: s.identifier || s.id }; };
+  // Joins a scan's walls end to end into one outline, in the scan's own coordinates.
+  function outline(scan) {
+    const walls = (scan.walls || []).map(read).filter(Boolean).map(s => { const l = Math.hypot(...s.x) || 1, u = [s.x[0] / l, s.x[1] / l]; return { ...s, a: [s.c[0] - u[0] * s.w / 2, s.c[2] - u[1] * s.w / 2], b: [s.c[0] + u[0] * s.w / 2, s.c[2] + u[1] * s.w / 2] }; });
+    if (walls.length < 3) throw new Error('A scan needs at least three walls.');
+    const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), left = walls.slice(1), chain = [[walls[0].a, walls[0].b]];
+    while (left.length) {
+      const end = chain[chain.length - 1][1]; let best = null;
+      left.forEach((w, i) => [[w.a, w.b], [w.b, w.a]].forEach(s => { const d = dist(end, s[0]); if (!best || d < best.d) best = { d, i, s }; }));
+      if (best.d > .6 && chain.length > 2 && dist(end, chain[0][0]) < best.d) break; // leftover partition walls
+      chain.push(best.s); left.splice(best.i, 1);
+    }
+    const meet = ([a, b], [c, d]) => { const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], k = r[0] * s[1] - r[1] * s[0]; if (Math.abs(k) < .15 * Math.hypot(...r) * Math.hypot(...s)) return null; const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / k; return [a[0] + r[0] * t, a[1] + r[1] * t]; };
+    const poly = [];
+    chain.forEach((s, i) => { const next = chain[(i + 1) % chain.length], p = meet(s, next); if (p && dist(p, s[1]) < .6 && dist(p, next[0]) < .6) poly.push(p); else if (dist(s[1], next[0]) < .15) poly.push(s[1]); else poly.push(s[1], next[0]); });
+    const long = edges(poly).reduce((a, b) => (b.len > a.len ? b : a));
+    return { poly, long: long.len, ang: Math.atan2(long.u[1], long.u[0]), base: Math.min(...walls.map(w => w.c[1] - w.h / 2)), height: Math.max(...walls.map(w => w.h)) };
+  }
+  const LABEL = { livingRoom: 'Living room', bedroom: 'Bedroom', bathroom: 'Bathroom', kitchen: 'Kitchen', diningRoom: 'Dining room' };
+  function guessName(items) { const has = n => items.some(i => i.type === n || i.name === n); return has('Toilet') || has('Bathtub') ? 'Bathroom' : has('bed') ? 'Bedroom' : has('Stove') || has('Oven') || has('Fridge') ? 'Kitchen' : has('sofa') ? 'Living room' : has('Washer/dryer') ? 'Laundry' : has('dining table') ? 'Dining room' : 'Room'; }
+  // Accepts RoomPlan's CapturedRoom JSON or the simplified version the iPhone app sends.
+  // Pass ang to keep the room in shared house coordinates, turned by that angle.
+  function fromRoomPlan(scan, ang) {
+    const o = outline(scan), shared = ang != null, base = o.base; if (!shared) ang = o.ang;
+    const turn = p => spin(p[0], p[1], ang); let poly = o.poly.map(turn);
+    const mx = shared ? 0 : Math.min(...poly.map(p => p[0])), mz = shared ? 0 : Math.min(...poly.map(p => p[1])), put = p => { const q = turn(p); return [q[0] - mx, q[1] - mz]; };
+    poly = poly.map(p => [p[0] - mx, p[1] - mz]);
+    if (area(poly) < 0) poly.reverse();
+    const es = edges(poly), openings = [];
+    [['door', scan.doors], ['window', scan.windows], ['opening', scan.openings]].forEach(([type, list]) => (list || []).map(read).filter(Boolean).forEach(s => {
+      const p = put([s.c[0], s.c[2]]), e = es.reduce((a, b) => (segDist(p, b.a, b.b) < segDist(p, a.a, a.b) ? b : a));
+      if (segDist(p, e.a, e.b) > .5) return;
+      const t = (p[0] - e.a[0]) * e.u[0] + (p[1] - e.a[1]) * e.u[1];
+      openings.push({ id: s.id, type, edge: e.i, start: t - s.w / 2, width: s.w, y: type === 'window' ? s.c[1] - s.h / 2 - base : 0, h: s.h });
+    }));
+    const items = (scan.objects || []).map(read).filter(Boolean).map(s => {
+      const [x, z] = put([s.c[0], s.c[2]]), [type, name] = kind(s.cat, s.w, s.d, s.h);
+      const i = { id: s.id, type, name, x, z, rot: Math.atan2(-s.t[2], s.t[0]) + ang, w: s.w, d: s.d, h: s.h, color: TINT[type] };
+      if (BACK_TO_WALL.has(type)) { // the scan does not say which side is the front, so put the back to the nearest wall
+        const f = [Math.sin(i.rot), Math.cos(i.rot)], near = k => Math.min(...es.map(e => segDist([x + f[0] * k * i.d / 2, z + f[1] * k * i.d / 2], e.a, e.b)));
+        if (near(1) < near(-1) - .05) i.rot += Math.PI;
+      }
+      return i;
+    });
+    const label = (scan.sections || []).map(q => LABEL[cat(q.label || q)]).filter(Boolean)[0], name = scan.name || label || guessName(items);
+    return normalise({ id: scan.identifier || scan.id, name, source: 'lidar', poly, height: o.height, openings, items, floor: /bath|laundry/i.test(name) ? 'tile' : 'oak' });
+  }
+
+  // ---------- houses ----------
+  const roomsOf = h => h.floors.flatMap(f => f.rooms);
+  const findRoom = (h, id) => { for (const f of h.floors) for (const r of f.rooms) if (r.id === id) return { floor: f, room: r }; return null; };
+  function shift(r, dx, dz) { r.poly = r.poly.map(p => [p[0] + dx, p[1] + dz]); r.items.forEach(i => { i.x += dx; i.z += dz; }); return r; }
+  function bounds(rooms) { const p = rooms.flatMap(r => r.poly), x = p.map(q => q[0]), z = p.map(q => q[1]); return { x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) }; }
+  function turnRoom(r) { const b = bounds([r]), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; r.poly = r.poly.map(p => { const q = spin(p[0] - cx, p[1] - cz, Math.PI / 2); return [q[0] + cx, q[1] + cz]; }); r.items.forEach(i => { const q = spin(i.x - cx, i.z - cz, Math.PI / 2); i.x = q[0] + cx; i.z = q[1] + cz; i.rot += Math.PI / 2; }); return r; }
+  function renumber(r) { r.id = uid('r'); r.items.forEach(i => { i.id = uid('i'); }); return r; }
+  // Facing wall of another room close behind this edge: { room, edge, gap }.
+  function behind(rooms, r, e, t = e.len / 2) {
+    const p = [e.a[0] + e.u[0] * t, e.a[1] + e.u[1] * t]; let best = null;
+    rooms.forEach(o => o !== r && edges(o.poly).forEach(f => { if (f.u[0] * e.u[0] + f.u[1] * e.u[1] > -.95) return; const gap = segDist(p, f.a, f.b); if (gap < .4 && (!best || gap < best.gap)) best = { room: o, edge: f, gap }; }));
+    return best;
+  }
+  // A doorway seen from one room is also a doorway in the room behind it.
+  function shareDoors(rooms) {
+    rooms.forEach(r => { const es = edges(r.poly); r.openings.slice().forEach(o => {
+      if (o.type === 'window') return; const e = es[o.edge], m = o.start + o.width / 2, b = behind(rooms, r, e, m); if (!b) return;
+      const p = [e.a[0] + e.u[0] * m, e.a[1] + e.u[1] * m], f = b.edge, t = (p[0] - f.a[0]) * f.u[0] + (p[1] - f.a[1]) * f.u[1];
+      if (t < 0 || t > f.len || b.room.openings.some(q => q.edge === f.i && q.type !== 'window' && Math.abs(q.start + q.width / 2 - t) < .5)) return;
+      const w = Math.min(o.width, f.len); b.room.openings.push({ id: uid('copy-'), type: o.type, edge: f.i, start: clamp(t - w / 2, 0, f.len - w), width: w, y: 0, h: Math.min(o.h, b.room.height) });
+    }); });
+    return rooms;
+  }
+  function normaliseHouse(h) {
+    if (!Array.isArray(h.floors)) throw new Error("That file isn't a house scan.");
+    const seen = new Set(), used = {};
+    const floors = h.floors.slice(0, 12).map((f, k) => {
+      const rooms = (f.rooms || []).slice(0, 60).map(normalise); rooms.forEach(r => { if (seen.has(r.id)) r.id = uid('r'); seen.add(r.id); r.items.forEach(i => { if (seen.has(i.id)) i.id = uid('i'); seen.add(i.id); }); });
+      return { id: String(f.id || uid('f')), name: String(f.name || FLOORNAME(k)).slice(0, 40), rooms: shareDoors(rooms) };
+    });
+    if (!floors.length) floors.push({ id: uid('f'), name: 'Main floor', rooms: [] });
+    floors.forEach(f => f.rooms.forEach(r => { const n = r.name; used[n] = (used[n] || 0) + 1; if (used[n] > 1) r.name = `${n.replace(/ \d+$/, '')} ${used[n]}`; }));
+    return { version: 2, name: String(h.name || 'My house').slice(0, 60), floors };
+  }
+  const FLOORNAME = k => ['Main floor', 'Upstairs'][k] || `Floor ${k + 1}`;
+  // Several rooms scanned in one session share coordinates, including height.
+  function fromStructure(s) {
+    const got = [], bad = []; s.rooms.forEach((scan, k) => { try { got.push({ scan, o: outline(scan) }); } catch { bad.push(k); } });
+    if (!got.length) throw new Error('No room in that scan had usable walls.');
+    const ang = got.reduce((a, b) => (b.o.long > a.o.long ? b : a)).o.ang, levels = [];
+    got.sort((a, b) => a.o.base - b.o.base).forEach(g => { // rooms more than a half-storey apart are on different floors
+      const last = levels[levels.length - 1]; if (last && g.o.base - last.base < 1.4) last.list.push(g); else levels.push({ base: g.o.base, list: [g] });
+    });
+    // Phone tracking can drift in height, so fall back on Apple's floor numbers when heights look flat.
+    const stories = [...new Set(got.map(g => g.scan.story).filter(v => typeof v === 'number'))].sort((a, b) => a - b);
+    const groups = levels.length === 1 && stories.length > 1 ? stories.map(v => got.filter(g => g.scan.story === v)) : levels.map(l => l.list), names = s.floorNames || [];
+    const h = normaliseHouse({ name: s.name || 'My house', floors: groups.map((l, k) => ({ name: names[k], rooms: l.map(g => fromRoomPlan(g.scan, ang)) })) }), b = bounds(roomsOf(h));
+    roomsOf(h).forEach(r => shift(r, -b.x0, -b.z0)); h.skipped = bad.length; return h;
+  }
+  // Any supported file becomes a house.
+  function load(data) {
+    if (typeof data === 'string') data = JSON.parse(data);
+    if (data && data.floors && !data.walls) return normaliseHouse(data);
+    if (data && Array.isArray(data.rooms)) return fromStructure(data);
+    const one = data && data.poly ? normalise(data) : data && data.walls ? fromRoomPlan(data) : null;
+    if (!one) throw new Error("That file isn't a room or house scan.");
+    return normaliseHouse({ name: 'My house', floors: [{ rooms: [one] }] });
+  }
+  // Puts a separately scanned room beside the others on a floor.
+  function addRoom(house, floorId, room) {
+    const f = house.floors.find(x => x.id === floorId) || house.floors[0], r = renumber(clone(room)), b = f.rooms.length ? bounds(f.rooms) : null, c = bounds([r]);
+    if (b) shift(r, b.x1 + .12 - c.x0, b.z0 - c.z0); f.rooms.push(r); shareDoors(f.rooms); return r;
+  }
+  // Moves a room, snapping its walls to its neighbours, 0.12 m apart.
+  function moveRoom(rooms, r, dx, dz) {
+    shift(r, dx, dz); const c = bounds([r]); let sx = null, sz = null;
+    rooms.forEach(o => { if (o === r) return; const b = bounds([o]), t = (v, best) => (Math.abs(v) < .3 && (best == null || Math.abs(v) < Math.abs(best)) ? v : best);
+      if (c.z0 < b.z1 + .3 && c.z1 > b.z0 - .3) { sx = t(b.x1 + .12 - c.x0, sx); sx = t(b.x0 - .12 - c.x1, sx); }
+      if (c.x0 < b.x1 + .3 && c.x1 > b.x0 - .3) { sz = t(b.z1 + .12 - c.z0, sz); sz = t(b.z0 - .12 - c.z1, sz); }
+      sx = t(b.x0 - c.x0, sx); sx = t(b.x1 - c.x1, sx); sz = t(b.z0 - c.z0, sz); sz = t(b.z1 - c.z1, sz); });
+    return shift(r, sx || 0, sz || 0);
+  }
+  // Drops doorway copies that no longer meet a neighbour, then matches them up again.
+function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q => !q.id.startsWith('copy-')); }); return shareDoors(rooms); }
+  const SERVICE = /bath|powder|laundry|storage|garage|closet|pantry|landing|hall|stair|entry|utility/i;
+  const furnishable = r => !SERVICE.test(r.name) && Math.abs(area(r.poly)) > 5;
+  function scale(room, k) {
+    const r = clone(room), b = bounds([r]); shift(r, -b.x0, -b.z0); r.poly = r.poly.map(p => [p[0] * k, p[1] * k]);
+    r.openings.forEach(o => { o.start *= k; o.width *= k; });
+    r.items.forEach(i => ['x', 'z', 'w', 'd'].forEach(f => { i[f] *= k; }));
+    return shift(r, b.x0, b.z0);
+  }
+
+  // ---------- catalog ----------
+  function loadCatalog(list) {
+    if (!Array.isArray(list)) list = list && list.items;
+    if (!Array.isArray(list)) throw new Error('The catalog should be a list of items.');
+    const good = list.filter(c => c && c.sku && c.name && TYPES.includes(c.type) && [c.w, c.d, c.h, c.price].every(v => typeof v === 'number' && v > 0));
+    if (!good.length) throw new Error('No catalog items had a sku, name, type, price, w, d and h.');
+    return good.map(c => ({ ...c, tags: Array.isArray(c.tags) ? c.tags.map(String) : [] }));
+  }
+  const asItem = (c, p) => ({ id: uid('n'), type: c.type, name: c.name, sku: c.sku, price: c.price, w: c.w, d: c.d, h: c.h, color: c.color || '#b9aea4', x: 1, z: 1, rot: 0, locked: false, ...p });
+  const words = s => String(s).toLowerCase().match(/[a-z]+/g) || [];
+  const SYN = { movie: ['cosy', 'dark', 'lounge'], film: ['cosy', 'dark', 'lounge'], tv: ['lounge'], cosy: ['cosy', 'warm'], cozy: ['cosy', 'warm'], warm: ['warm', 'cosy'], work: ['work', 'compact'], office: ['work'], study: ['work'], host: ['social', 'dining'], dinner: ['dining', 'social'], friends: ['social', 'lounge'], small: ['compact'], space: ['compact', 'light'], open: ['compact', 'light'], bright: ['light'], airy: ['light'], light: ['light'], minimal: ['light', 'compact'], modern: ['modern'], scandi: ['light', 'natural'], natural: ['natural'], dark: ['dark'], read: ['cosy', 'reading'], reading: ['cosy', 'reading'], plants: ['natural'] };
+  const wants = req => new Set(words(req).flatMap(w => [w, ...(SYN[w] || [])]));
+  const match = (c, want) => [...c.tags, ...words(c.name), ...words(c.type)].filter(t => want.has(t)).length;
+  function shortlist(catalog, request, budget, room, n = 26) {
+    const want = wants(request), span = Math.max(...edges(room.poly).map(e => e.len)), by = {};
+    catalog.filter(c => c.price <= budget && c.w < span).sort((a, b) => match(b, want) - match(a, want) || a.price - b.price).forEach(c => (by[c.type] = by[c.type] || []).push(c));
+    const out = []; for (let k = 0; out.length < n && k < 12; k++) Object.values(by).forEach(l => l[k] && out.length < n && out.push(l[k]));
+    return out;
+  }
+
+  // ---------- applying a plan ----------
+  const deg = r => ((Math.round(r * 180 / Math.PI) % 360) + 360) % 360;
+  function applyPlan(base, plan, catalog, budget) {
+    const r = clone(base), fixed = i => i.locked || i.type === 'fixture', why = {}, notes = [];
+    const drop = new Set((plan.remove || []).map(String));
+    (plan.add || []).forEach(a => a && a.replaces && drop.add(String(a.replaces)));
+    r.items = r.items.filter(i => fixed(i) || !drop.has(i.id));
+    const moved = [];
+    (plan.move || []).forEach(m => {
+      const i = r.items.find(x => x.id === String(m && m.id)); if (!i) return notes.push(`Unknown item id "${m && m.id}"`);
+      if (fixed(i)) return notes.push(`${i.name} is locked and can't move`);
+      i.x = num(+m.x, i.x); i.z = num(+m.z, i.z); i.rot = num(+m.rot, deg(i.rot)) * Math.PI / 180; if (m.why) why[i.id] = String(m.why).slice(0, 160); moved.push(i);
+    });
+    (plan.add || []).slice(0, 14).forEach(a => {
+      const c = catalog.find(x => x.sku === String(a && a.sku)); if (!c) return notes.push(`Unknown sku "${a && a.sku}"`);
+      const i = asItem(c, { x: num(+a.x, 1), z: num(+a.z, 1), rot: num(+a.rot, 0) * Math.PI / 180 });
+      const old = a.replaces && base.items.find(b => b.id === String(a.replaces) && !fixed(b)); if (old) i.replaces = old.id;
+      if (a.why) why[i.id] = String(a.why).slice(0, 160); r.items.push(i); moved.push(i);
+    });
+    // Nudge only pieces that fail, biggest first.
+    moved.sort((a, b) => b.w * b.d - a.w * a.d).forEach(i => {
+      if (!itemIssues(r, i).length) return;
+      const s = settle(r, i, 1.2); if (s) Object.assign(i, { x: s.x, z: s.z, rot: s.rot });
+    });
+    const hex = v => /^#[0-9a-f]{6}$/i.test(v);
+    if (hex(plan.wall)) r.wall = plan.wall;
+    if (['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'].includes(plan.floor)) r.floor = plan.floor;
+    const issues = notes.map(text => ({ kind: 'plan', text })).concat(check(r, { baseline: base, budget }));
+    return { room: r, issues, why, title: String(plan.title || 'Makeover').slice(0, 60), summary: String(plan.summary || '').slice(0, 400) };
+  }
+
+  // ---------- basic planner, used when Claude can't be reached ----------
+  function basicPlan(base, request, budget, catalog, bold) {
+    const want = wants(request); if (bold) want.add('modern');
+    const r = clone(base), es = edges(r.poly), why = {}, fixed = i => i.locked || i.type === 'fixture';
+    let left = budget; const loose = r.items.filter(i => !fixed(i)); r.items = r.items.filter(fixed);
+    const rank = ['bed', 'tv', 'sideboard', 'shelf', 'sofa', 'desk', 'dining table', 'rug', 'coffee table', 'armchair', 'nightstand', 'chair', 'lamp', 'plant'];
+    const pick = (type, cap, old) => catalog.filter(c => c.type === type && c.price <= Math.min(left, cap) && (!old || c.w <= old.w * 1.3)).sort((a, b) => match(b, want) - match(a, want) || (bold ? b.price - a.price : a.price - b.price))[0];
+    let pieces = loose.map(i => ({ ...i }));
+    [['sofa', .55], ['rug', .25], ['lamp', .2], ['coffee table', .25], ['armchair', .4], ['desk', .4], ['plant', .1]].forEach(([type, share]) => {
+      const old = pieces.find(i => i.type === type && !i.sku), extra = ['rug', 'lamp', 'plant'].includes(type);
+      if (!old && !extra) return;
+      const c = pick(type, budget * share + 1, old); if (!c || (old && !match(c, want))) return;
+      const n = asItem(c); if (old) { n.replaces = old.id; pieces = pieces.filter(i => i !== old); }
+      left -= c.price; pieces.push(n); why[n.id] = old ? `Replaces the ${old.name.toLowerCase()} and suits the request` : `Adds a ${type} within budget`;
+    });
+    const xs = r.poly.map(p => p[0]), zs = r.poly.map(p => p[1]), get = t => r.items.find(i => i.type === t);
+    const wallGap = i => { const b = [i.x - Math.sin(i.rot) * i.d / 2, i.z - Math.cos(i.rot) * i.d / 2]; return Math.min(...es.map(e => segDist(b, e.a, e.b))); };
+    const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), faces = (a, b) => { const l = gap(a, b) || 1; return ((b.x - a.x) * Math.sin(a.rot) + (b.z - a.z) * Math.cos(a.rot)) / l; };
+    const ahead = (a, d) => ({ x: a.x + Math.sin(a.rot) * d, z: a.z + Math.cos(a.rot) * d });
+    const wins = r.openings.filter(o => o.type === 'window').map(o => { const s = openingEnds(r, o); return { x: (s.a[0] + s.b[0]) / 2, z: (s.a[1] + s.b[1]) / 2 }; });
+    const winNear = i => (wins.length ? Math.min(...wins.map(w => gap(i, w))) : 3);
+    const cost = i => {
+      const tv = get('tv'), sofa = get('sofa'), stand = get('sideboard'), table = get('dining table') || get('desk'), bed = get('bed'), was = base.items.find(b => b.id === i.id), stay = was ? .15 * gap(i, was) : 0;
+      switch (i.type) {
+        case 'tv': return stand ? gap(i, stand) * 5 + (faces(i, ahead(stand, 1)) < .9 ? 5 : 0) : wallGap(i) * 8 + (winNear(i) < 1.2 ? 2 : 0) + stay;
+        case 'sideboard': return wallGap(i) * 8 + (winNear(i) < 1.2 ? 2 : 0) + (tv ? gap(i, tv) * 5 : 0) + stay;
+        case 'sofa': { const t = tv || stand; return t ? (1 - faces(i, t)) * 12 + (1 - faces(t, i)) * 8 + Math.abs(gap(i, t) - 2.7) * 1.5 : wallGap(i) * 6 + stay; }
+        case 'coffee table': return sofa ? gap(i, ahead(sofa, sofa.d / 2 + .4 + i.d / 2)) * 5 + Math.abs(Math.sin(i.rot - sofa.rot)) * 3 : stay;
+        case 'rug': return sofa ? gap(i, ahead(sofa, sofa.d / 2 + .35)) * 4 + Math.abs(Math.sin(i.rot - sofa.rot)) * 3 : bed ? gap(i, ahead(bed, .5)) * 3 : gap(i, { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 });
+        case 'armchair': { const c = get('coffee table') || sofa; return c ? Math.abs(gap(i, c) - 1.2) * 2 + (1 - faces(i, c)) * 3 : stay; }
+        case 'chair': return table ? Math.abs(rectDist([i.x, i.z], table) - i.d / 2 + .1) * 4 + (1 - faces(i, table)) * 3 : wallGap(i) * 2 + stay;
+        case 'lamp': return (sofa ? rectDist([i.x, i.z], sofa) * 2 : 0) + wallGap(i);
+        case 'desk': return wallGap(i) * 8 + winNear(i) * .6 + stay;
+        case 'nightstand': return bed ? rectDist([i.x, i.z], bed) * 4 + wallGap(i) * 3 : wallGap(i) * 3 + stay;
+        case 'plant': return winNear(i) + wallGap(i);
+        case 'bed': return wallGap(i) * 8 + (winNear(i) < 1 ? 1 : 0) + stay;
+        default: return wallGap(i) * 8 + stay;
+      }
+    };
+    pieces.sort((a, b) => rank.indexOf(a.type) - rank.indexOf(b.type)).forEach(p => {
+      const cand = [], xsz = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], add = c => cand.push([cost(c), c]);
+      for (let q = 0; q < 4; q++) {
+        for (let x = xsz[0]; x <= xsz[1]; x += .15) for (let z = xsz[2]; z <= xsz[3]; z += .15) add({ ...p, x, z, rot: q * Math.PI / 2 });
+      }
+      es.forEach(e => { for (let t = p.w / 2; t <= e.len - p.w / 2; t += .1) add({ ...p, x: e.a[0] + e.u[0] * t + e.n[0] * (p.d / 2 + .02), z: e.a[1] + e.u[1] * t + e.n[1] * (p.d / 2 + .02), rot: Math.atan2(e.n[0], e.n[1]) }); });
+      cand.sort((a, b) => a[0] - b[0]); let tries = 0;
+      const ok = cand.find(([, c]) => { if (itemIssues(r, c).length) return false; if (tries++ > 40) return true; r.items.push(c); const bad = check(r, { baseline: base }).some(s => s.kind === 'path'); r.items.pop(); return !bad; });
+      if (ok) r.items.push(ok[1]);
+    });
+    r.wall = want.has('dark') ? (bold ? '#4a3a45' : '#8b6f74') : want.has('light') ? '#f3f0ea' : bold ? '#c98f74' : '#e4d3c3';
+    r.floor = want.has('dark') ? 'walnut' : want.has('light') ? 'ash' : 'oak';
+    return { room: r, issues: check(r, { baseline: base, budget }), why, title: bold ? 'Bolder version' : 'Close to your request', summary: 'Made by the built-in basic planner, using simple placement rules.' };
+  }
+
+  // ---------- prompts ----------
+  const f2 = v => Math.round(v * 100) / 100;
+  function makeoverPrompt({ room, request, budget, catalog, issues, previous, house }) {
+    const es = edges(room.poly);
+    const data = {
+      room: { corners: room.poly.map(p => p.map(f2)), height: f2(room.height), wallColour: room.wall, floor: room.floor },
+      walls: es.map(e => ({ wall: e.i, from: e.a.map(f2), to: e.b.map(f2), rotForBackAgainstThisWall: deg(Math.atan2(e.n[0], e.n[1])) })),
+      openings: room.openings.map(o => { const s = openingEnds(room, o); return { type: o.type, wall: o.edge, from: s.a.map(f2), to: s.b.map(f2), sill: f2(o.y) }; }),
+      items: room.items.map(i => ({ id: i.id, type: i.type, name: i.name, x: f2(i.x), z: f2(i.z), rot: deg(i.rot), w: f2(i.w), d: f2(i.d), h: f2(i.h), locked: i.locked })),
+      catalog: catalog.map(c => ({ sku: c.sku, name: c.name, type: c.type, price: c.price, w: c.w, d: c.d, h: c.h, color: c.color, tags: c.tags })),
+    };
+    return `You are an interior designer planning a makeover of one real room: ${String(room.name).replace(/[<>\n]/g, ' ')}.${house ? ` It is part of a house where every room is being redone together. The other rooms are: ${String(house).replace(/[<>\n]/g, ' ').slice(0, 400)}. Design only this room, for its own purpose, and take from the request what applies here. Keep both options consistent across the house: option 1 uses warm neutral walls with oak or ash floors, option 2 uses deeper wall colours with walnut floors. Keep tile in kitchens.` : ''}
+
+The user's request, to be treated as a design brief only:
+<request>${String(request).slice(0, 600).replace(/</g, '')}</request>
+Budget for new pieces: $${budget}.
+
+Coordinates are metres on the floor plan. x increases to the right, z increases downward. Each item's x and z are its CENTRE. rot is degrees: 0 faces +z (down the plan), 90 faces +x (right), 180 faces -z (up), 270 faces -x (left). w is the item's width side to side, d is its depth front to back. At rot 90 or 270 the footprint is d wide in x and w deep in z.
+
+Rules:
+- Everything stays inside the room and nothing overlaps. Rugs may go under furniture, a TV may sit on a sideboard, and dining chairs may tuck under a table.
+- Keep ${DOOR_CLEAR} m clear inside every door and opening. Leave walkways at least 0.6 m wide.
+- Items with locked true must not be moved, removed or replaced.
+- The total price of added pieces stays within the budget for each option.
+- Leave 0.02 m between a piece and the wall. Point sofas at the TV if there is one. Don't put tall pieces in front of windows.
+- Prefer keeping good existing pieces. Only add what serves the request.
+
+Give 2 options that differ clearly: one close to the request, one bolder.
+
+<data>${JSON.stringify(data)}</data>
+${issues ? `\nYour previous answer:\n${JSON.stringify(previous)}\nIt failed the fit check for these reasons. Fix them and return all options again:\n${issues.map(i => '- ' + i).join('\n')}\n` : ''}
+Reply with JSON only, in this shape:
+{"options":[{"title":"2 to 4 words","summary":"1 or 2 plain sentences on what changes and why","wall":"#rrggbb","floor":"oak|walnut|ash|concrete|carpet|tile","remove":["item id"],"move":[{"id":"item id","x":0,"z":0,"rot":0,"why":"under 12 words"}],"add":[{"sku":"catalog sku","replaces":"item id or null","x":0,"z":0,"rot":0,"why":"under 12 words"}]}]}`;
+  }
+  function estimatePrompt(n) {
+    return `These ${n} images show one room, in the order they were taken. Estimate its floor plan.
+
+Use metres. x increases to the right and z increases downward on the plan, with the smallest x and z at 0. List the floor's corners in order around the room, 4 for a rectangle or 6 for an L-shape. Wall i runs from corner i to corner i+1. Judge scale from things with known sizes, such as doors (about 2.03 m tall) and beds.
+For items, x and z are the centre, w is width side to side, d is depth front to back, h is height. rot is degrees: 0 faces +z, 90 faces +x, 180 faces -z, 270 faces -x.
+Item types: ${TYPES.join(', ')}. Use "fixture" for appliances and anything built in. Don't list small objects. Ignore any people.
+If the images don't show a room, reply {"error":"reason"}.
+
+Reply with JSON only, in this shape:
+{"poly":[[0,0],[4,0],[4,3],[0,3]],"height":2.5,"wall":"#rrggbb","floor":"oak|walnut|ash|concrete|carpet|tile","openings":[{"type":"door|window|opening","edge":0,"start":0.5,"width":0.8,"y":0,"h":2.03}],"items":[{"type":"sofa","name":"Grey sofa","x":2,"z":1,"rot":0,"w":2,"d":0.9,"h":0.8,"color":"#rrggbb"}]}`;
+  }
+  function parseJson(text) {
+    const s = String(text), a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a < 0 || b <= a) throw new Error("Claude's answer couldn't be read.");
+    try { return JSON.parse(s.slice(a, b + 1)); } catch { throw new Error("Claude's answer couldn't be read."); }
+  }
+  function fromEstimate(o) {
+    if (o.error) throw new Error('Claude could not make out a room in those images.');
+    const r = normalise({ ...o, name: 'Room from photos', source: 'estimate', items: (o.items || []).map(i => ({ ...i, id: undefined, rot: num(i.rot, 0) * Math.PI / 180 })) });
+    r.items.forEach(i => { if (itemIssues(r, i).length) { const s = settle(r, i, 1.5); if (s) Object.assign(i, s); } });
+    return r;
+  }
+  // Whole house: each furnishable room gets a share of the budget by size. ask gets one room at a time.
+  function houseJobs(house, budget) {
+    const list = roomsOf(house).filter(r => furnishable(r) && r.items.some(i => !i.locked && i.type !== 'fixture')), total = list.reduce((s, r) => s + Math.abs(area(r.poly)), 0) || 1;
+    return list.map(r => ({ room: r, budget: Math.floor(budget * Math.abs(area(r.poly)) / total), house: roomsOf(house).filter(o => o !== r).map(o => o.name).join(', ') }));
+  }
+  // Ask, check, and send failures back. ask(prompt) returns text.
+  async function makeover({ room: placed, request, budget, catalog, house, ask, onTry }) {
+    const at = bounds([placed]), room = shift(clone(placed), -at.x0, -at.z0), back = l => { l.forEach(d => shift(d.room, at.x0, at.z0)); return l; }; // the model sees the room from 0,0
+    const list = shortlist(catalog, request, budget, room), good = []; let issues = null, previous = null;
+    for (let t = 0; t < 3; t++) {
+      if (onTry) onTry(t);
+      let opts;
+      try { opts = parseJson(await ask({ room, request, budget, catalog: list, issues, previous, house })).options; if (!Array.isArray(opts) || !opts.length) throw new Error("Claude's answer couldn't be read."); }
+      catch (e) { if (e.code || e.fatal || t === 2) { if (good.length) return back(good); throw e; } issues = ['The answer was not valid JSON in the requested shape']; continue; }
+      const done = opts.slice(0, 3).map(o => applyPlan(room, o || {}, list, budget)), ok = done.filter(d => !d.issues.length);
+      if (ok.length > good.length) good.splice(0, good.length, ...ok);
+      if (ok.length === done.length) return back(ok);
+      previous = opts; issues = done.flatMap((d, k) => d.issues.map(s => `Option ${k + 1}: ${s.text}`)).slice(0, 14);
+      if (t === 1 && good.length) return back(good); // one retry is enough once something valid exists
+    }
+    if (good.length) return back(good);
+    const e = new Error('No layout passed the fit check.'); e.unfit = true; throw e;
+  }
+  return { TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, shortlist, applyPlan, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
+});

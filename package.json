@@ -1,0 +1,13 @@
+{
+  "name": "house-makeover",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.local server.js",
+    "test": "node test/core.test.js",
+    "shots": "node tools/shoot.mjs --out /tmp/house-shots"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "three": "^0.160.0"
+  }
+}
