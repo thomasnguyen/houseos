@@ -4,7 +4,7 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 
 ## Run and test
 
-- `ANTHROPIC_API_KEY=... node server.js`, then http://localhost:8787. No packages to install. Without a key, makeovers use the built-in planner.
+- `ANTHROPIC_API_KEY=... node server.js`, then http://localhost:8787. Run `npm install` once for three.js. Without a key, makeovers use the built-in planner.
 - `node test/core.test.js` tests the logic. Run it after every change to `web/core.js`.
 - Browser tests need Python Playwright, Google Chrome and a local copy of three:
   `npm i --prefix /tmp/t three@0.160.0`, then `python3 test/ui.py /tmp/t/node_modules /tmp/t` and `python3 test/claude.py /tmp/t/node_modules /tmp/t`.
@@ -16,7 +16,7 @@ There is no git ignore file yet. Before the first commit, ignore `.env`, `node_m
 ## How it fits together
 
 - `web/core.js`: all logic, no DOM. Shared by the browser (`window.Core`) and Node.
-- `web/view3d.js`: Three.js cutaway view, loaded from jsDelivr. Draws one room today.
+- `web/view3d.js`: Three.js cutaway view. three comes from `node_modules` through `server.js`. Draws one room today.
 - `web/app.js`, `web/index.html`: interface. No build step or framework.
 - `server.js`: static files plus `/api/makeover` and `/api/estimate`, which build the prompt on the server and call Claude.
 - `ios/`: SwiftUI shell around the web app, plus the RoomPlan scanner. The page posts `"scan"` to `webkit.messageHandlers.roomScanner`; the app replies with `window.receiveScan(json)`.
@@ -54,5 +54,5 @@ There is no git ignore file yet. Before the first commit, ignore `.env`, `node_m
 5. **Whole-house makeover**: a "This room / Whole house" choice, `houseJobs()` for the split, `makeover({..., house})` per room, three at a time, rooms appearing as they finish. A failed room keeps its layout.
    Done when the total stays in budget, undo reverts the whole makeover, and before/after works on the house.
 6. **Move pieces between rooms**, and move, turn or reassign a room using the `core.js` helpers.
-7. **Real catalog** in `web/catalog.json` with GLB models (see `README.md`).
+7. **Real catalog** in `web/catalog.json`. The 35 sample pieces have GLB models; swap in the real products (see `README.md`).
 8. **Resume interrupted scans** with ARKit relocalisation, and save each room as it finishes.

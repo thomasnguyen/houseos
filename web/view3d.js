@@ -1,14 +1,14 @@
 // Cutaway 3D view: walls are sliced at CUT metres so you can see in from every side.
 // Orange pins mark new pieces, blue pins mark locked ones.
-const V = '0.160.0', CDN = `https://cdn.jsdelivr.net/npm/three@${V}`;
+import { finish, tint } from './models/finish.js';
 const FLOOR = { oak: ['#c99e6d', '#b98b5a'], walnut: ['#7b5238', '#6a4530'], ash: ['#ddcbb0', '#d0bc9d'], concrete: ['#b7b4b0', '#b2afab'], carpet: ['#bfb0ae', '#bbabaa'], tile: ['#e4ddcf', '#ddd5c5'] };
 const CUT = 1.1, SLAB = .16, GROUND = -.75, CAP = '#f3ecdf';
 export async function makeView(canvas, { onPick, onDrag, onDrop }) {
-  const T = await import(`${CDN}/build/three.module.min.js`), C = window.Core;
+  const T = await import('three'), C = window.Core;
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   const cam = new T.PerspectiveCamera(17, 1, 1, 200), orb = { a: .72, p: .93, r: 9, x: 2, z: 2 }, sides = { now: null, before: null };
-  let dirty = true, slider = null, selected = null, gltf = null; const models = new Map();
+  let dirty = true, slider = null, selected = null, gltf = null; const models = new Map(), tints = new Map();
   const mat = (color, rough = .85, more) => new T.MeshStandardMaterial({ color, roughness: rough, ...more });
   const shade = (c, k) => { const q = new T.Color(c); return q.multiplyScalar(k); };
   const box = (g, w, h, d, x, y, z, m) => { const b = new T.Mesh(new T.BoxGeometry(Math.max(w, .005), Math.max(h, .005), Math.max(d, .005)), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; g.add(b); return b; };
@@ -41,20 +41,28 @@ export async function makeView(canvas, { onPick, onDrag, onDrop }) {
     }
     return g;
   }
-  // Uses a catalog GLB when there is one, scaled to the listed size.
   function pin(color, h) {
     const g = new T.Group(), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; x.beginPath(); x.arc(64, 64, 60, 0, 7); x.fillStyle = '#fbf6ec'; x.fill(); x.beginPath(); x.arc(64, 64, 50, 0, 7); x.fillStyle = color; x.fill();
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const y = Math.max(h + .45, .95), k = new T.Sprite(new T.SpriteMaterial({ map: t })); k.scale.set(.27, .27, 1); k.position.y = y; g.add(k);
     const m = new T.Mesh(new T.CylinderGeometry(.011, .011, y - h - .1, 8), new T.MeshBasicMaterial({ color })); m.position.y = (y + h - .1) / 2; g.add(m); return g;
   }
-  async function swapModel(i, holder) {
-    try {
-      if (!gltf) gltf = import(`${CDN}/examples/jsm/loaders/GLTFLoader.js`).then(m => new m.GLTFLoader());
-      if (!models.has(i.model)) models.set(i.model, gltf.then(l => l.loadAsync(i.model)));
-      const o = (await models.get(i.model)).scene.clone(true), b = new T.Box3().setFromObject(o), s = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()), k = new T.Group();
+  // A scan only gives a box, so a piece you already own borrows the closest catalog shape, in its own colour.
+  const TINT = new Set(['sofa', 'armchair', 'chair', 'coffee table', 'dining table', 'nightstand', 'desk', 'shelf', 'sideboard', 'bed']);
+  function lookalike(i, catalog) {
+    let best = null; catalog.forEach(c => { if (!c.model || c.type !== i.type) return; const r = [i.w / c.w, i.type === 'tv' ? 1 : i.d / c.d, i.type === 'rug' ? 1 : i.h / c.h].map(v => Math.abs(Math.log(v))), s = r[0] + r[1] + r[2] / 2; if (Math.max(...r) < .5 && (!best || s < best.s)) best = { s, model: c.model }; });
+    return best && best.model;
+  }
+  const load = url => { if (!models.has(url)) { gltf = gltf || import('/vendor/three/examples/jsm/loaders/GLTFLoader.js').then(m => new m.GLTFLoader()); const e = { done: null }; e.wait = gltf.then(l => l.loadAsync(url)).then(g => finish(T, g.scene)).then(o => (e.done = o)); models.set(url, e); } return models.get(url); };
+  // Puts the GLB in, scaled to the listed size. The simple built-in shape stays only if the model can't load.
+  function swapModel(i, holder, url, colour) {
+    const e = load(url), put = root => {
+      const key = url + colour, o = colour ? (tints.get(key) || tints.set(key, tint(root, colour)).get(key)).clone(true) : root.clone(true), b = new T.Box3().setFromObject(o), s = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()), k = new T.Group();
       o.position.set(-c.x, -b.min.y, -c.z); k.add(o); k.scale.set(i.w / (s.x || 1), i.h / (s.y || 1), i.d / (s.z || 1));
-      k.traverse(n => { if (n.isMesh) n.castShadow = n.receiveShadow = true; }); holder.remove(holder.userData.body); holder.userData.body = k; holder.add(k); dirty = true;
-    } catch (e) { console.warn('Model not loaded, using the built-in shape:', i.model); }
+      holder.remove(holder.userData.body); free(holder.userData.body); holder.userData.body = k; holder.add(k); dirty = true;
+    };
+    if (e.done) return put(e.done);
+    holder.userData.body.visible = false;
+    e.wait.then(put).catch(() => { holder.userData.body.visible = true; dirty = true; console.warn('Model not loaded, using the built-in shape:', url); });
   }
   function floorTex(kind) {
     const c = document.createElement('canvas'), x = c.getContext('2d'), [a, b] = FLOOR[kind] || FLOOR.oak; c.width = c.height = 512; x.fillStyle = a; x.fillRect(0, 0, 512, 512);
@@ -95,7 +103,7 @@ export async function makeView(canvas, { onPick, onDrag, onDrop }) {
     });
     room.items.forEach(i => {
       const g = new T.Group(), c = i.sku && catalog.find(k => k.sku === i.sku); g.userData.body = piece(i); g.add(g.userData.body); g.userData.id = i.id; if (i.sku || (i.locked && i.type !== 'fixture')) g.add(pin(i.sku ? '#b5622a' : '#2f6597', i.h)); s.add(g); s.userData.items.set(i.id, g);
-      if (c && c.model) swapModel({ ...i, model: c.model }, g);
+      const own = !i.sku && lookalike(i, catalog); if (c && c.model) swapModel(i, g, c.model); else if (own) swapModel(i, g, own, TINT.has(i.type) && i.color);
     });
     place(s, room); return s;
   }
@@ -104,7 +112,7 @@ export async function makeView(canvas, { onPick, onDrag, onDrop }) {
       if (i.type === 'tv') { const u = room.items.find(o => (o.type === 'sideboard' || o.type === 'shelf') && C.overlap(C.corners(i), C.corners(o)) > .02); y = u ? u.h + .01 : .55; }
       g.position.set(i.x, y, i.z); g.rotation.y = i.rot; });
   }
-  const free = s => s && s.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  const free = s => s && s.traverse(o => { if (o.userData.shared) return; if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
   const ring = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#2f6597', transparent: true, opacity: .9, depthTest: false })); ring.renderOrder = 5;
   function mark(room) {
     ring.removeFromParent(); const i = selected && room.items.find(x => x.id === selected); if (!i || !sides.now) return;

@@ -1,5 +1,10 @@
 [
   { "name": "home", "path": "/", "size": "1440x900" },
   { "name": "home-phone", "path": "/", "size": "390x844" },
-  { "name": "plan", "path": "/", "size": "1440x900", "steps": [{ "click": "#vplan" }] }
+  { "name": "plan", "path": "/", "size": "1440x900", "steps": [{ "click": "#vplan" }] },
+  { "name": "catalog-sheet", "path": "/catalog-sheet.html", "size": "1800x2000", "steps": [{ "waitFor": "body[data-ready]" }] },
+  { "name": "catalog-seating", "path": "/catalog-sheet.html?type=sofa,armchair,chair", "size": "1800x1300", "steps": [{ "waitFor": "body[data-ready]" }] },
+  { "name": "catalog-beds", "path": "/catalog-sheet.html?type=bed", "size": "1800x700", "steps": [{ "waitFor": "body[data-ready]" }] },
+  { "name": "catalog-bedroom", "path": "/", "size": "1440x900", "steps": [{ "eval": "const r=document.querySelector('#room');r.value=[...r.options].find(o=>o.text==='Main bedroom').value;r.dispatchEvent(new Event('change',{bubbles:true}))", "wait": 1500 }] },
+  { "name": "catalog-makeover", "path": "/", "size": "1440x900", "steps": [{ "click": "#run" }, { "waitFor": "[data-opt='1']", "wait": 2000 }] }
 ]
