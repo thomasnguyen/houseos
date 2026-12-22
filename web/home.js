@@ -1,11 +1,13 @@
 // The first screen: the showroom, with the rail (desktop) or the sheet (phone) that names what you are looking at.
-// The house itself is drawn by house.js. What later briefs own (scanning, makeovers) is handed to workbench.html.
+// The house itself is drawn by house.js. Starting from a scan, and which house is in view, is start.js. Makeovers are handed to workbench.html.
+import { createStart } from './start.js';
 const C = window.Core, $ = (s) => document.querySelector(s), body = document.body, panel = $('.panel'), q = new URLSearchParams(location.search);
-const phone = () => innerWidth <= 720, bare = q.has('bare'), HOUSE = 'Sample house'; if (bare) body.classList.add('bare');
+const phone = () => innerWidth <= 720, bare = q.has('bare'); if (bare) body.classList.add('bare');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US'), area = (r) => Math.abs(C.area(r.poly)), once = (store, key) => { try { const had = store.getItem(key); store.setItem(key, '1'); return !had; } catch { return true; } };
 const TRIES = { house: ['Make the living room cosier for movie nights, under $1,500', 'Swap the living room sofa for something smaller', 'Calmer colours in the main bedroom'], living: ['Cosier for movie nights, under $1,500', 'Swap the sofa for something smaller', 'More light for reading'], room: ['Make this room cosier, under $1,500', 'Swap one piece for something smaller', 'More light for reading'] };
 let house = null, view = null, theme = { dots: {}, dot: '#ffb456' };
+const start = createStart({ phone, panel, draw: () => house && draw(), show: (h, v) => { house = h; view = v; }, house: () => house, view: () => view });
 // what a room's list shows: its pieces, then the lights that belong to it. The laptops are dressing and are not listed.
 const listed = (r) => [...r.items, ...r.fittings.filter((f) => f.kind !== 'laptop')], fixed = (i) => i.type === 'fixture' || /^(pendant|hood|mirror)$/.test(i.kind || '');
 const at = () => { const f = view ? view.focus : { level: 'house', floor: null, room: null }, floor = f.floor == null ? null : house.floors[f.floor]; return { level: f.level, floor, k: f.floor, room: floor && f.room ? floor.rooms.find((r) => r.id === f.room) : null }; };
@@ -14,9 +16,9 @@ const at = () => { const f = view ? view.focus : { level: 'house', floor: null, 
 function draw() {
   const { level, floor, k, room } = at(), rooms = C.roomsOf(house), sum = (l) => l.reduce((s, r) => s + area(r), 0).toFixed(0), count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   body.classList.remove('lv-house', 'lv-floor', 'lv-room'); body.classList.add('lv-' + level);
-  $('#title').textContent = room ? room.name : floor ? floor.name : HOUSE;
+  $('#title').textContent = room ? room.name : floor ? floor.name : start.name();
   $('#sub').textContent = room ? `${area(room).toFixed(1)} m² · ${count(listed(room).length, 'piece')}` : floor ? `${count(floor.rooms.length, 'room')} · ${sum(floor.rooms)} m²` : `${count(house.floors.length, 'floor')} · ${count(rooms.length, 'room')} · ${sum(rooms)} m²`;
-  const dot = (r) => `<i class="dot" style="--c:${theme.dots[r.name] || theme.dot}"></i>`, here = (r) => (room === r ? 'aria-current="true"' : ''), floors = house.floors.map((f, n) => ({ f, n })).reverse();
+  const dot = (r) => `<i class="dot" style="--c:${start.dot(theme, r)}"></i>`, here = (r) => (room === r ? 'aria-current="true"' : ''), floors = house.floors.map((f, n) => ({ f, n })).reverse();
   const row = (r) => `<li><button class="room" data-room="${esc(r.id)}">${dot(r)}<b>${esc(r.name)}</b><span>${area(r).toFixed(1)} m²</span></button></li>`, cost = (i) => (i.sku ? `<span class="new">${money(i.price)}</span>` : '<span class="mine">yours</span>');
   $('#list').scrollTop = 0;
   $('#list').innerHTML = room
@@ -29,7 +31,8 @@ function draw() {
   const [toHouse, sep, toFloor] = document.querySelectorAll('.crumbs > *'); toHouse.hidden = !floor; sep.hidden = toFloor.hidden = !room; if (room) { toFloor.textContent = floor.name; toFloor.dataset.floor = k; }
   const skip = !!room && !C.furnishable(room); $('#askbox').classList.toggle('skip', skip);
   say();
-  $('#tries').innerHTML = (skip ? [] : room ? (/living/i.test(room.name) ? TRIES.living : TRIES.room) : TRIES.house).map((t) => `<li><button>${esc(t)}</button></li>`).join('');
+  start.paint();
+  $('#tries').innerHTML = (skip ? [] : room ? (/living/i.test(room.name) ? TRIES.living : TRIES.room) : start.own ? start.tries() : TRIES.house).map((t) => `<li><button>${esc(t)}</button></li>`).join('');
   $('#ask').placeholder = room ? 'Ask for a change in this room' : 'Ask for a change';
   const bought = rooms.flatMap((r) => r.items.filter((i) => i.sku)).length; $('#total').textContent = money(rooms.reduce((s, r) => s + C.spend(r), 0)); $('#count').textContent = `· ${count(bought, 'catalog piece')}`;
   if (level !== 'house') $('#turn').classList.remove('on');
@@ -41,6 +44,7 @@ function say() {
   const { room } = at(), text = $('#ask').value.trim(), about = !room && text ? C.requestRoom(house, text) : null, low = (r) => r.name.toLowerCase();
   body.classList.toggle('typed', !!text);
   $('#note').textContent = room ? (C.furnishable(room) ? '' : 'Makeovers skip this room.')
+    : about && about.absent ? `This house has no ${about.absent}.`
     : about && about.skipped ? `Makeovers skip the ${low(about.skipped)}. Try the ${options()}.`
     : 'Makeovers work on one room at a time for now.' + (about && !about.named && about.room ? ` This one will open in the ${low(about.room)}.` : '');
 }
@@ -60,12 +64,12 @@ function fitRows() {
 function count() { const l = $('#list'), more = $('#more'), b = l.getBoundingClientRect().bottom + 1, left = [...l.querySelectorAll('li')].filter((r) => r.getBoundingClientRect().bottom > b).length; if (!more.hidden) more.textContent = left ? `${left} more ↓` : 'Back to the top ↑'; }
 
 // ---------- what the controls do ----------
-const go = (to) => { location.href = 'workbench.html?' + new URLSearchParams(to); };
+const go = (to) => { if (start.handover()) location.href = 'workbench.html?' + new URLSearchParams({ house: start.at, ...to }); }; // the hand-over names the house in view
 function send() { const text = $('#ask').value.trim(), r = at().room || (text && C.requestRoom(house, text).room); say(); if (!text || !r) return $('#ask').focus(); go({ tab: 'makeover', room: r.id, ask: text }); }
 const resized = () => { fitRows(); sheet(); if (view && phone()) view.refit(); }; // the sheet's height is part of the frame the camera aims for
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (b.id === 'send') send(); else if (b.id === 'own') go({ tab: 'scan' }); else if (b.id === 'again') location.reload();
+  if (b.id === 'send') send(); else if (b.id === 'again') location.reload();
   else if (b.id === 'more') { const l = $('#list'), end = l.scrollTop + l.clientHeight >= l.scrollHeight - 2; l.scrollTo({ top: end ? 0 : l.scrollTop + l.clientHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   else if (b.closest('.tries')) { $('#ask').value = b.textContent; say(); grow(); resized(); $('#ask').focus(); }
   else if (!view) return; else if (d.room) view.focusRoom(d.room); else if (d.floor) view.focusFloor(Number(d.floor)); else if (d.level === 'house') view.focusHouse();
@@ -74,9 +78,9 @@ $('#list').addEventListener('scroll', count, { passive: true });
 $('#ask').addEventListener('input', () => { const h = panel.offsetHeight; say(); grow(); if (phone() ? panel.offsetHeight !== h : true) resized(); });
 $('#ask').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 // the list points at the house: resting on a room's name brings that room's lights up
-$('#list').addEventListener('pointerover', (e) => { if (!view || e.pointerType === 'touch' || view.focus.level === 'room') return; const b = e.target.closest('button[data-room]'); view.hint(b ? b.dataset.room : null); });
-$('#list').addEventListener('pointerleave', () => { if (view && view.focus.level !== 'room') view.hint(null); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && view && view.focus.level !== 'house') view.back(); });
+$('#list').addEventListener('pointerover', (e) => { if (!view || start.busy || start.resting || e.pointerType === 'touch' || view.focus.level === 'room') return; const b = e.target.closest('button[data-room]'); view.hint(b ? b.dataset.room : null); });
+$('#list').addEventListener('pointerleave', () => { if (view && !start.busy && view.focus.level !== 'room') view.hint(null); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && view && !start.busy && view.focus.level !== 'house') view.back(); });
 addEventListener('resize', () => { if (house) draw(); });
 
 // ---------- start ----------
@@ -86,16 +90,19 @@ try {
   late = setTimeout(() => { $('#sub').textContent = 'Opening the showroom'; }, 600);
   const json = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); };
   const [scan, sold, show, shapes, look, kit] = await Promise.all([json('sample-scan.json'), json('catalog.json'), json('showroom.json'), json('models/fixtures.json'), import('./theme.js'), import('./house.js')]);
-  const catalog = C.loadCatalog(sold); house = C.furnish(C.load(scan), show, catalog, q.get('floors') === 'all'); theme = look.theme; draw(); clearTimeout(late); // the rail is right from the first moment; only the sub line waits
+  const catalog = C.loadCatalog(sold); house = start.first(C.furnish(C.load(scan), show, catalog, q.get('floors') === 'all')); start.counts(scan); theme = look.theme; draw(); clearTimeout(late); // the rail is right from the first moment; only the sub line waits
   const wait = setTimeout(() => { $('#sub').textContent = 'Opening the showroom'; }, 600);
   try {
-    const inset = (f) => (bare ? { left: 0, right: 0, top: 0, bottom: 0 } : phone() ? { left: 0, right: 0, top: 8, bottom: panel.offsetHeight + 4 } : { left: 350, right: f.level === 'house' ? 150 : 10, top: 8, bottom: 0 });
-    const v = kit.createHouseView({ canvas: $('#c'), labelLayer: $('#tags'), theme, house, catalog, shapes, inset });
-    v.onFocus = (f, starting) => { view = v; if (starting) draw(); }; v.onPick = (room, k) => (v.focus.level === 'house' ? v.focusFloor(k) : v.focusRoom(room.id));
+    const inset = (f) => (bare ? { left: 0, right: 0, top: 0, bottom: 0 } : phone() ? { left: 0, right: 0, top: 8, bottom: start.sheet() + 4 } : { left: 350, right: f.level === 'house' ? 150 : 10, top: 8, bottom: 0 });
+    const make = (house, canvas, labelLayer) => { // one house, one view, one canvas: start.js makes a second for an opened scan
+    const v = kit.createHouseView({ canvas, labelLayer, theme, house, catalog, shapes, inset });
+    v.onFocus = (f, starting) => { view = v; if (starting) draw(); }; v.onPick = (room, k) => (start.busy ? null : v.focus.level === 'house' ? v.focusFloor(k) : v.focusRoom(room.id));
+    return v; }, v = make(house, $('#c'), $('#tags'));
     // the opening plays on the first look only; ?open=1500 plays it anyway, that many milliseconds late, so a film can catch the dark house
-    const first = once(sessionStorage, 'showroom-opened'), id = new URLSearchParams(location.hash.slice(1)).get('room'), back = id && C.roomsOf(house).some((r) => r.id === id) ? id : ''; // #room=<id>: coming back from the workbench
+    const first = once(sessionStorage, 'showroom-opened') || start.own, id = new URLSearchParams(location.hash.slice(1)).get('room'), back = id && C.roomsOf(house).some((r) => r.id === id) ? id : ''; // #room=<id>: coming back from the workbench
     await v.start({ open: (first && !back) || q.has('open'), room: back, wait: 200 + (Number(q.get('open')) || 0) }); view = v; clearTimeout(wait); draw();
-    if (view.focus.level === 'house' && once(localStorage, 'showroom-turned')) { $('#turn').classList.add('on'); $('#c').addEventListener('pointerdown', () => $('#turn').classList.remove('on'), { once: true }); }
+    start.stage(v, make);
+    if (view.focus.level === 'house' && !start.busy && once(localStorage, 'showroom-turned')) { $('#turn').classList.add('on'); $('#c').addEventListener('pointerdown', () => $('#turn').classList.remove('on'), { once: true }); }
     document.fonts?.ready.then(fitRows);
-  } catch (e) { console.warn(e); clearTimeout(wait); view = null; draw(); plain('This browser can’t draw the 3D house. <a href="workbench.html">The plan view</a> still works.'); }
-} catch (e) { console.warn(e); clearTimeout(late); $('#askbox').hidden = true; $('.foot').hidden = true; plain('The showroom didn’t load. Check the connection and reload.<br><button class="again" id="again">Reload</button>'); }
+  } catch (e) { console.warn(e); clearTimeout(wait); view = null; start.failed(); draw(); plain('This browser can’t draw the 3D house. <a href="workbench.html">The plan view</a> still works.'); }
+} catch (e) { console.warn(e); clearTimeout(late); $('#askbox').hidden = true; $('.foot').hidden = $('#which').hidden = true; start.failed(); plain('The showroom didn’t load. Check the connection and reload.<br><button class="again" id="again">Reload</button>'); }

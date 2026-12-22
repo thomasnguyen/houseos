@@ -600,3 +600,22 @@ and in the pictures.
 | 44 px touch area on phone pills | Built: 32 px pills with a 44 px hit area | Phone layout |
 | Focus ring not amber | Built: 2 px ink | Tokens |
 | Banding on the plinth at azimuth 40 (found while fixing) | Softer, not gone: sky samples now outnumber moon samples 3 to 1 and the lamp shadow map is 2048. A faint structure remains at full size | Settle renderer |
+
+## 8. Start and build (brief 06)
+
+The full spec is `docs/design/06-generate.md`, with pictures `docs/design/pictures/06-*`. What binds later screens:
+
+- **One choice, never a gate.** At house level a two-way switch, "Sample house | Your own scan →", sits under the sub
+  line (phone: first row of the sheet). Track `--raise`, 3 px padding, halves 32 px, the current half `--raise-2` in
+  `--ink` 600. It is also the way back and forth once a scan is open. Nothing covers the showroom.
+- **The house in view is the house.** Every count, the total, the composer and the hand-over act on it.
+- **A scan is never dressed.** Its pieces are its own, all "yours". Its light is its own lamps, plus the ceiling light
+  in every room without a lamp (a TV alone does not count).
+- **The build** (7.5 s for the sample scan, never over 9 s, 3.5 s for one room): slabs lift off a pile (700, travel,
+  top first, 150 apart); outlines draw in cream line, 0.07 m wide, 300 a room; walls rise (500, pop, lowest floor
+  first); pieces drop from 0.35 m (360, pop, 60 apart); one dark beat (400); lights on, top floor first (600, glide,
+  90 apart). One camera move for the whole of it (travel), ending exactly on the house view, so there is no cut.
+  Only transforms move; no geometry is rebuilt. Skip ends it in 220 ms. Reduced motion: a 220 ms fade to the lit house.
+- **A refusal is a sentence and two ways on**: the first sentence in `--no`, "Try another file" and "Use the sample
+  scan" under it, the sample house untouched.
+- **Staged things say so**: the phone scan carries the tag "Sample" for as long as it plays.

@@ -52,7 +52,7 @@ main section{display:grid;gap:14px;max-width:640px;margin:auto}
 <div id="cam" hidden><video id="vid" playsinline muted style="width:100%;border-radius:10px;background:#000"></video><div class="row" style="margin-top:8px"><button class="go x" id="camdone">Use this footage</button><button id="camstop">Cancel</button></div></div>
 <p class="s" id="scannote">Photos and video give a rough plan, estimated by AI. For exact sizes, scan with the iPhone app, which reads LiDAR.</p>
 <div id="fixscale" hidden><h3>Set the real size</h3><p class="s" style="margin:4px 0 8px">Measure one wall and enter it here. The whole room scales to match.</p><div class="row"><select id="wallpick" aria-label="Wall" class="x" style="width:auto"></select><input id="walllen" class="x" style="width:auto" inputmode="decimal" aria-label="Measured length"><button id="wallset">Set</button></div></div>
-<div class="row"><button id="sample">Sample house</button><button id="save">Save house file</button><label class="file">Load catalog<input type="file" id="catfile" accept=".json,application/json"></label></div>
+<div class="row"><button id="sample">Sample scan</button><button id="save">Save house file</button><label class="file">Load catalog<input type="file" id="catfile" accept=".json,application/json"></label></div>
 </section>
 <section id="t-arrange" hidden><div id="sel"></div><div><h3>Walls</h3><div class="row" id="walls" style="margin-top:8px"></div></div><div><h3>Floor</h3><div class="row" id="floors" style="margin-top:8px"></div></div></section>
 <section id="t-makeover" hidden>

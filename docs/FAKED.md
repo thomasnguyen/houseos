@@ -17,4 +17,9 @@
 - **The film on the TV:** one still frame, drawn in code.
 - **Prices in the showroom:** sample prices from the made-up catalog. The total is a sum of those.
 - **The showroom is a dressed copy:** the 16 catalog pieces, wall colours and lamps are added for show, and the basement is left out. The
-  workbench opens the plain scan with all three floors. After you import a scan, a request from the showroom opens on your house instead.
+  sample scan is the measurement itself: three floors, 13 rooms, nothing added but the ceiling lights below. Whichever house you are looking at is the
+  one the numbers, the composer and the workbench are about.
+- **Scan with your phone:** no phone is used. It replays the sample scan room by room. It asks for no camera, and carries the tag "Sample" all the way through.
+- **The build sequence:** the order and timing are staged. The rooms, sizes and pieces are the file's own.
+- **The light in an opened scan:** a scan says nothing about lighting. A lamp or TV it found is lit; every room without a lamp gets a ceiling light we add, at
+  the middle of the room. Those lights are counted among the pieces ("Moving 63 pieces in" is 50 scanned pieces and 13 ceiling lights).
