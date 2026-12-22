@@ -12,7 +12,16 @@ const WEB = path.join(__dirname, 'web'), MIME = { '.html': 'text/html; charset=u
 // three.js comes from node_modules, and only these files of it.
 const THREE = path.join(__dirname, 'node_modules/three'), VENDOR = new Set(['build/three.module.min.js', 'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/BufferGeometryUtils.js']);
 const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
-function read(req) { return new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 25e6) { no(Object.assign(new Error('Too large'), { status: 413 })); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c))); } catch { no(Object.assign(new Error('Bad request'), { status: 400 })); } }); req.on('error', no); }); }
+const MOST = 25e6, bad = (status, message) => Object.assign(new Error(message), { status, code: 'bad_request' });
+// Reads a JSON body. Too big: stop storing, let the rest go by unread so the caller can hear the answer, then say so and close.
+function read(req) {
+  return new Promise((ok, no) => {
+    let c = [], n = 0, timer; const big = () => { clearTimeout(timer); no(Object.assign(bad(413, 'That’s too much to send at once. The limit is 25 MB.'), { close: true })); };
+    req.on('data', d => { n += d.length; if (n <= MOST) c.push(d); else if (!timer) { c = []; timer = setTimeout(big, 10000); } }); // someone who never stops sending gets 10 seconds
+    req.on('end', () => { if (n > MOST) return big(); try { ok(JSON.parse(Buffer.concat(c))); } catch { no(bad(400, 'That request couldn’t be read.')); } });
+    req.on('error', e => { clearTimeout(timer); no(e); });
+  });
+}
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 // One AI call with a hard time limit. messages: [{role, content}] in plain text; photos go with the last one. → text
 async function chat(messages, { images = [], ms = 120000, schema, use } = {}) {
@@ -71,7 +80,7 @@ http.createServer(async (req, res) => {
     const f = lib ? path.join(THREE, lib) : path.join(WEB, url === '/' ? 'index.html' : url);
     if ((!lib && !f.startsWith(WEB + path.sep)) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(res, 404, { error: 'Not found' });
     send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream');
-  } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'The server had a problem.', code: e.code && e.status ? e.code : 'server' }); if (!e.status) console.error(e); }
+  } catch (e) { if (e.close) res.setHeader('connection', 'close'); if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'The server had a problem.', code: e.code && e.status ? e.code : 'server' }); if (!e.status) console.error(e); }
 }).listen(PORT, () => {
   console.log(`On this computer: http://localhost:${PORT}`);
   Object.values(os.networkInterfaces()).flat().filter(i => i.family === 'IPv4' && !i.internal).forEach(i => console.log(`For the iPhone app: http://${i.address}:${PORT}`));

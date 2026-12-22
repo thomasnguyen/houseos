@@ -1,6 +1,7 @@
 {
  "@cf/openai/gpt-oss-120b": {
   "Warmer sofa": {
+   "prompt": "first-full-run",
    "seconds": 6.9,
    "replies": [
     {
@@ -10,6 +11,7 @@
    ]
   },
   "Movie nights under $1,500": {
+   "prompt": "first-full-run",
    "seconds": 7,
    "replies": [
     {
@@ -19,6 +21,7 @@
    ]
   },
   "Bed to the window": {
+   "prompt": "first-full-run",
    "seconds": 14.8,
    "replies": [
     {
@@ -28,6 +31,7 @@
    ]
   },
   "This, in leather": {
+   "prompt": "first-full-run",
    "seconds": 3.5,
    "replies": [
     {
@@ -37,6 +41,7 @@
    ]
   },
   "Green walls, darker floor": {
+   "prompt": "dc7a9651956c",
    "seconds": 10.2,
    "replies": [
     {
@@ -46,6 +51,7 @@
    ]
   },
   "More space": {
+   "prompt": "first-full-run",
    "seconds": 2.1,
    "replies": [
     {
@@ -55,6 +61,7 @@
    ]
   },
   "Fridge and chairs": {
+   "prompt": "49a6dfbf79ee",
    "seconds": 7.9,
    "replies": [
     {
@@ -64,6 +71,7 @@
    ]
   },
   "Nonsense": {
+   "prompt": "2a5c22d568c3",
    "seconds": 2.8,
    "replies": [
     {
@@ -73,6 +81,7 @@
    ]
   },
   "Locked sofa": {
+   "prompt": "ae1d07d2b4c0",
    "seconds": 13,
    "replies": [
     {
@@ -82,6 +91,7 @@
    ]
   },
   "Impossible": {
+   "prompt": "first-full-run",
    "seconds": 5.1,
    "replies": [
     {
@@ -91,6 +101,7 @@
    ]
   },
   "More than the money allows": {
+   "prompt": "114327469aff",
    "seconds": 31.3,
    "replies": [
     {
@@ -100,6 +111,7 @@
    ]
   },
   "Plant by the window": {
+   "prompt": "first-full-run",
    "seconds": 42.3,
    "replies": [
     {
@@ -111,6 +123,7 @@
  },
  "@cf/meta/llama-4-scout-17b-16e-instruct": {
   "Bed to the window": {
+   "prompt": "first-full-run",
    "seconds": 4,
    "replies": [
     {
@@ -120,6 +133,7 @@
    ]
   },
   "Warmer sofa": {
+   "prompt": "first-full-run",
    "seconds": 4.8,
    "replies": [
     {
@@ -129,6 +143,7 @@
    ]
   },
   "This, in leather": {
+   "prompt": "first-full-run",
    "seconds": 2.3,
    "replies": [
     {
@@ -138,6 +153,7 @@
    ]
   },
   "Plant by the window": {
+   "prompt": "first-full-run",
    "seconds": 2.8,
    "replies": [
     {
@@ -147,6 +163,7 @@
    ]
   },
   "More space": {
+   "prompt": "first-full-run",
    "seconds": 3.4,
    "replies": [
     {
@@ -156,6 +173,7 @@
    ]
   },
   "Locked sofa": {
+   "prompt": "ae1d07d2b4c0",
    "seconds": 28,
    "replies": [
     {
@@ -165,6 +183,7 @@
    ]
   },
   "Green walls, darker floor": {
+   "prompt": "dc7a9651956c",
    "seconds": 35.9,
    "replies": [
     {
@@ -182,6 +201,7 @@
    ]
   },
   "Fridge and chairs": {
+   "prompt": "49a6dfbf79ee",
    "seconds": 22.2,
    "replies": [
     {
@@ -191,6 +211,7 @@
    ]
   },
   "Movie nights under $1,500": {
+   "prompt": "first-full-run",
    "seconds": 19.7,
    "replies": [
     {
@@ -204,6 +225,7 @@
    ]
   },
   "Impossible": {
+   "prompt": "first-full-run",
    "seconds": 3.6,
    "replies": [
     {
@@ -213,6 +235,7 @@
    ]
   },
   "Nonsense": {
+   "prompt": "2a5c22d568c3",
    "seconds": 51.7,
    "replies": [
     {
@@ -230,6 +253,7 @@
    ]
   },
   "More than the money allows": {
+   "prompt": "114327469aff",
    "seconds": 60.6,
    "replies": [
     {

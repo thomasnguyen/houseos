@@ -6,6 +6,7 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 
 - `npm start`, then http://localhost:8787. Run `npm install` once for three.js. It reads `AI_PROXY_URL` and `AI_PROXY_TOKEN` from `.env.local`; `ANTHROPIC_API_KEY` uses Claude instead. With neither, makeovers use the built-in planner. `AI=proxy|claude|off` forces one.
 - `npm test` tests the logic, the models and Ask AI, with no network. Run it after every change to `web/core.js` or `ask.js`.
+- `docs/ai-results.md` mixes two versions of the AI's instructions. A clean rerun of all 12 costs the owner money: ask first.
 - `tools/shoot.mjs` turns the AI off so pictures cost nothing. Add `--ai` to film a real request.
 - Browser tests need Python Playwright, Google Chrome and a local copy of three:
   `npm i --prefix /tmp/t three@0.160.0`, then `python3 test/ui.py /tmp/t/node_modules /tmp/t` and `python3 test/claude.py /tmp/t/node_modules /tmp/t`.
@@ -55,11 +56,19 @@ like "under $1,500", also caps what that request buys. Allow 80 seconds; most an
 
 - `Core.playChanges(room, changes, step)` gives the room after that step, and without `step` it equals `room`. Every step passes `check()`.
 - For "Undo all", keep the room you sent and put it back. If the person edits while waiting, drop the answer or ask again.
-- Failures are `{error, code}` with a sentence that can be shown: `off` 503, `busy` 503, `timeout` 504, `offline`, `key`, `ai_error` and `bad_answer` 502, `bad_request` 400. Nothing has changed.
-- An AI answer can take over 30 seconds. If the first model is slow or fails, Llama 4 Scout answers instead; it follows requests less well.
+- Failures are `{error, code}` with a sentence that can be shown: `off` 503, `busy` 503, `timeout` 504, `offline`, `key`, `ai_error` and `bad_answer` 502, `bad_request` 400 (or 413 over 25 MB). Nothing has changed.
 - Escape every string: names and reasons come from a model.
-- `GET /api/health` gives `{claude, ai}`. `ai` is `proxy`, `claude` or null. `claude` is true for either, because the page still looks for it. The page's wording still says "Claude" when the proxy answers: for brief 07.
-- Models: see `docs/ai-results.md`. gpt-oss-120b can't see, so photos are left out of a makeover through the proxy, and `/api/estimate` uses Llama 4 Scout.
+- `GET /api/health` gives `{claude, ai}`. `ai` is `proxy`, `claude` or null. `claude` is true for either, because the page still looks for it.
+- Models: see `docs/ai-results.md`. `/api/estimate` uses Llama 4 Scout, because gpt-oss-120b can't see.
+
+**What brief 07 must handle**
+
+- **Waits of up to 75 seconds.** Most answers in the trial took 2 to 30. After 37.5 seconds, or an error, Llama 4 Scout takes over from gpt-oss-120b. It follows
+  requests less well, and the response doesn't say which one answered.
+- **Show `refused` as well as `reply`.** `reply` gives at most the first reason. Everything turned down is only in `refused`, even when `status` is `partly` and the room did change.
+- **"Claude is designing…" is untrue when the proxy answers**, and so is every other "Claude" on the page ("Claude can't be reached here", "Reading photos needs Claude").
+  `/api/health` says who answers, in `ai`.
+- **Photos are dropped on the proxy route.** The page sends them with a makeover, but gpt-oss-120b can't see, so the server leaves them out without saying so. Don't tell people their photos were used.
 
 ## Rules to keep
 
