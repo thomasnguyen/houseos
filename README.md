@@ -8,8 +8,9 @@ Safari can't read LiDAR, so a small iPhone app does the scan and hands it to the
 
 ## Run it
 
-1. `ANTHROPIC_API_KEY=your-key node server.js` (Node 18 or later, nothing to install)
-2. Open http://localhost:8787. Without a key, makeovers use a simple built-in planner.
+1. `npm install` once. It brings in three.js, which our own server hands to the page, so the app runs with the network off (apart from AI).
+2. `ANTHROPIC_API_KEY=your-key node server.js` (Node 18 or later)
+3. Open http://localhost:8787. Without a key, makeovers use a simple built-in planner.
 
 Set `CLAUDE_MODEL` to try another model. The default is `claude-opus-5-6`.
 The server has no login, so keep it on a private network. Anyone who can reach it can spend your API credit.
@@ -29,6 +30,12 @@ You need a Mac with Xcode and a LiDAR iPhone or iPad on iOS 17 or later. The sim
 Replace `web/catalog.json`. Each item needs `sku`, `name`, `type`, `price`, `w`, `d`, `h` (metres).
 Optional: `color` (#rrggbb), `tags`, `url` (https), `model` (a GLB path such as `models/sofa.glb`, inside `web/`).
 Models are scaled to the listed size and should face +Z.
+
+The sample catalog is 35 made-up pieces with our own models. See them all at `/catalog-sheet.html` (`?type=sofa,bed` for a
+close-up, `?turn=180` for the backs). Change a shape in `tools/models/pieces.mjs`, then `npm run models` rebuilds the GLBs
+and `catalog.json`. Wood grain and fabric are added by `web/models/finish.js`, from the finish name on each material.
+Furniture found by a scan has no model of its own, so 3D shows the closest catalog shape, stretched to the scanned size.
+
 Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shelf, sideboard, bed, lamp, rug, tv, plant.
 
 ## Files
@@ -37,7 +44,9 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | --- | --- |
 | `web/core.js` | Room file, scan conversion, fit check, planner, Claude prompts |
 | `web/view3d.js` | Cutaway 3D view |
+| `web/models/` | Furniture models, textures and their sources |
+| `tools/make-models.mjs` | Builds the furniture models and the catalog |
 | `web/app.js`, `web/index.html` | Interface |
 | `server.js` | Serves the app, calls Claude |
 | `ios/` | LiDAR scanner |
-| `test/` | `node test/core.test.js`; browser tests are explained in `HANDOFF.md` |
+| `test/` | `npm test`; browser tests are explained in `HANDOFF.md` |

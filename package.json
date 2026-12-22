@@ -3,11 +3,14 @@
   "private": true,
   "scripts": {
     "start": "node --env-file-if-exists=.env.local server.js",
-    "test": "node test/core.test.js",
-    "shots": "node tools/shoot.mjs --out /tmp/house-shots"
+    "test": "node test/core.test.js && node test/models.test.mjs",
+    "shots": "node tools/shoot.mjs --out /tmp/house-shots",
+    "models": "node tools/make-models.mjs"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
   },
   "devDependencies": {
-    "playwright-core": "^1.66.1",
-    "three": "^0.160.0"
+    "playwright-core": "^1.66.1"
   }
 }

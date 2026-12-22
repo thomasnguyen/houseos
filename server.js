@@ -4,6 +4,8 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const Core = require('./web/core.js');
 const PORT = +process.env.PORT || 8787, KEY = process.env.ANTHROPIC_API_KEY, MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-6';
 const WEB = path.join(__dirname, 'web'), MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' };
+// three.js comes from node_modules, and only these files of it.
+const THREE = path.join(__dirname, 'node_modules/three'), VENDOR = new Set(['build/three.module.min.js', 'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/BufferGeometryUtils.js']);
 const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
 function read(req) { return new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 25e6) { no(Object.assign(new Error('Too large'), { status: 413 })); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c))); } catch { no(Object.assign(new Error('Bad request'), { status: 400 })); } }); req.on('error', no); }); }
 async function claude(prompt, images = []) {
@@ -25,8 +27,10 @@ http.createServer(async (req, res) => {
       const t = Date.now(), text = await claude(prompt, images); console.log(url, ((Date.now() - t) / 1000).toFixed(1) + 's'); return send(res, 200, { text });
     }
     if (req.method !== 'GET') return send(res, 405, { error: 'Not allowed' });
-    const f = path.join(WEB, url === '/' ? 'index.html' : url);
-    if (!f.startsWith(WEB + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(res, 404, { error: 'Not found' });
+    const lib = url.startsWith('/vendor/three/') && url.slice(14);
+    if (lib && !VENDOR.has(lib)) return send(res, 404, { error: 'Not found' });
+    const f = lib ? path.join(THREE, lib) : path.join(WEB, url === '/' ? 'index.html' : url);
+    if ((!lib && !f.startsWith(WEB + path.sep)) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(res, 404, { error: 'Not found' });
     send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream');
   } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'The server had a problem.' }); if (!e.status) console.error(e); }
 }).listen(PORT, () => {
