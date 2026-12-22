@@ -86,7 +86,7 @@ like "under $1,500", also caps what that request buys. Allow 80 seconds; most an
 
 ## State of the work
 
-- **Working:** multi-floor scan import, room picker by floor, plan and 3D for one room, editing, room makeover, house-wide shopping list.
+- **Working:** showroom front page (sample house, two floors, nine rooms, real models; hands requests to the workbench), multi-floor scan import, room picker by floor, plan and 3D for one room, editing, room makeover, house-wide shopping list.
 - **Real model calls through the proxy:** `/api/ask` on 12 requests with two models, one makeover, one photo estimate from a screenshot. **Never tried:** Claude itself, and Ask AI from the page, which has no screen for it yet (brief 07).
 - **Never compiled or run:** everything in `ios/`.
 - **In `core.js` but not used by the UI yet:** `houseJobs`, `addRoom`, `moveRoom`, `turnRoom`, `rejoin`. All have tests. (`behind` is used by the showroom, to find the walls two rooms share.)

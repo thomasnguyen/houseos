@@ -172,8 +172,8 @@ panel is a bottom sheet: full width, radius 22 px on the top corners, fill `--sh
   "Undo all", "Shopping list". On a phone too narrow to hold it (360 px) it scrolls sideways like the chip rows,
   and the count is first so it can never be the one scrolled out of sight.
 - **Short phones** (under 700 px high): only the first prompt at house and floor level, none at room level. The
-  total reads "$1,355 Sample prices" on one line: the piece count goes, the sample label never does. Measured sheet heights at 360x640: house 40 percent, floor 44, room 42, a room
-  makeovers skip 46, thinking 44, finished 44. At 390x844: 38, 41, 39, 42, 35 and 42.
+  total reads "$1,355 Sample prices" on one line: the piece count goes, the sample label never does. Measured sheet heights in the app
+  at 360x640: house 41 percent, floor 45, room 40, a room makeovers skip 34. At 390x844: 43, 45, 39 and 31.
 - **3D · Plan.** Not built in the variant and not part of brief 04. When the plan view is re-homed (brief 05), the
   switch is a two-way pill at the top right of the scene, 12 px in, at floor and room level, on desktop and phone.
 - No floor tags in the scene on the phone. Room tags at floor level never overlap: taken top to bottom, a tag that
