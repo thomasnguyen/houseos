@@ -112,7 +112,7 @@ async function server() {
       assert.equal(seen.length, n); next = [good]; [code] = await s.post('/api/ask', { room: living, request: 'warmer sofa' }); assert.equal(code, 200); }
     [code, o] = await off.post('/api/ask', { room: living, request: 'x' }); assert.deepEqual([code, o.code], [503, 'off']);
     for (const u of ['/.env.local', '/../.env.local', '/%2e%2e/.env.local', '/..%2f.env.local', '/ask.js', '/../server.js']) assert.equal((await s.get(u))[0], 404, u);
-    next = ['hang']; const p = s.post('/api/ask', { room: living, request: 'x' }); await new Promise(r => setTimeout(r, 300)); proxy.closeAllConnections(); [code, o] = await p; assert.deepEqual([code, o.code], [502, 'offline']);
+    next = ['hang']; const p = s.post('/api/ask', { room: living, request: 'x' }); await new Promise(r => setTimeout(r, 300)); proxy.closeAllConnections(); [code, o] = await p; assert.deepEqual([code, o.code], [502, 'offline']); assert.match(said, /not reached [A-Z_]+\n/); // the log says why, as a code
     assert(!said.includes(token) && !got.includes(token), 'the token leaked'); assert(!said.includes(url) && !got.includes(url), 'the proxy address leaked');
   } finally { s.stop(); slow.stop(); off.stop(); proxy.closeAllConnections(); proxy.close(); }
 }

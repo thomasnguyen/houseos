@@ -22,6 +22,8 @@ function read(req) {
     req.on('error', e => { clearTimeout(timer); no(e); });
   });
 }
+// For the log: what sort of failure, as a bare code such as ECONNRESET. Messages stay out, because they can carry the address.
+const label = v => (v != null && /^[A-Za-z0-9_]{1,40}$/.test(v) ? String(v) : ''), kind = e => { const c = e.cause || e; return label(c.code) || label(((c.errors || [])[0] || {}).code) || label(c.name) || 'unknown'; };
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 // One AI call with a hard time limit. messages: [{role, content}] in plain text; photos go with the last one. → text
 async function chat(messages, { images = [], ms = 120000, schema, use } = {}) {
@@ -38,9 +40,9 @@ async function chat(messages, { images = [], ms = 120000, schema, use } = {}) {
       r = await fetch(PROXY.url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + PROXY.token }, body: JSON.stringify({ model, max_tokens: 8000, temperature: .2, messages: turns(oss ? [{ role: 'system', content: 'Reasoning: low' }, ...messages] : messages), ...(schema && !oss ? { response_format: { type: 'json_schema', json_schema: { name: 'answer', schema } } } : {}) }), signal: AbortSignal.timeout(ms) });
     }
     j = await r.json().catch(e => { if (e.name === 'TimeoutError') throw e; return {}; });
-  } catch (e) { note(e.name === 'TimeoutError' ? 'timed out' : 'not reached'); throw e.name === 'TimeoutError' ? fail(504, 'timeout', 'The AI took too long to answer. Try again.') : fail(502, 'offline', 'The AI can’t be reached right now. Check the internet connection and try again.'); }
+  } catch (e) { note(e.name === 'TimeoutError' ? 'timed out' : `not reached ${kind(e)}`); throw e.name === 'TimeoutError' ? fail(504, 'timeout', 'The AI took too long to answer. Try again.') : fail(502, 'offline', 'The AI can’t be reached right now. Check the internet connection and try again.'); }
   if (!r.ok) { // the reason stays short and is never passed on: it comes from outside
-    const why = String((j.error && j.error.message) || ''); note(`error ${r.status}`);
+    const why = String((j.error && j.error.message) || ''); note(`error ${r.status} ${label((j.error || (j.errors || [])[0] || {}).type || (j.error || (j.errors || [])[0] || {}).code)}`.trim());
     throw r.status === 429 || r.status === 529 || /capacity|rate limit|overloaded/i.test(why) ? fail(503, 'busy', 'The AI is busy. Try again in a moment.') : r.status === 401 || r.status === 403 ? fail(502, 'key', 'The AI didn’t accept the server’s key.') : fail(502, 'ai_error', 'The AI had a problem. Try again.');
   }
   const c = AI === 'claude' ? (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('') : ((j.choices || [])[0] || {}).message?.content, text = typeof c === 'string' ? c : c == null ? '' : JSON.stringify(c); note('ok');

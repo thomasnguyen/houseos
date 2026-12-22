@@ -86,14 +86,14 @@ like "under $1,500", also caps what that request buys. Allow 80 seconds; most an
 ## State of the work
 
 - **Working:** showroom front page (sample house, two floors, nine rooms, real models; hands requests to the workbench, but doesn't show the makeover when you come back), multi-floor scan import, room picker by floor, plan and 3D for one room, editing, room makeover, house-wide shopping list.
-- **Real model calls through the proxy:** `/api/ask` on 12 requests with two models, one makeover, one photo estimate from a screenshot. **Never tried:** Claude itself, and Ask AI from the page, which has no screen for it yet (brief 07).
+- **Real model calls through the proxy:** `/api/ask` on 12 requests with two models, two makeovers (one from the page itself), one photo estimate from a screenshot. **Never tried:** Claude itself, and Ask AI from the page, which has no screen for it yet (brief 07).
 - **Never compiled or run:** everything in `ios/`.
 - **In `core.js` but not used by the UI yet:** `houseJobs`, `addRoom`, `moveRoom`, `turnRoom`, `rejoin`. All have tests. (`behind` is used by the showroom, to find the walls two rooms share.)
 
 ## Next tasks, in order
 
 1. **Compile and run `ios/`** on a LiDAR phone. Scan two rooms, then two floors. Save the JSON as a test fixture, without photos.
-2. **Try more real makeovers.** Only one has been answered through the proxy; five more tried on 22 December got no answer (`docs/runs.md`). Log time and fit-check failures over five requests.
+2. **Try more real makeovers.** Two have been answered through the proxy (20 s and 30 s); five more on 22 December failed to connect (`docs/runs.md`). Log time and fit-check failures over five requests.
 3. **Stacked house view: built**, as the showroom (`web/house.js`), not in `view3d.js`. It shows the sample house only. Next: show a scanned house in it, tap a piece to select it, and try it on a real iPhone.
 4. **Whole-floor plan** in `drawPlan`: every room on the floor, tap to select, zoom to a room.
 5. **Whole-house makeover**: a "This room / Whole house" choice, `houseJobs()` for the split, `makeover({..., house})` per room, three at a time, rooms appearing as they finish. A failed room keeps its layout.

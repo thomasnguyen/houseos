@@ -1,8 +1,8 @@
 # Five runs, 22 December 2026
 
 **The way through the app worked five times out of five. The AI answered none of them.** Each run sent one request through the owner's
-proxy. No connection was made or it dropped, so all five makeovers came from the simple built-in planner, and the page said so.
-These are not five clean runs with the real AI. Nobody has seen that yet.
+proxy. The connection failed each time, so all five makeovers came from the simple built-in planner, and the page said so.
+These are not five clean runs with the real AI. One more request a few minutes later did work (see below).
 
 Every run began with a restarted server and an empty browser profile. Times are seconds, in headless Chrome on this Mac.
 
@@ -26,10 +26,18 @@ The requests, in order: "Cosier for movie nights, under $1,500", "Calmer colours
 
 ## Why the AI didn't answer
 
-- 10.5 s fits Node's 10-second limit for opening a connection, so runs 2 to 5 probably never reached the proxy. Run 1 hung for 71 s; it
-  may have got there. The server only logs "not reached", so this is a reading of the times, not proof.
-- A few minutes later the same address accepted a connection (no request was sent). That points to a passing network fault, not a wrong address.
-- No calls were added to make up for it: the limit was one a run. The same key and proxy answered overnight (`docs/ai-results.md`).
+**Most likely a passing network fault, not your proxy account.** One more request afterwards, at 09:45, worked: the same page, key and proxy.
+The kitchen, "Swap the chairs for black ones", came back in 30.0 s (HTTP 200) with two options that fit: four black chairs for $260, and the
+same chairs with a rug and a sideboard for $680. The five runs above stand as logged and were not repeated.
+
+- So the proxy isn't out of quota, and the key and address are right.
+- The five failures were connection failures. A refusal by the proxy, such as "over quota", would have been logged with its HTTP status, and none was.
+- 10.5 s fits Node's 10-second limit for opening a connection, so runs 2 to 5 probably never reached the proxy. Run 1 hung for 71 s and may have.
+- The exact cause is lost: the server logged only "not reached". **Fixed:** it now adds a bare code, such as ECONNRESET, or the HTTP status and
+  error type, never the address or the key.
+- This shell does reach the outside: at about 09:43 three public sites answered curl, one answered Node, and the proxy's host accepted a
+  connection. That wasn't checked during the runs, so where the fault was (this Mac, the line or the proxy's side) isn't known.
+- Proxy requests this morning: 6, the limit. Five in the runs, one afterwards.
 
 ## What the runs showed, and what was fixed
 
@@ -39,11 +47,11 @@ The requests, in order: "Cosier for movie nights, under $1,500", "Calmer colours
 - On a phone the shopping list opened part-way down. **Fixed:** every tab opens at its top.
 - The makeover doesn't show in the showroom: step 7 returns to the room as it was. **Not fixed**, that is brief 07.
 
-## Checked afterwards on the final code, with no proxy requests
+## Checked afterwards with the fixes in, with no proxy requests
 
 - The same five runs with the AI off: five of five, 6.4 to 7.2 s each, no page errors.
 - One run (Kitchen, "Swap the chairs for black ones") against a stand-in on this Mac that sent a hand-written answer in the AI's format: the page
-  showed its two options, four black chairs, $260. So the page can use an AI answer. It says nothing about how good a real one is.
+  showed its two options, four black chairs, $260. The real answer at 09:45 then did the same.
 
 Do it again: `node tools/five-runs.mjs --out /tmp/five-runs` is free. Adding `--ai .env.local` costs up to
 five AI requests: the script lets one through a run, though the page may ask up to three times for one makeover.
