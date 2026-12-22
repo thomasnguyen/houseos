@@ -2,8 +2,10 @@
 
 Binding on every later screen and variant. Chosen on 2026-12-22 by two critics from three built directions
 (`.design/decisions.md`, sheet `docs/design/pictures/taste-sheet.png`, which shows the three as they were before the
-round 1 fixes). Round 1 (three more critics) kept the direction and fixed the list in `.design/decisions.md`; this
-document describes the page after those fixes. The owner's own reference for this look is
+round 1 fixes). Round 1 (three more critics) kept the direction and fixed the list in `.design/decisions.md`. Round 2
+passed on UX and flow and left one 3D failure (red bloom blobs) and a list of notes; those were fixed in the design
+step of brief 04 and this document describes the page after them. What brief 04 builds, and how, is in
+`docs/design/04-house.md`. The owner's own reference for this look is
 `.design/reference/owner-likes-night-room.png`; the picture to beat stays `.design/reference/beat-this.png`.
 
 The working page is `.design/variants/direction/A/index.html` (theme in `A/theme.js`, scene code in `A/house-kit.js`).
@@ -50,6 +52,7 @@ piece that is new from the catalog. Room dots carry that room's real light colou
   --ink: #f4ead9;                          /* text, and the send button's fill */
   --ink-2: rgba(244, 234, 217, .66);       /* secondary text */
   --ink-3: rgba(244, 234, 217, .52);       /* captions, units, quotes. Never for a word over the scene's lit parts */
+  /* keyboard focus: outline 2px solid var(--ink), offset 2px. Never --lamp: amber means new from the catalog */
   --raise: rgba(244, 234, 217, .06);       /* hover and current row */
   --raise-2: rgba(244, 234, 217, .10);     /* phone chips, current */
   --line: rgba(244, 234, 217, .10);        /* the only rule colour */
@@ -109,6 +112,13 @@ areas `23.8 m²`. No exclamation marks.
   focused), blur 14 px, padding 6 px with 14 px on the left. Send button 40 px square, 11 px radius, fill `--ink`,
   arrow `#15161f`, press scale .94 in 120 ms. While the AI works the same button reads "Stop" (auto width, 14 px
   side padding, 14/600).
+- **A short window keeps the list.** Under 820 px of height only the first example prompt shows, so the list of
+  rooms keeps its rows. The list never ends on a floor heading with no room under it: a heading that would be the
+  last whole row is left for "N more ↓".
+- **The line under the composer** (13 px, `--ink-2`, 8 px under the composer, above the examples) is the one place
+  for a short answer about a request. In a room a makeover leaves alone (`Core.furnishable(room)` is false: halls,
+  bathrooms, landings, laundry) it reads "Makeovers skip this room. You can still swap a piece." and there is one
+  example, "Swap one piece for something smaller". Picture: `A-powder-room-1440x900.png`.
 - Example prompts follow the level: at house level the first is "Make this house cosier for movie nights, under
   $5,000"; in a room it is "Make this room cosier, under $1,500" (the living room: "Cosier for movie nights, under
   $1,500"). A house budget and a room budget are different sums on purpose.
@@ -141,6 +151,13 @@ panel is a bottom sheet: full width, radius 22 px on the top corners, fill `--sh
 - **Rows, top to bottom:** back links (only below house level); title left with the sub line right; chip row;
   second chip row (room level only); composer; one prompt line; then the total on the left and "Start from your own
   scan" on the right.
+- **The title row has two homes and no more.** Left: the title. Right: the sub line. Nothing else ever goes at
+  its right end. Undo and Redo sit at the right end of the back-link row above it (that row shows for them even at
+  house level). "Skip" sits at the right end of the caption row during the build. "Option 1 · Option 2" is the
+  first row of the middle, above the change rows, as on the desktop. The 3D · Plan switch is not in the sheet.
+- **Touch.** Every pill is 32 px tall and 44 px to the touch: the chip rows and the button row carry 6 px of
+  padding above and below, and each pill's hit area (`::after`, inset -6 px 0) fills it. Rows of pills are 8 px
+  apart, so two hit areas never overlap.
 - **Chip row.** Sideways-scrolling pills (7 by 12 px padding, fill `--raise`, 13/500; the current one `--raise-2`
   and 600, scrolled to the middle of the row). House level: the floors ("Upstairs · 4 rooms"). Floor and room
   level: that floor's rooms, each with its light dot.
@@ -150,13 +167,17 @@ panel is a bottom sheet: full width, radius 22 px on the top corners, fill `--sh
 - **While it thinks:** both chip rows give way to the three lines (13.5 px, 7 px apart); the composer shows the
   request with "Stop".
 - **Finished room:** both chip rows give way to the change rows (name 14, sentence 12.5). The rows get whatever
-  height is left under the 46 percent cap, cut after a whole row; the rest is counted on a "+2" button at the right
-  end of the button row, which scrolls the rows. The buttons "Before · After", "Undo all", "Shopping list" stay in
-  one row above the composer.
+  height is left under the 46 percent cap, cut after a whole row. What is hidden is counted on a pill that reads
+  "2 more", first in the button row, which scrolls the rows. The button row is one line: "2 more", "Before · After",
+  "Undo all", "Shopping list". On a phone too narrow to hold it (360 px) it scrolls sideways like the chip rows,
+  and the count is first so it can never be the one scrolled out of sight.
 - **Short phones** (under 700 px high): only the first prompt at house and floor level, none at room level, and no
-  sample note under the total. Measured sheet heights at 360x640: house 41 percent, floor 45, room 43, thinking 45,
-  finished 45. At 390x844: 38, 41, 39, 35 and 42.
-- No floor tags in the scene on the phone. The camera's free rectangle is the screen above the sheet less 4 px,
+  sample note under the total. Measured sheet heights at 360x640: house 40 percent, floor 44, room 42, a room
+  makeovers skip 46, thinking 44, finished 44. At 390x844: 38, 41, 39, 42, 35 and 42.
+- **3D · Plan.** Not built in the variant and not part of brief 04. When the plan view is re-homed (brief 05), the
+  switch is a two-way pill at the top right of the scene, 12 px in, at floor and room level, on desktop and phone.
+- No floor tags in the scene on the phone. Room tags at floor level never overlap: taken top to bottom, a tag that
+  would touch one already placed steps down until it is clear (4 px of air). The camera's free rectangle is the screen above the sheet less 4 px,
   with 8 px at the top.
 - The scan screens, the failure line and the other states that live only in the flow are laid out for the phone in
   `docs/design/flow.md`, screen by screen.
@@ -165,13 +186,17 @@ panel is a bottom sheet: full width, radius 22 px on the top corners, fill `--sh
 
 Units are metres. x and z come from the house file, y is up. three r160, physical light units (the default).
 
-**Stack.** Each floor is a group. Floor k sits at `y = k * (2.8 + 4.5)`: storey 2.8 plus a 4.5 gap, so the lower
-floor's rooms show under the one above. With three or more floors use a gap of 3.4. Showroom: the two above-ground
+**Stack.** Each floor is a group. Floor k sits at `y = k * (2.8 + 5.2)`: storey 2.8 plus a 5.2 gap, so the lower
+floor's back wall (the TV wall in the showroom) shows under the slab above in the opening view. It was 4.5, which
+tucked that wall under the slab. With three or more floors use a gap of 3.4. Showroom: the two above-ground
 floors. The house is centred on the origin.
 
-**Slab** under every floor: 0.30 thick, as large as the floor's outline plus 0.16 on each side, colour `#2c304a`.
-**Plinth** under the lowest slab: outline plus 1.25 on each side, 0.18 high, 0.05 rounded edge, colour `#8d8794`,
-roughness .9. It is pale on purpose: it catches the moon and the light that spills out of the rooms.
+**Slab** under every floor: 0.30 thick, as large as the floor's outline plus 0.15 on each side, colour `#2c304a`.
+That is 1 cm inside the walls' outer face: flush, the slab's lit top edge sparkled through as white specks.
+**Plinth** under the lowest slab: outline plus 1.25 on each side, 0.18 high, 0.05 rounded edge, colour `#a8998c`,
+roughness .9. It is pale on purpose: it catches the moon and the light that spills out of the rooms. The colour is
+a warm grey for the same reason as the ground's: under the blue moon it reads as a neutral pale grey; the cooler
+`#8d8794` read as cobalt.
 **Ground**: a disc of radius 30 at the plinth's base, colour `#5a5048`, roughness 1, with a radial alpha (opaque to
 16 percent of the radius, fading to nothing at the rim) so it melts into the backdrop. The colour is a warm grey on
 purpose: under the blue moon and sky it renders as a neutral near-black (about `#262a3c` on screen). A blue ground
@@ -197,6 +222,8 @@ crosses a room. House level only. They fade out in 120 ms when a travel starts a
 - Re-evaluate when an orbit or a camera move ends. Animate each wall's top to its new height in 250 ms with
   `--ease-glide` (rebuild that floor's wall mesh per frame while it moves; it is one small mesh). The variant
   rebuilds in one step; the app must not pop.
+- A wall between rooms stops 12 mm short of the outside face of an outside wall it meets, so the two never share a
+  plane.
 - A wall runs past each end by the thickness of the wall it meets there and no further, and starts 0.03 below the
   floor so no light leaks under it. (Running past by its own thickness made two rooms on one straight outside wall
   overlap, which showed as a striped seam.) End faces at outside corners take the outside colour.
@@ -225,7 +252,8 @@ Carpet and concrete: a speckle. Roughness .55 for all floors: low enough that la
 Anisotropy 8.
 
 **Materials.** No environment map. Furniture: roughness .88, metalness 0. Glazed things (fridge, bath, basin,
-washer): roughness .30. Lamp shades and screens are unlit (`MeshBasicMaterial`), colour times a gain: shades
+washer): roughness .30. No surface is whiter than 0.8 (linear, largest channel): pure white ceramic under a lamp
+burns out, which is what the powder room toilet did. Lamp shades and screens are unlit (`MeshBasicMaterial`), colour times a gain: shades
 `#ffc070` × 1.9 (a coloured lamp uses its light colour lightened by 18 percent), screens × 1.7 showing a drawn
 frame. Each shade has its own material so a room can dim.
 
@@ -236,7 +264,7 @@ from +z and 90 from +x.
 
 | View | Azimuth | Elevation | Target | Pad (desktop, of the free width and height) | Pad (phone) |
 |---|---|---|---|---|---|
-| House | 222 | 27 | (0, stack height / 2, 0) | 5%, 5% | 3%, 4% |
+| House | 222 | 31 | (0, stack height / 2, 0) | 5%, 5% | 3%, 4% |
 | Floor | 222 | 44 | (0, floor y + 0.5, 0) | 5%, 6% | 3%, 5% |
 | Room | 214 | 38; 55 for a room under 8 m² | (room centre, floor y + 0.55) | 5%, 6% | 3%, 5% |
 
@@ -244,7 +272,8 @@ from +z and 90 from +x.
 sphere, which touched both edges on a phone and clipped the stairs and a window.
 1. Take the subject's points. House: the plinth's four corners on the ground, the top floor's outline at the floor
    and at wall height, and the top of every piece over 1.2 m on the top floor. Floor: that floor's outline at the
-   slab's underside and at wall height, plus its tall pieces. Room: the room's outline (out to the outer wall face)
+   slab's underside and at wall height, plus its tall pieces, and for the lowest floor the plinth's four corners
+   too (without them the plinth touched the phone's left edge). Room: the room's outline (out to the outer wall face)
    at the floor and at wall height, plus its tall pieces. "At wall height" means the full 2.5 at corners on the far
    side of the camera and the cut height (0.5 kerb, or 1.1 for a room that is not small) at corners on the near side.
 2. Find, by bisection, the distance at which the box around those points on screen just fits the free rectangle
@@ -257,20 +286,21 @@ Measured for the showroom (distance in metres):
 
 | View | 1440x900 | 390x844 | 360x640 |
 |---|---|---|---|
-| House | 41.9 | 81.2 | 70.4 |
-| Floor | 28.9 | 67.7 | 55.8 |
+| House | 44.5 | 80.7 | 74.0 |
+| Main floor (with the plinth) | 33.1 | 83.0 | 68.1 |
+| Upstairs | 28.9 | 67.7 | 55.8 |
 | Living room | 17.4 | 40.7 | 33.6 |
-| Powder room (small) | 12.9 | 20.5 | 22.1 |
-| Kids' room | 16.5 | 34.5 | |
-| Entry hall | 15.6 | 36.7 | |
+| Powder room (small) | 12.9 | 21.5 | 23.4 |
+| Kids' room | 16.5 | 34.5 | 28.5 |
+| Entry hall | 15.6 | 36.7 | 30.3 |
 
 Azimuth 222 is chosen for the showroom so the TV wall and the bed wall are tall back walls; a scanned house starts at
 the azimuth that puts its two longest outside walls at the back.
 
 Orbit: drag turns (0.32 degrees per px across, 0.22 up and down, elevation kept between 18 and 78). Wheel and pinch
 zoom between 6 m and 1.6 × the fitted distance. A drag under 4 px is a tap. Tap a room at house level to go to its
-floor, at floor level to go into the room. Escape, the back links, or a tap on empty ground go up one level. What a
-drag or a zoom may do during a travel is in section 5.
+floor, at floor level to go into the room. Escape, the back links, or a tap on empty ground (anything that is not
+a room's floor) go up one level; all three are built. What a drag or a zoom may do during a travel is in section 5.
 
 ### Light rig
 
@@ -279,6 +309,7 @@ drag or a zoom may do during a travel is in section 5.
 | Moon | Directional, the only shadow while things move | from azimuth 248, elevation 40; `#9db8ff`; intensity 0.7; shadow map 2048, orthographic box sized to the house's bounding sphere, bias -0.0015, normalBias 0.08, `PCFSoftShadowMap` |
 | Sky | Hemisphere | sky `#4560c4`, ground `#3a3340`; intensity 0.34 while moving, 0.10 while settling (the sky samples carry the rest) |
 | Side fill | Directional, never a shadow | from the side the moon does not reach (azimuth 248 + 180, elevation 12); `#6f86d8`; intensity 0.26 in both modes. Its one job: no outside face goes black when the house is turned |
+| Outside fill | A term in the wall and slab shaders, not a light | `#9aa3c0` × 0.14 × the face's own colour, added to every outside face (walls, kerbs, slab sides and undersides), whichever way it is turned. With the side fill it keeps faces turned from the moon readable as dark navy, never black. A stronger or bluer value (`#6f86d8` × 0.3 was tried) turns the slab edges into cobalt bands |
 | Lamp | Point, no shadow, decay 2, plus a cone | `#ffb056`; fill = 9 cd × power × 0.30, distance 7.5; cone = 22 cd × power, half-angle 76 degrees, soft to the edge, aimed down, distance 12 |
 | Screen | Point, no shadow, decay 2, plus a cone | TV `#ff7a6a`, laptop `#ff8a2a` at power 0.35; fill = 2.6 cd × power × 0.35, distance 6; cone = 7 cd × power, half-angle 62, aimed out of the screen; placed 0.12 in front of the screen |
 | TV glow | Point, no shadow, no cone | `#ff3f86`, 7 cd, distance 5, 0.12 above the top edge of the TV, in the TV's plane. Full strength in both modes |
@@ -286,8 +317,10 @@ drag or a zoom may do during a travel is in section 5.
 Lamp power: floor lamp and pendant 1.0, mirror light and the small-room ceiling light 0.8, table lamp 0.7, cooker
 hood 0.6, bedside 0.55, kids' desk lamp 0.5, study desk lamp 0.4. Colours in the showroom: warm `#ffb056`
 everywhere; kids' desk lamp `#4f9bff`; study desk lamp `#ff9a3c`; bathroom mirror light `#d6e8ff`; cooker hood light
-`#9fd0ff`, which is the one cool source downstairs, so the main floor is not all one orange. The showroom has 17
-lamps and screens (22 with the basement), every room has at least one, and the TV glow makes 18 point lights.
+`#9fd0ff`, which is the one cool source downstairs, so the main floor is not all one orange. The showroom has 18
+lamps and screens (the Kids' room has a warm bedside light between the beds as well as its blue desk lamp, so the
+room is not carried by one small lamp), every room has at least one, and the TV glow makes 19 point lights (25 with
+the basement).
 Exposure 1.45, AgX tone mapping, sRGB output.
 
 **A lamp is two parts.** The *fill* is the point light: it glows up the walls and the shade's surroundings and is
@@ -299,23 +332,29 @@ moving; 167, 129, 126 settled). Only the lamp shadows and the softness of the mo
 **Lamp light stays in its room.** Unshadowed point lights shine through walls. Three rules stop that, and they are
 part of the rig, not a patch (`lampPatch`, `syncLamps` in the kit):
 1. Every lit material in the house is patched so that each lamp's fill and cone reach only fragments inside that
-   lamp's **room box**: the room's bounds, out to the middle of each wall it shares with another room and across
+   lamp's **room box** (and the test is a real branch: a fragment outside the box skips that lamp's shading
+   altogether, so **a fragment pays only for the lamps of its own room**; see "What it costs"): the room's bounds, out to the middle of each wall it shares with another room and across
    each outside wall (thickness + 0.01), from 4 mm under its floor to 2.6 above it. A lamp lights nothing in the
    next room, on the floor below, on a slab edge or outdoors.
-2. Faces marked `lampOut` (every outside wall and kerb face) take no lamp light at all, although they lie inside
-   the box. The plinth, the ground and the glass use a material that skips lamp lights entirely.
+2. Faces marked `lampOut` (every outside wall and kerb face) take no lamp light at all, neither the fills and
+   cones nor the shadowed samples, although they lie inside the box. The slab takes lamp light on faces that look
+   up only (its top shows in doorways), never on its sides or underside. The glass takes none. The plinth takes
+   none from the fills and cones but does take the shadowed samples: that is the light that spills from a window.
+   The ground takes no lamp light of any kind, so no warm patch ever lands out in the dark away from the house.
 3. Light that really leaves a room, through a door or a window, arrives only with the shadowed lamp samples of the
    settle pass, where the shade planes stand in for the full walls. So the only lamp light on the plinth or in a
    neighbouring room has come through an opening.
 The moon, the sky and the side fill light everything. Checked with the house turned to 130 and 40:
 `docs/design/pictures/A-turned-130-1440x900.png`, `A-turned-40-1440x900.png`.
 
-Keep a lamp's light point at least 0.45 m from any wall face and off door leaves: closer, the fill burns a hot
-patch on the wall cap. The uniforms are arrays in the order three.js lists the visible point lights; rebuild them
+**Nothing closer than 0.6 m to a lamp gets brighter** (`LAMP_NEAR`). The fill, the moving cone and the shadowed
+sample all treat a nearer surface as if it were 0.6 m away. Without it a nightstand top 0.2 m under its lamp, a
+wall cap beside a floor lamp and the toilet under the powder room light all clipped to white. Still keep a lamp's
+light point 0.45 m from wall faces and off door leaves. The uniforms are arrays in the order three.js lists the visible point lights; rebuild them
 before every scene render (the kit allows 48).
 
 **Focus.** At room level every other room's lamps (fill, cone, TV glow) are multiplied by 0.08 and their shades
-glow at `0.12 + 0.88 × 0.08` = 19 percent; moon, sky, side fill and the sky samples are multiplied by 0.6. Hover
+glow at `0.03 + 0.97 × 0.08` = 11 percent (19 percent left a ring of lit shades around the room in focus); moon, sky, side fill and the sky samples are multiplied by 0.6. Hover
 uses 0.40 for the other rooms and leaves the night alone.
 
 ### The settle renderer: how it looks baked without a bake
@@ -333,13 +372,16 @@ is made live, in two modes that share one pipeline (`frame()` in the kit).
 2. **When everything stops**: about 96 samples, 3 per display frame, each into a half-float target without MSAA and
    averaged into an accumulation target (weight `1 / (n + 1)`). In each sample exactly one light casts a shadow.
    The samples run in **whole rounds**. One round is every visible lamp and screen once, with a moon or a sky
-   sample before each (moon, lamp, sky, lamp, ...). The sample count is the number of whole rounds nearest to 96
-   (the whole showroom: 17 sources, 34 samples a round, 3 rounds, 102 samples).
+   sample before each: one moon to three sky (moon, lamp, sky, lamp, sky, lamp, sky, lamp, moon, ...). The sky
+   needs the directions: at one to one its few hard shadows showed as steps on the plinth. The sample count is the
+   number of whole rounds nearest to 96 (the whole showroom: 18 sources, 36 samples a round of which 5 moon and
+   13 sky, 3 rounds, 108 samples).
    - **moon** sample: jittered inside a 3 degree disc; intensity 0.7 × (round length / moon samples in a round);
    - **sky** sample: one direction, cosine-weighted over the hemisphere (never below 8 degrees), `#4560c4`,
      intensity 0.5 × (round length / sky samples in a round). Averaged, this is sky light with real occlusion;
-   - **lamp** sample: that source's cone as a shadowed spot light at its real position (jittered ±0.05 m): shadow
-     map 1024, bias -0.0015, normalBias 0.02, intensity × the round length. The shade planes are switched on for
+   - **lamp** sample: that source's cone as a shadowed spot light at its real position (jittered ±0.05 m, and its
+     aim wanders ±0.06 m at one metre so the shadow map's grid never lands twice in one place): shadow map 2048,
+     bias -0.0015, normalBias 0.02, intensity × the round length. The shade planes are switched on for
      these samples only. The shader's own cone is switched off in all settle samples; the fills stay as they are.
    The camera is jittered by up to half a pixel per sample, which is the anti-aliasing.
    **Only whole rounds are shown.** A running mean that has seen some lamps and not others is the wrong picture
@@ -348,33 +390,46 @@ is made live, in two modes that share one pipeline (`frame()` in the kit).
    Later rounds replace the held picture as they land, each one only less noisy than the last. Measured after a
    stop: the pool under the living room lamp stays between 167 and 168 for the whole second. After the last round
    nothing is drawn until something changes.
-3. **Finish pass** (same shader, both modes): bloom from the target's own mip chain (levels 2 to 6, four taps each,
-   threshold 0.9, strength 0.9 × 0.2), vignette 0.30, grain 0.035, then tone mapping and colour space.
+3. **Finish pass** (same shader, both modes): bloom, vignette 0.30, grain 0.035, then tone mapping and colour
+   space. **Bloom keeps the colour of what glows.** From the target's own mip chain, levels 2, 3 and 4 only, four
+   taps each, weighted 1, 0.61 and 0.14 (a Gaussian over the level). For each level: `a = mean of the taps`,
+   `L = dot(a, (0.2126, 0.7152, 0.0722))`, `bloom += weight × a × max(L - 0.9, 0) / max(L, 0.0001)`; then
+   `colour += bloom × 0.2 × 1.1`. The threshold is on brightness, never per channel: per channel, a warm highlight
+   keeps only its red, which put red-orange blobs on kerbs, slab edges, the TV wall and window panes. Levels 5 and
+   6 are gone: their 32 and 64 px texels carried a halo across a kerb or a window pane. Checked at azimuth 130, 40
+   and the default view. The radii are in device pixels, so on a 2x screen the glow is half as wide in CSS px;
+   that is intended (tight).
 4. **While a piece is dragged** it stays in mode 1: its lamp (if it is a lamp) moves with it, pool and all, and its
    room box is the room it is over. On release it lands, then the house settles in about half a second.
 5. **Only what is visible** takes part: floors that have lifted away do not cast, and their lamps are skipped.
 
 **What it costs** (measured in this session on this Mac, Apple M5 Pro, headless Chrome with Metal, stand-in
-furniture unless it says GLB; 40 frames back to back, then a pixel read, middle of three runs):
+furniture unless it says GLB). **How to measure, and the builder must do it the same way:** `gl.finish()` returns
+early in Chrome and under-reports, so `bench()` in the kit draws 40 moving frames back to back, ends the batch with
+`gl.readPixels` of one pixel (which cannot return until the GPU is done), divides by 40, takes the middle of five
+batches, and the figure quoted is the middle of three such runs.
 
 | Measure | Budget (`perf`) | Measured |
 |---|---|---|
 | Frames drawn when nothing moves | 0 | 0 in one idle second |
-| Draw calls while moving | under 450 | House 101 (135 with the basement), floor 60, living room 47, powder room 50, finished living room with GLBs 60 |
-| Frame while moving, 1440x900 | under 8.3 ms | House 2.2 ms, floor 1.3, living room 1.3, powder room 1.4, finished living room with GLBs 1.5 |
-| Frame while moving, 2880x1800 | under 8.3 ms | House 5.6 ms, floor 3.1, living room 3.7, powder room 3.9, finished living room with GLBs 4.0 |
-| Settle | no budget | 102 samples in 35 frames, 0.58 s. The first whole round is in after 12 frames, then fades in over 280 ms |
-| First house on screen, local | under 1.5 s | about 0.8 s to the settled picture with stand-ins. Not measured with every GLB loaded |
-| Triangles | none | about 96,600 (170,700 in the finished living room view with GLBs) |
-| Shader programs | none | 48 |
+| Draw calls while moving | under 450 | House 101 (134 with the basement), floor 59, living room 46, powder room 49, finished living room with GLBs 59 |
+| Frame while moving, 1440x900 | under 8.3 ms | House 0.8 ms, floor 0.7, living room 0.8, powder room 0.8, finished living room with GLBs 0.9 |
+| Frame while moving, 2880x1800 | under 8.3 ms | House 2.3 ms (2.3 with the basement, 25 point lights), floor 2.2, living room 2.5, powder room 2.5, finished living room with GLBs 2.7 |
+| Settle | no budget | 108 samples in 37 frames, 0.62 s (0.58 s in a room view). The first whole round is in after 12 frames, then fades in over 280 ms |
+| First house on screen, local | under 1.5 s | 0.83 s to the settled picture with stand-ins; 0.99 s for the finished living room with its GLBs. Not measured with every GLB loaded |
+| Triangles | none | about 97,500 (150,700 in the finished living room view with GLBs) |
+| Shader programs | none | 44 (76 with the GLBs of the finished living room) |
 
-The house frame doubled against the first rig (1.1 to 2.2 ms at 1440x900) because every lit fragment now evaluates
-18 lamps with a box test and a cone. It is still a quarter of the budget. One critic measured 7.1 ms once for the
-room view at 2880x1800; three runs here gave 3.7, so treat 7 ms as possible on a busy machine and keep the cut
-order ready. The phone figures (0.9 to 2.2 ms at 390x844 at 3x) were emulated on the same desktop GPU and say
-nothing about a phone. On a phone use 48 samples at 2 per frame, a 1024 moon map, and drop bloom levels 5 and 6.
-If the frame budget is missed, cut in this order: lamp lights limited to the visible floor and, at room level, to
-the focused room and its neighbours; MSAA to 2x; samples to 64.
+**Lamp cost is per room, by rule.** In round 1 every lit fragment shaded all 18 lamps and the house cost 5.6 ms at
+2880x1800; a critic measured 10.5 ms with the basement, over budget. Now the room-box test comes first and the
+shading for a lamp runs only inside its own room, so a fragment shades one to three lamps however many the house
+has: 2.3 ms with or without the basement. This replaces "limit lamp lights to the visible floor", which the cut
+order used to hold in reserve; it is the default and it needs no list of floors. Lifted floors are still not
+drawn and their lamps are not in the list at all.
+
+The phone figures (0.7 to 0.8 ms at 390x844, pixel ratio capped at 2) were emulated on the same desktop GPU and say
+nothing about a phone. On a phone use 48 samples at 2 per frame, a 1024 moon map and 1024 lamp maps. If the frame
+budget is missed, cut in this order: MSAA to 2x; lamp shadow maps to 1024; samples to 64.
 
 The moon's shadow map is redrawn every moving frame in the variant. In the app redraw it only when a caster moved
 (the camera turning does not count).
@@ -405,8 +460,10 @@ real models). What made them sit in the picture:
 - Rugs do not cast shadows. Plants must have real leaves; a green blob reads as a toy under a low light.
 - **Catalog honesty.** A piece shows a code, a catalog name and a price only if that code is in `web/catalog.json`
   (35 pieces tonight); its size and colour then come from the catalog too. Everything else is "yours".
-- Showroom curation: tall pieces (over 1.4 m) stand against the two back walls for the default azimuth. The scan is
-  never rearranged this way; only the showroom house is.
+- Showroom curation: tall pieces (over 1.4 m) stand against the two back walls for the default azimuth where a wall
+  is free; never across a door. Every showroom piece passes `Core.check` (the study's bookshelf used to stand in its
+  doorway, and five lamps and plants stood inside a door's 0.75 m clear zone; all six were moved). The scan is never
+  rearranged this way; only the showroom house is. The furnishing as data is in `docs/design/04-house.md`.
 
 Not proven: only the living room has been looked at closely with real models, and the two metal and albedo clamps
 above were not needed by those seven pieces, so they are still rules by reasoning.
@@ -431,7 +488,7 @@ rest: measured (camera distance, house to floor) 7 percent at 150 ms, 45 at 300,
 | Land | drops 0.08 m, squash `scale(1.06, 0.94, 1.06)` at contact, back to 1 | 360 pop, then 220 snap |
 | Swap in place | old piece sinks 0.1 m and scales to 0.9 while fading (160, glide); new piece drops from 0.35 m (360, pop) with the landing squash; its lamp, if any, comes up from 0 (600, glide) | total about 760 |
 | A piece is new | cream ring under it turns amber and fades | 900, glide, once |
-| First open | rooms light one after another, top floor first, 90 apart, each 600 glide, starting 200 after the first frame | about 1,500, once per visit |
+| First open | rooms light one after another, top floor first, 90 apart, each 600 glide, starting 200 after the first frame. Built: `lightsOn` in the kit, `?open` in the variant, `A-opening-strip.jpg`. A travel that starts meanwhile takes the lamp levels over; hover does nothing until it ends | about 1,500, once per visit |
 | Ask, waiting | the other rooms are already at 8 percent; the room's own lamps fall to 35 percent (500, glide) then breathe between 35 and 50 percent, 2,400 a cycle, until the answer or the 45 s limit | ends with the answer |
 | Ask, changes land | in this order: the rest is already dim; one piece lands every 700 (a swap as above) with its line appearing in the list (360, pop, 40 stagger); **the lamp comes on last**: the room's lamps, and any new lamp, rise to 100 only after the last piece has landed | 600, glide, for the lamps |
 | Ask, done | camera eases back to the room view if it was moved; the house settles | 600 |
@@ -449,9 +506,15 @@ ports as it stands:
 - A new travel started during a travel begins from wherever every value is now; nothing jumps.
 - A hover in the list is ignored during a travel.
 - The panel changes at the start of the travel (title, list, sheet height), not at the end.
+- If the canvas or the panel changes size during a travel (a window resize, a phone turned), the travel finishes
+  to the frame it was aiming at and the camera then eases, in 220 ms (glide), to the frame for the new size,
+  keeping any zoom. Replayed: the camera ended at exactly the fresh fit.
+- A pinch that is held through a travel starts again from the travel's end: its start distance and finger spread
+  are reset when the travel ends, so the picture does not jump when zoom comes back.
 
-**Built on the variant page:** hover, floor, room, back, the travel curve, the strings' fades, the drag rule, and
-stills of waiting and of the finished room. **Specified here, not built:** the wall tween (the variant rebuilds
+**Built on the variant page:** hover, floor, room, back (links, Escape and a tap on empty ground), the travel
+curve, the strings' fades, the drag rule, the refit and pinch rules above, and stills of waiting and of the
+finished room. **Specified here, not built:** the wall tween (the variant rebuilds
 walls in one step), the breathe, and every row from "Pick up a piece" down to "Total changes".
 
 Reduced motion: camera and scene changes take 1 ms, the house simply settles (no 280 ms fade); waiting shows a still
@@ -459,6 +522,8 @@ dimmed room and the text steps. The build sequence is replaced by a 220 ms fade 
 
 ## 6. Checklist for the builder
 
+- Brief 04 has its own builder's document, `docs/design/04-house.md`: scope, the showroom's furnishing as data,
+  what moves into `web/` and what replaces the stand-ins, the pictures and numbers to prove it. Read it first.
 - Port `createHouseView` from `A/house-kit.js`: `lampPatch` and `syncLamps`, `wallGeometry` (with `lampOut`, the
   shade planes, the small-room and hung-fitting rules), `floorGeometry`, the textures, the light plan (`planSettle`,
   `lightsLive`, `lightsSample`), `frame()` with the held picture, the finish shader, `frameFor` and `shots`, `go()`
@@ -476,9 +541,42 @@ dimmed room and the text steps. The build sequence is replaced by a 220 ms fade 
   same panel.
 - Check the travel against `docs/design/pictures/A-travel-strip.jpg`: frames read left to right, of house → floor →
   room → back → back, filmed from the variant with `node .design/variants/direction/kit/film.mjs <url> <out.jpg>`.
+  The opening is `A-opening-strip.jpg` (the variant with `?open`): dark house, lights from the top floor down, rest.
   The floor above lifts out like a lid, the other rooms' lamps drop early, the title in the rail changes at the
   start. `A-moving-vs-settled.jpg` shows one view while turning and at rest: the pools must match.
 - Replay the stranded-floor case: go into a floor, press Escape, drag 60 ms later. Both floors must end down.
-- To open the variant: from the repo root run `python3 -m http.server 8931`, then open
-  `http://localhost:8931/.design/variants/direction/A/index.html`. It needs the repo root because it loads
+- Measure frame time with `__kit.bench()` (batches that end in a pixel read), never with `gl.finish()`.
+- To open the variant: from the repo root run `python3 -m http.server 8941`, then open
+  `http://localhost:8941/.design/variants/direction/A/index.html`. It needs the repo root because it loads
   `web/core.js`, `web/sample-scan.json`, `web/catalog.json` and `node_modules/three`.
+
+## 7. The round 2 list: what was done with each
+
+The critics' list carried into brief 04 (`factory/briefs/04-house.md`, note 12:40). "Built" means in the variant
+and in the pictures.
+
+| Item | Done | Where |
+|---|---|---|
+| Red-orange bloom blobs | Built. Threshold on luminance keeping the colour; mip levels 2 to 4 only, weights 1, 0.61, 0.14; strength 0.2 × 1.1. Looked at full size at the default azimuth, 130 and 40: no halo crosses a kerb, slab edge or pane | Settle renderer |
+| Clipped hot spots | Built, but at 0.6 m, not the 0.35 m suggested: 0.35 still clipped the wall caps and the toilet. Lamp fill, the moving cone and the spot samples all treat a nearer surface as 0.6 m away, and albedo is capped at 0.8 | Light rig |
+| Lamp lights limited to the visible floor | Not taken as written. Lamps on the floor below are seen through the gap in the house view, and switching lights per floor pops during a travel. Instead the room-box test is a real branch, so a fragment pays only for its own room's lamps. With the basement the house costs 2.3 ms at 2880x1800 (it was 10.5) | Light rig, cost table |
+| `bench()` ends in `readPixels` | Built. Every figure in this document was measured that way | Cost table |
+| Outside faces near black | Built: a small sky fill on faces turned outward (`sky.out`) | Light rig |
+| TV wall under the upper slab | Built: gap 5.2 m and house elevation 31 degrees. The TV and the wall above it clear the slab in the default view | Model, camera |
+| Cobalt plinth | Built: `#a8998c`, a warm stone | Model |
+| Detached warm patches on the ground | Built: the ground takes moon and sky only; the plinth takes shadowed spot samples and no point light | Light rig |
+| White speckles on dark slab faces | Built: slab edges sit 1 cm inside the wall face and inside walls stop 12 mm short of an outer face. Seen gone in the pictures; not counted pixel by pixel at 1x | Model |
+| Kids' room carried by one lamp | Built: a bedside table with a warm lamp between the beds. Unfocused shade glow is 11 percent | Light rig |
+| Under 820 px tall, one prompt | Built | Layout |
+| Skipped rooms | Built: one swap prompt and "Makeovers skip this room. You can still swap a piece." Uses `Core.furnishable`. (In brief 04, before swapping exists, see `docs/design/04-house.md`) | Layout |
+| "+N" becomes a pill "2 more" | Built | Phone layout |
+| One home per item in the phone title row | Built for what exists; the rest written in `flow.md` | Phone layout |
+| Floor view at 390 touches the edge, tags collide | Built: the plinth is part of the lowest floor's fit, and room tags step apart | Camera, labels |
+| Refit after a travel if the size changed | Built and replayed | Motion |
+| Pinch start reset at travel end | Built | Motion |
+| Tap on empty ground | Built: up one level | Motion |
+| 3D · Plan switch | Stated: it does not exist in brief 04; the plan stays in the workbench | `flow.md` screen 2 |
+| "6 rooms" is 5 | Fixed in `flow.md` | |
+| 44 px touch area on phone pills | Built: 32 px pills with a 44 px hit area | Phone layout |
+| Focus ring not amber | Built: 2 px ink | Tokens |
+| Banding on the plinth at azimuth 40 (found while fixing) | Softer, not gone: sky samples now outnumber moon samples 3 to 1 and the lamp shadow map is 2048. A faint structure remains at full size | Settle renderer |
