@@ -15,7 +15,8 @@ const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? pr
 const out = resolve(arg('out') ?? '/tmp/house-shots'), only = arg('only')?.split(',')
 mkdirSync(out, { recursive: true })
 const port = await new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) })
-const srv = spawn('node', ['--env-file-if-exists=.env.local', 'server.js'], { cwd: ROOT, env: { ...process.env, PORT: port }, stdio: 'ignore' })
+// AI is off here, so pictures never cost money or wait on a network. --ai turns it on for a film of a real request.
+const srv = spawn('node', ['--env-file-if-exists=.env.local', 'server.js'], { cwd: ROOT, env: { ...process.env, PORT: port, ...(process.argv.includes('--ai') ? {} : { AI: 'off' }) }, stdio: 'ignore' })
 const base = `http://localhost:${port}`, bad = []
 let browser
 try {

@@ -368,6 +368,17 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     return { room: r, issues, why, title: String(plan.title || 'Makeover').slice(0, 60), summary: String(plan.summary || '').slice(0, 400) };
   }
 
+  // Plays the list /api/ask returns onto a copy of the room. upTo stops after that step, for showing them one at a time.
+  function playChanges(room, changes, upTo = Infinity) {
+    const r = clone(room);
+    changes.filter(c => c.step <= upTo).forEach(c => {
+      if (c.kind === 'wall' || c.kind === 'floor') { r[c.kind] = c.to; return; }
+      const k = c.from ? r.items.findIndex(i => i.id === c.from.id) : -1, to = c.to && clone(c.to);
+      if (k < 0) { if (to) r.items.push(to); } else if (to) r.items[k] = to; else r.items.splice(k, 1);
+    });
+    return r;
+  }
+
   // ---------- basic planner, used when Claude can't be reached ----------
   function basicPlan(base, request, budget, catalog, bold) {
     const want = wants(request); if (bold) want.add('modern');
@@ -501,5 +512,5 @@ Reply with JSON only, in this shape:
     if (good.length) return back(good);
     const e = new Error('No layout passed the fit check.'); e.unfit = true; throw e;
   }
-  return { TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, shortlist, applyPlan, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
+  return { TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
 });

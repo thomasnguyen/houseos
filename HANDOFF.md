@@ -4,8 +4,10 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 
 ## Run and test
 
-- `ANTHROPIC_API_KEY=... node server.js`, then http://localhost:8787. Run `npm install` once for three.js. Without a key, makeovers use the built-in planner.
-- `node test/core.test.js` tests the logic. Run it after every change to `web/core.js`.
+- `npm start`, then http://localhost:8787. Run `npm install` once for three.js. It reads `AI_PROXY_URL` and `AI_PROXY_TOKEN` from `.env.local`; `ANTHROPIC_API_KEY` uses Claude instead. With neither, makeovers use the built-in planner. `AI=proxy|claude|off` forces one.
+- `npm test` tests the logic, the models and Ask AI, with no network. Run it after every change to `web/core.js` or `ask.js`.
+- `docs/ai-results.md` mixes two versions of the AI's instructions. A clean rerun of all 12 costs the owner money: ask first.
+- `tools/shoot.mjs` turns the AI off so pictures cost nothing. Add `--ai` to film a real request.
 - Browser tests need Python Playwright, Google Chrome and a local copy of three:
   `npm i --prefix /tmp/t three@0.160.0`, then `python3 test/ui.py /tmp/t/node_modules /tmp/t` and `python3 test/claude.py /tmp/t/node_modules /tmp/t`.
   Both scripts point at `/usr/bin/google-chrome`; change `executable_path` on a Mac. Run `ui.py` first, since `claude.py` uses its screenshot.
@@ -18,7 +20,8 @@ There is no git ignore file yet. Before the first commit, ignore `.env`, `node_m
 - `web/core.js`: all logic, no DOM. Shared by the browser (`window.Core`) and Node.
 - `web/view3d.js`: Three.js cutaway view. three comes from `node_modules` through `server.js`. Draws one room today.
 - `web/app.js`, `web/index.html`: interface. No build step or framework.
-- `server.js`: static files plus `/api/makeover` and `/api/estimate`, which build the prompt on the server and call Claude.
+- `server.js`: static files plus `/api/ask`, `/api/makeover` and `/api/estimate`, which build the prompt on the server and call the AI: the proxy when it's set, or Claude. The only file that reads the keys.
+- `ask.js`: Ask AI for one room. The prompt, applying and checking each change, and up to two retries. No network code, so tests play saved replies.
 - `ios/`: SwiftUI shell around the web app, plus the RoomPlan scanner. The page posts `"scan"` to `webkit.messageHandlers.roomScanner`; the app replies with `window.receiveScan(json)`.
 
 ## House file
@@ -30,24 +33,61 @@ There is no git ignore file yet. Before the first commit, ignore `.env`, `node_m
 - `openings`: `{type: door|window|opening, edge, start, width, y, h}`. A doorway between rooms exists in both. Ids starting `copy-` were mirrored by `shareDoors`.
 - `items`: x/z are the centre, `rot` is radians, front faces `(sin rot, cos rot)`. Prompts use degrees. A `sku` means it is new, from the catalog. Type `fixture` is always locked.
 
+## Ask AI: `POST /api/ask`
+
+Send `{room, request, selected, budget, house, catalog}`. `room` is a room from the house file, `selected` an item id or null, `budget` the most the
+room's new pieces may cost (or null). `house` (other rooms' names, as text) and `catalog` (only if the person opened their own) are optional. An amount in the sentence,
+like "under $1,500", also caps what that request buys. Allow 80 seconds; most answers take 2 to 30.
+
+```
+{ status: 'done' | 'partly' | 'none',      // partly: something was refused. none: the room is as it was
+  reply: 'I swapped the sofa…',            // one or two sentences, safe to show. Never claims a change that was refused
+  changes: [{ step: 1,                     // play in this order. Changes sharing a step happen together (a TV with its stand)
+              kind: 'swap' | 'move' | 'turn' | 'add' | 'remove' | 'wall' | 'floor',
+              id, sku, name,               // the piece now in the room (for remove, the one that left). sku: new catalog piece, or an existing one's
+              reason: 'Its rust colour warms up the pale walls.',
+              price: 980,                  // difference in dollars, below 0 when a new piece is taken out or swapped for a cheaper one
+              from, to }],                 // whole items as in the house file, null for add/remove. For wall and floor, the old and new value
+  refused: [{ code: 'locked' | 'fit' | 'budget' | 'unknown' | 'cannot', why: 'one plain sentence', kind, id, sku, name }],
+  total: { before, after, change, bought, budget, left, limit },   // dollars. limit: the amount said in the sentence, or null
+  room,                                    // the room after every change
+  tries, seconds }
+```
+
+- `Core.playChanges(room, changes, step)` gives the room after that step, and without `step` it equals `room`. Every step passes `check()`.
+- For "Undo all", keep the room you sent and put it back. If the person edits while waiting, drop the answer or ask again.
+- Failures are `{error, code}` with a sentence that can be shown: `off` 503, `busy` 503, `timeout` 504, `offline`, `key`, `ai_error` and `bad_answer` 502, `bad_request` 400 (or 413 over 25 MB). Nothing has changed.
+- Escape every string: names and reasons come from a model.
+- `GET /api/health` gives `{claude, ai}`. `ai` is `proxy`, `claude` or null. `claude` is true for either, because the page still looks for it.
+- Models: see `docs/ai-results.md`. `/api/estimate` uses Llama 4 Scout, because gpt-oss-120b can't see.
+
+**What brief 07 must handle**
+
+- **Waits of up to 75 seconds.** Most answers in the trial took 2 to 30. After 37.5 seconds, or an error, Llama 4 Scout takes over from gpt-oss-120b. It follows
+  requests less well, and the response doesn't say which one answered.
+- **Show `refused` as well as `reply`.** `reply` gives at most the first reason. Everything turned down is only in `refused`, even when `status` is `partly` and the room did change.
+- **"Claude is designing…" is untrue when the proxy answers**, and so is every other "Claude" on the page ("Claude can't be reached here", "Reading photos needs Claude").
+  `/api/health` says who answers, in `ai`.
+- **Photos are dropped on the proxy route.** The page sends them with a makeover, but gpt-oss-120b can't see, so the server leaves them out without saying so. Don't tell people their photos were used.
+
 ## Rules to keep
 
 - Claude never supplies measurements for a LiDAR scan and never has the last word on fit. Every layout goes through `check()`.
-- Treat Claude's output, scan files and catalogs as untrusted: validate in `core.js`, escape in the UI.
+- Treat the AI's output, scan files and catalogs as untrusted: validate in `core.js`, escape in the UI.
 - Locked items must not move. The budget is a hard limit.
-- The API key stays on the server.
+- The keys stay in `server.js`. Never log them or the proxy's address.
 
 ## State of the work
 
 - **Working:** multi-floor scan import, room picker by floor, plan and 3D for one room, editing, room makeover, house-wide shopping list.
-- **Only tested with a stand-in:** Claude's replies. No real model call has been made.
+- **Real model calls through the proxy:** `/api/ask` on 12 requests with two models, one makeover, one photo estimate from a screenshot. **Never tried:** Claude itself, and Ask AI from the page, which has no screen for it yet (brief 07).
 - **Never compiled or run:** everything in `ios/`.
 - **In `core.js` but not used by the UI yet:** `houseJobs`, `addRoom`, `moveRoom`, `turnRoom`, `rejoin`, `behind`. All but `behind` have tests.
 
 ## Next tasks, in order
 
 1. **Compile and run `ios/`** on a LiDAR phone. Scan two rooms, then two floors. Save the JSON as a test fixture, without photos.
-2. **Try a real makeover** with an API key. Log time and fit-check failures over five requests.
+2. **Try more real makeovers.** Only one has gone through the proxy. Log time and fit-check failures over five requests.
 3. **Stacked house view** in `view3d.js`. One group per floor, about 3 m apart, then house, floor and room focus with floor buttons. Look: walls cut at 1.1 m with cream caps, pale ground, long soft shadow, orange pins for new pieces and blue for locked. Between rooms, use `behind()` to make each wall half the gap thick, and draw a shared door once. Merge each piece into one mesh and rebuild only rooms whose data changed.
    Done when the sample house shows all 13 rooms, a tap selects a room or piece, and it stays smooth on an iPhone.
 4. **Whole-floor plan** in `drawPlan`: every room on the floor, tap to select, zoom to a room.

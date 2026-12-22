@@ -9,11 +9,12 @@ Safari can't read LiDAR, so a small iPhone app does the scan and hands it to the
 ## Run it
 
 1. `npm install` once. It brings in three.js, which our own server hands to the page, so the app runs with the network off (apart from AI).
-2. `ANTHROPIC_API_KEY=your-key node server.js` (Node 18 or later)
-3. Open http://localhost:8787. Without a key, makeovers use a simple built-in planner.
+2. For AI, put `AI_PROXY_URL` and `AI_PROXY_TOKEN` in `.env.local` (git ignores it). Or set `ANTHROPIC_API_KEY` to use Claude.
+3. `npm start` (Node 22.9 or later), then open http://localhost:8787. Without either, makeovers use a simple built-in planner.
 
-Set `CLAUDE_MODEL` to try another model. The default is `claude-opus-5-6`.
-The server has no login, so keep it on a private network. Anyone who can reach it can spend your API credit.
+If both are set, the proxy is used; `AI=claude` switches and `AI=off` turns it off. `AI_MODEL` picks another proxy model
+(default `@cf/openai/gpt-oss-120b`, chosen in `docs/ai-results.md`), `CLAUDE_MODEL` another Claude (default `claude-opus-5-6`).
+The server has no login, so keep it on a private network. Anyone who can reach it can spend your AI credit.
 
 ## Scan with an iPhone
 
@@ -52,6 +53,8 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `web/models/` | Furniture and fixture models, textures and their sources |
 | `tools/make-models.mjs` | Builds the furniture and fixture models and the catalog |
 | `web/app.js`, `web/index.html` | Interface |
-| `server.js` | Serves the app, calls Claude |
+| `server.js` | Serves the app, calls the AI |
+| `ask.js` | Ask AI: prompt, checks and retries for one room |
+| `tools/try-ai.mjs` | Tries models on 12 requests, writes `docs/ai-results.md` |
 | `ios/` | LiDAR scanner |
 | `test/` | `npm test`; browser tests are explained in `HANDOFF.md` |
