@@ -616,10 +616,11 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   function stepTweens(now) {
     if (!tweens.length) return false;
     const list = tweens; tweens = []; // a step or an ending may start new ones
+    for (const t of list) if (t.most) { if (t.last != null && now - t.last > t.most) t.t0 += now - t.last - t.most; t.last = now; } // `most`: a slow frame counts as this many ms, so a short tween is always seen to move
     const on = list.filter((t) => { const u = Math.min(1, (now - (t.t0 ??= now) - (t.delay || 0)) / t.ms); if (u < 0) return true; t.step(t.ease(u)); if (u >= 1) { t.done?.(); return false; } return true; });
     tweens = on.concat(tweens); return true;
   }
-  const tween = (ms, step, { ease = EASE.glide, delay = 0, done, hint = false, wall = false, piece = false } = {}) => { tweens.push({ ms: Math.max(1, ms), step, ease, delay, done, hint, wall, piece }); invalidate(); };
+  const tween = (ms, step, { ease = EASE.glide, delay = 0, done, hint = false, wall = false, piece = false, most = 0 } = {}) => { tweens.push({ ms: Math.max(1, ms), step, ease, delay, done, hint, wall, piece, most }); invalidate(); };
 
   // --- one piece: the light under it, lifting, landing, swapping (docs/design/05-arrange.md) ---
   // core.js decides where a piece may stand and web/arrange.js asks it; here a piece is only drawn there. Every movement is a
@@ -843,6 +844,8 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     // while the build runs it owns the camera's distance, as a travel does: a drag takes the turn, wheel and pinch wait
     steer: (on) => { if (on) return (travel = { turn: true }); travel = null; view.az = ((view.az % 360) + 360) % 360; updateWalls(); invalidate(); },
     halt: () => { tweens = []; },
+    // the night with nothing in it, as a still canvas to lie under this one while it fades
+    backdrop: () => { const c = document.createElement('canvas'); c.width = Math.max(1, canvas.width >> 1); c.height = Math.max(1, canvas.height >> 1); stage.visible = false; api.liveOnce(); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); stage.visible = true; api.liveOnce(); return c; },
     sleep: () => { rush(); cancelAnimationFrame(raf); raf = 0; drawing = false; tweens = []; opening = false; canvas.dataset.settled = ''; canvas.style.visibility = 'hidden'; if (labelLayer) labelLayer.style.display = 'none'; for (const t of targets) t.setSize(4, 4); renderer.setSize(4, 4, false); },
     wake: () => { drawing = castersMoved = true; canvas.style.visibility = ''; if (labelLayer) labelLayer.style.display = ''; window.__house = api; resize(); },
     destroy: () => { api.sleep(); watch?.disconnect(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); labelLayer?.remove(); },

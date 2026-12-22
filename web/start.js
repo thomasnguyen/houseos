@@ -3,10 +3,10 @@
 const C = window.Core, $ = (s) => document.querySelector(s), body = document.body;
 const SAVED = 'room-makeover-v2', SEEN = 'house-in-view'; // the workbench's own saved state holds the opened scan, so both pages have one house
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).has('still'), short = (s) => (s.length > 16 ? s.slice(0, 16).trimEnd() + '…' : s), tick = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const store = (f) => { try { return f(); } catch { return undefined; } }, NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const GLIDE = 'cubic-bezier(0.16, 1, 0.3, 1)', store = (f) => { try { return f(); } catch { return undefined; } }, NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 // Someone's own scan, as the workbench last left it. The plain sample the workbench opens by itself is not one.
 function kept() {
-  return store(() => { const s = JSON.parse(localStorage.getItem(SAVED)); if (!s || !s.house || !(s.own ?? !/^sample house$/i.test(s.house.name))) return null; const h = C.normaliseHouse(s.house); h.floors = h.floors.filter((f) => f.rooms.length); if (!C.roomsOf(h).length) return null; h.name = C.houseTitle(h); return C.lightUp(h); }) || null;
+  return store(() => { const s = JSON.parse(localStorage.getItem(SAVED)); if (!s || !s.house || !(s.own ?? !/^sample house$/i.test(s.house.name))) return null; const h = C.normaliseHouse(s.house); h.floors = h.floors.filter((f) => f.rooms.length); if (!C.roomsOf(h).length) return null; h.name = C.houseTitle(h); return C.lightUp(h, true); }) || null;
 }
 
 // show(house, view): make this the house the rail is about. draw(): draw the rail. house(), view(): what is in view now.
@@ -21,7 +21,7 @@ export function createStart({ phone, panel, draw, show, house, view }) {
     const mine = sets.mine, own = at === 'mine', cur = going || (mode === 'step' ? 'mine' : at), [l, r] = $('#which').children;
     for (const [b, on] of [[l, cur === 'sample'], [r, cur === 'mine']]) if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
     r.firstElementChild.textContent = mine ? short(C.houseTitle(mine.house)) : 'Your own scan'; r.title = mine ? C.houseTitle(mine.house) : ''; r.lastElementChild.style.display = mine || mode === 'step' ? 'none' : '';
-    $('.mark em').textContent = making || own ? ((making ? $('#title').dataset.for : house().name) === 'Sample scan' ? 'Sample scan' : '') : 'Sample showroom';
+    $('.mark em').textContent = mode === 'step' ? '' : making || own ? ((making ? $('#title').dataset.for : house().name) === 'Sample scan' ? 'Sample scan' : '') : 'Sample showroom';
     $('.crumbs [data-level="house"]').textContent = name(); $('#another').hidden = !own; body.classList.toggle('own-house', own || making); body.classList.toggle('nobuy', !C.roomsOf(house()).some((q) => q.items.some((i) => i.sku)));
     const told = $('#told'); told.hidden = !notes.length || !!mode || !body.classList.contains('lv-house'); told.textContent = notes.join(' ');
     if (mode === 'step') { $('#title').textContent = body.classList.contains('dropping') ? 'Drop it' : 'Your house'; $('#sub').textContent = refused ? 'Nothing was opened' : 'Start from a scan of your home'; }
@@ -74,18 +74,23 @@ export function createStart({ phone, panel, draw, show, house, view }) {
     const old = view(), c = v.renderer.domElement; v.wake(); c.style.opacity = '0'; await Promise.race([v.settled(), tick(4000)]); c.style.opacity = ''; if (old) old.renderer.domElement.after(c); await fade(v); swap(to, h, v);
   }
   async function open({ house: h, notes: said }, { file, live = false } = {}) {
-    mode = 'load'; staged = live; refused = null; notes = []; wantSkip = false; $('#title').dataset.for = C.houseTitle(h); hold ??= panel.offsetHeight; caption = live ? 'Sample scan playing' : 'Reading the scan'; draw(); if (aim === 1) dim(.4);
-    tools ??= await ready; if (!tools) { keep(h); location.href = 'workbench.html?house=mine&tab=arrange'; return; } // no 3D on this device: the plan view takes it from here
-    let v; const former = sets.mine && sets.mine.view;
+    mode = 'load'; staged = live; refused = null; notes = []; wantSkip = false; $('#title').dataset.for = C.houseTitle(h); hold ??= panel.offsetHeight; caption = live ? 'Sample scan playing' : 'Reading the scan'; draw();
+    tools ??= await ready; if (!tools) { keep(h); if (!saved) return refuse(C.refusal('draw'), file); location.href = 'workbench.html?house=mine&tab=arrange'; return; } // no 3D on this device: the plan view takes it from here
+    let v, veil; const former = sets.mine && sets.mine.view, old = view(), oldC = old.renderer.domElement;
     try {
-      const [{ createBuild }, made] = await Promise.all([import('./build.js'), raise(h)]); v = made;
-      if (still()) await appear('mine', h, v);
+      const code = import('./build.js');
+      if (still()) { if (aim === 1) dim(.4); await code; v = await raise(h); await appear('mine', h, v); }
       else {
-        build = createBuild(v, { say, slow: live ? 450 : 0 }); build.warm(); const old = view(); while (old.moving()) await tick(30);
-        mode = 'build'; await dark(old); swap('mine', h, v); v.wake(); const done = build.play(); if (wantSkip) build.skip(); await done;
+        // The lamps go out, then the dark house fades into the night. Making the new view holds the page for up to 0.4 s: that
+        // starts once the fade is running, and the browser runs a fade by itself, so nothing on screen is seen to stop.
+        while (old.moving()) await tick(30); await dark(old); veil = old.backdrop(); veil.style.pointerEvents = 'none'; $('#c').before(veil);
+        const out = oldC.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: GLIDE, fill: 'forwards' }); await out.ready; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        const { createBuild } = await code; v = await raise(h); build = createBuild(v, { say, slow: live ? 450 : 0 }); build.warm(); await out.finished;
+        mode = 'build'; swap('mine', h, v); const c = v.renderer.domElement; c.style.opacity = '0'; v.wake(); const done = build.play(); // the pile of slabs is drawn: it fades in over the same night
+        const come = c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: GLIDE }); c.style.opacity = ''; come.finished.catch(() => {}).then(() => veil.remove()); out.cancel(); if (wantSkip) build.skip(); await done;
       }
-    } catch (e) { console.warn(e); build = null; if (v && v !== view()) v.destroy(); if (view() === v) location.reload(); return refuse(C.refusal('draw'), file); }
-    build = null; if (former && former !== v) former.destroy(); keep(h); notes = saved ? said : [...said, 'This scan is too large to keep after you close the page.'];
+    } catch (e) { console.warn(e); build = null; veil?.remove(); oldC.getAnimations().forEach((a) => a.cancel()); if (v && v !== view()) v.destroy(); if (view() === v) location.reload(); return refuse(C.refusal('draw'), file); }
+    build = null; if (former && former !== v) former.destroy(); keep(h); notes = saved ? said : [...said, "This browser couldn't keep this scan. It lasts until you close the page."];
     mode = ''; staged = false; rest(); draw(); if (phone()) { if (!still()) panel.animate([{ transform: 'translateY(48%)' }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }); v.ease(360); }
     if (notes.length) addEventListener('click', () => { notes = []; draw(); }, { once: true }); // on click, not on press: the panel must not move under a finger
   }
@@ -132,7 +137,7 @@ export function createStart({ phone, panel, draw, show, house, view }) {
     // the phone's sheet changes height in these steps, the camera doesn't move: the frame keeps to the height it had
     sheet: () => hold ?? panel.offsetHeight,
     // may the request go to the workbench? A scan that couldn't be kept isn't there.
-    handover() { if (at !== 'mine' || saved) return true; $('#note').textContent = "This scan couldn't be kept, so the workbench can't open it."; return false; },
+    handover() { return at !== 'mine' || saved; },
     dot: (theme, r) => (at !== 'mine' && Object.hasOwn(theme.dots, r.name) ? theme.dots[r.name] : theme.dot),
     tries() { const rs = C.roomsOf(house()).filter(C.furnishable), a = C.roomInText(house(), ''); if (!a) return []; const low = (r) => r.name.toLowerCase(), b = rs.find((r) => r !== a) || a; return [`Make the ${low(a)} cosier, under $1,500`, a.items.some((i) => i.type !== 'fixture') ? `Swap one piece in the ${low(a)} for something smaller` : `Furnish the ${low(a)} for two`, `Calmer colours in the ${low(b)}`]; },
   };

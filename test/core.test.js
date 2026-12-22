@@ -44,6 +44,13 @@ house.floors.forEach(f => { const b = C.bounds(f.rooms); near(b.x0, 0); near(b.z
   for (const t of ['make the whole house brighter', 'new kitchen chairs', 'a study lamp for the hall', 'cosier']) assert.equal(C.requestRoom(upper, t).absent, undefined, t); assert.equal(C.requestRoom(one.house, 'paint the kitchen').absent, 'kitchen'); assert.equal(C.requestRoom(one.house, 'better kitchen chairs').absent, undefined); }
 // The sample house comes furnished: the built-in planner counts what is already bought, so the page's own first example has an answer without the AI
 { const show = C.furnish(C.load(read('sample-scan.json')), read('showroom.json'), cat), lr = C.roomsOf(show).find(r => r.name === 'Living room'); assert(C.spend(lr) > 0);
+  // the AI is told the same sum, and only when there is something to count
+  const told = (r, budget) => C.makeoverPrompt({ room: r, request: 'cosier', budget, catalog: cat, house: show }); assert.equal(C.spend(lr), 520);
+  assert(told(lr, 1500).includes('$520 is spent, so add at most $980 unless')); assert(told(lr, 400).includes('$520 is spent, so add at most $0 unless')); const plainRoom = C.roomsOf(C.load(read('sample-scan.json'))).find(r => r.name === 'Living room'); assert(!/already in the room count/.test(told(plainRoom, 1500)));
+  // a budget below what is already there: everything stays, nothing is added, and it says so
+  for (const bold of [false, true]) { const p = C.basicPlan(lr, 'cosier', 500, cat, bold); assert.deepEqual(p.room, lr); assert.deepEqual(p.issues, []); assert(p.kept); assert.match(p.summary, /cost \$520, more than your \$500 budget\. They stay, and nothing was added/); assert(!C.basicPlan(lr, 'cosier', 520, cat, bold).kept); }
+  // the ceiling light we put in a scan is marked as ours; the sample house has none marked
+  assert(C.roomsOf(C.readScan(JSON.stringify(read('sample-scan.json'))).house).every(r => r.fittings[0].added)); assert(C.roomsOf(show).every(r => !r.fittings.some(f => f.added)));
   for (const q of ['Make the living room cosier for movie nights, under $1,500', 'Swap the living room sofa for something smaller', 'More light for reading']) for (const bold of [false, true]) { const p = C.basicPlan(lr, q, 1500, cat, bold); assert.deepEqual(p.issues.map(i => i.text), [], q); assert(C.spend(p.room) <= 1500 && C.spend(p.room) > C.spend(lr), q); } }
 // Arranging: the same functions the page calls. Nothing they allow leaves an issue, whatever is asked for.
 { const show = C.furnish(C.load(read('sample-scan.json')), read('showroom.json'), cat), rooms = C.roomsOf(show), byName = n => rooms.find(r => r.name === n), total = () => rooms.reduce((s, r) => s + C.spend(r), 0), price = sku => cat.find(c => c.sku === sku).price;

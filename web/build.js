@@ -19,12 +19,14 @@ function outline(poly, ink) {
 export function createBuild(v, { say = () => {}, slow = 0 } = {}) {
   const E = v.EASE, floors = v.floors, rooms = floors.flatMap((f) => f.rooms.map((r) => ({ f, r }))), F = floors.length, R = rooms.length, on = (f) => f.rooms.flatMap((r) => r.pieces);
   const furnished = rooms.some(({ r }) => r.room.items.length), T = C.buildTimes(F, R, Math.max(...floors.map((f) => on(f).length)), { furnished, slow });
-  const size = rooms.reduce((s, { r }) => s + Math.abs(C.area(r.room.poly)), 0), count = floors.reduce((n, f) => n + on(f).length, 0), many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const size = rooms.reduce((s, { r }) => s + Math.abs(C.area(r.room.poly)), 0), count = floors.reduce((n, f) => n + on(f).filter((p) => !p.userData.item.added).length, 0), many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const ink = new THREE.MeshBasicMaterial({ color: new THREE.Color(INK).multiplyScalar(1.5), transparent: true, depthWrite: false, side: THREE.DoubleSide }), lines = rooms.map(({ f, r }) => { const m = outline(r.room.poly, ink); f.group.add(m); return m; });
   const parts = [], add = (at, ms, ease, set) => parts.push({ at, ms, ease, set, v: -1 }); let held = null, skipping = false, finish = null, over = null;
 
   // the camera: one move, ending exactly on the house view. A drag takes the turn and nothing else.
   const cam = { az: v.view.az, fit: v.view.dist }; add(T.swap, T.end - T.swap, E.travel, (u) => { if (!held || held.turn) v.view.az = cam.az - 16 * (1 - u); v.view.dist = cam.fit * (1 + .12 * (1 - u)); });
+  // the slabs lie in the pile lighter than they stand in the house, so they can be told from each other and from the night
+  { const m = v.mats.slab, was = m.color.clone(), pale = was.clone().lerp(new THREE.Color(v.theme.plinth?.color || '#a8998c'), .45); add(T.walls, 500, E.glide, (u) => m.color.lerpColors(pale, was, u)); }
   floors.forEach((f, k) => { if (k) add(T.stack + (F - 1 - k) * T.step, 700, E.travel, (u) => { f.group.position.y = k * PILE + (f.baseY - k * PILE) * u; }); });
   if (v.strings) add(T.stack + T.stackMs - 220, 220, E.glide, (u) => { v.strings.visible = u > .01; v.strings.material.opacity = v.stringsOn * u; });
   rooms.forEach(({ r }, n) => {
@@ -55,7 +57,7 @@ export function createBuild(v, { say = () => {}, slow = 0 } = {}) {
     warm() { v.liveOnce(); const gl = v.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); },
     // call right after wake(): the pile of slabs under the moon is the first picture
     play() { cam.az = v.view.az; cam.fit = v.view.dist; held = v.steer(true); at(T.swap); v.liveOnce(); v.tween(T.end - T.swap, (u) => at(T.swap + (T.end - T.swap) * u), { ease: (u) => u, done: end }); return new Promise((ok) => { finish = ok; if (over) ok(); }); },
-    skip() { if (skipping || over || !held) return; skipping = true; v.halt(); const left = parts.filter((p) => p.v !== 1).map((p) => ({ p, from: p.v })); v.tween(220, (u) => { v.renderer.shadowMap.needsUpdate = true; for (const { p, from } of left) put(p, from + (1 - from) * u); }, { done: end }); },
+    skip() { if (skipping || over || !held) return; skipping = true; v.halt(); const left = parts.filter((p) => p.v !== 1).map((p) => ({ p, from: p.v })); v.tween(220, (u) => { v.renderer.shadowMap.needsUpdate = true; for (const { p, from } of left) put(p, from + (1 - from) * u); }, { done: end, most: 32 }); },
   };
 }
 

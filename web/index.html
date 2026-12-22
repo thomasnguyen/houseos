@@ -153,6 +153,8 @@
 
   /* the one choice, the start step and the build (docs/design/06-generate.md) */
   .tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; } .bare .tags { display: none; }
+  @media (min-width: 721px) { .few .ask { margin-top: 20px; } } /* a scan of a room or two: the composer follows the list, not the foot of the window */
+  #pick span { display: inline-block; padding: 4px 12px; border-radius: var(--r-pill); background: rgba(12, 13, 20, .62); color: var(--ink); } @media (max-width: 380px) { .lv-house .chips { gap: 4px; } .lv-house .chip { gap: 5px; padding: 7px 10px; font-size: 12.5px; } } /* three floors in one row at 360 */
   .which { display: none; } .lv-house .which { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; flex: none; margin-top: 16px; padding: 3px; border-radius: var(--r-pill); background: var(--raise); } .which[hidden], .plain .told { display: none !important; }
   .which button { position: relative; min-width: 0; height: 32px; padding: 0 8px; border-radius: var(--r-pill); font-size: 13.5px; font-weight: 500; line-height: 32px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); }
   .which button:hover { color: var(--ink); } .which button[aria-current] { background: var(--raise-2); color: var(--ink); font-weight: 600; cursor: default; } .which svg { flex: none; width: 14px; height: 14px; }
@@ -181,6 +183,7 @@
 <img class="poster" id="poster" alt="The sample house at night: two floors, lit from inside">
 <div id="tags"></div>
 <p class="turn" id="turn">Drag to turn. Tap a floor to open it.</p>
+<p class="turn" id="pick"><span>Tap a piece to move or swap it</span></p>
 
 <div class="scrim"></div>
 <aside class="panel" aria-label="House makeover">
@@ -225,7 +228,7 @@
     <ul class="tries" id="tries"></ul>
   </div>
   <div class="foot">
-    <p><b id="total"></b> <span class="diff" id="diff"></span> <span id="count"></span><span id="nothing">Nothing from the catalog yet</span><small><span class="long">Sample catalog, prices are made up</span><span class="short">Sample prices</span></small></p>
+    <p><b id="total"></b> <span class="diff" id="diff"></span> <span id="count"></span><span id="nothing">No catalog pieces yet</span><small><span class="long">Sample catalog, prices are made up</span><span class="short">Sample prices</span></small></p>
     <button class="own" id="another" data-start="another" hidden>Open another scan <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
   </div>
 </aside>

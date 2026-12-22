@@ -27,4 +27,4 @@
 - **Scan with your phone:** no phone is used. It replays the sample scan room by room. It asks for no camera, and carries the tag "Sample" all the way through.
 - **The build sequence:** the order and timing are staged. The rooms, sizes and pieces are the file's own.
 - **The light in an opened scan:** a scan says nothing about lighting. A lamp or TV it found is lit; every room without a lamp gets a ceiling light we add, at
-  the middle of the room. Those lights are counted among the pieces ("Moving 63 pieces in" is 50 scanned pieces and 13 ceiling lights).
+  the middle of the room. Such a light is tagged "added", not "yours", and is not counted among the pieces: "Moving 50 pieces in" is the 50 the sample scan has, and its 13 ceiling lights come in with them.

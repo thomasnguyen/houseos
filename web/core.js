@@ -345,10 +345,11 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     return lightUp({ ...house, floors });
   }
   // No room is left without a lamp: one with none gets a small ceiling light. A TV or a laptop alone doesn't count, its glow is too little to see a room by.
-  function lightUp(house) {
+  // `added`: the house is someone's scan, so the light is ours and is marked as such.
+  function lightUp(house, added) {
     roomsOf(house).forEach(r => {
       r.fittings = r.fittings || []; if (r.fittings.some(f => f.kind !== 'laptop') || r.items.some(i => i.type === 'lamp')) return;
-      const [x, z] = middleOf(r.poly), [w, d, h] = LAMPSIZE.pendant; r.fittings.push({ id: r.id + '-light', kind: 'pendant', name: 'Ceiling light', x, z, rot: 0, w, d, h, power: Math.abs(area(r.poly)) < 8 ? .8 : 1 });
+      const [x, z] = middleOf(r.poly), [w, d, h] = LAMPSIZE.pendant; r.fittings.push({ id: r.id + '-light', kind: 'pendant', name: 'Ceiling light', x, z, rot: 0, w, d, h, power: Math.abs(area(r.poly)) < 8 ? .8 : 1, ...(added ? { added: true } : {}) });
     });
     return house;
   }
@@ -385,7 +386,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     if (left.length) notes.push(`Opened ${rooms.length} of ${rooms.length + left.length} rooms. '${left[0]}'${left.length > 1 ? ` and ${left.length - 1} other${left.length > 2 ? 's' : ''}` : ''} had no closed outline.`);
     if (!things.length) notes.push('This scan has no furniture. Ask for a change and a room gets furnished from the sample catalog.');
     else if (!things.some(i => i.type === 'lamp')) notes.push(`${ours ? 'This' : 'Your'} scan has no lamps, so ${rooms.length > 1 ? 'each room has' : 'the room has'} a ceiling light.`);
-    return { house: lightUp(house), notes };
+    return { house: lightUp(house, true), notes };
   }
   // When each part of the build starts and how long it takes, in ms (docs/design/06-generate.md, section 3). floors, rooms and
   // the pieces on the fullest floor in; every stagger is capped, so nothing passes 9 seconds. `slow`: the staged phone scan, one room at a time.
@@ -472,8 +473,9 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   function basicPlan(base, request, budget, catalog, bold) {
     const want = wants(request); if (bold) want.add('modern');
     const r = clone(base), es = edges(r.poly), why = {}, fixed = i => i.locked || i.type === 'fixture';
-    // catalog pieces already in the room stay, and check() counts them
-    let left = budget - spend(base); const loose = r.items.filter(i => !fixed(i)); r.items = r.items.filter(fixed);
+    // catalog pieces already in the room stay, and check() counts them. When they alone are over the budget, the answer is to add nothing.
+    const had = spend(base); if (had > budget) return { room: r, issues: [], why, kept: true, title: 'Nothing added', summary: `The catalog pieces already in this room cost $${had}, more than your $${budget} budget. They stay, and nothing was added. Raise the budget to add something.` };
+    let left = budget - had; const loose = r.items.filter(i => !fixed(i)); r.items = r.items.filter(fixed);
     const rank = ['bed', 'tv', 'sideboard', 'shelf', 'sofa', 'desk', 'dining table', 'rug', 'coffee table', 'armchair', 'nightstand', 'chair', 'lamp', 'plant'];
     const pick = (type, cap, old) => catalog.filter(c => c.type === type && c.price <= Math.min(left, cap) && (!old || c.w <= old.w * 1.3)).sort((a, b) => match(b, want) - match(a, want) || (bold ? b.price - a.price : a.price - b.price))[0];
     let pieces = loose.map(i => ({ ...i }));
