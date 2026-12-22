@@ -87,7 +87,9 @@ export function createArranger({ view, house, catalog, look, draw: drawPanel, mo
   function card(i, r, here) { // one node per piece, kept: a picture is asked for once and never flickers
     const key = i.sku || i.id; let li = cards.get(key);
     if (!li) { li = document.createElement('li'); li.innerHTML = `<button class="card" data-act="try" data-key="${esc(key)}" style="--c:${esc(i.color || '#b9aea4')}"><span class="pic"><img alt="" hidden></span><b></b><span class="line"><span class="size"></span>${i.sku ? `<span class="new">${money(i.price)}</span>` : '<span class="mine">yours</span>'}</span></button>`; cards.set(key, li); const img = li.querySelector('img'); img.loading = i.sku ? 'eager' : 'auto'; img.onload = () => { img.hidden = false; }; if (i.sku) img.src = `cards/${encodeURIComponent(i.sku.toLowerCase())}.jpg`; else picture(i, r, img); }
-    const b = li.firstChild; b.title = i.name; { const [name, ...tint] = i.name.split(','); b.querySelector('b').innerHTML = `${esc(name)}${tint.length ? `<span class="tint">,${esc(tint.join(','))}</span>` : ''}`; } // on a phone the colour is left to the picture b.querySelector('.size').textContent = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m`; const tag = b.querySelector('i'); if (here && !tag) b.insertAdjacentHTML('beforeend', '<i>In the room</i>'); else if (!here && tag) tag.remove();
+    // On a phone the colour in a name is left to the picture (.tint).
+    const b = li.firstChild; b.title = i.name; { const [name, ...tint] = i.name.split(','); b.querySelector('b').innerHTML = `${esc(name)}${tint.length ? `<span class="tint">,${esc(tint.join(','))}</span>` : ''}`; }
+    b.querySelector('.size').textContent = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m`; const tag = b.querySelector('i'); if (here && !tag) b.insertAdjacentHTML('beforeend', '<i>In the room</i>'); else if (!here && tag) tag.remove();
     if (here) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); return li;
   }
   function paint(r) {

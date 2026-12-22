@@ -641,7 +641,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
           float wide = .017 + .014 * clamp(col.r - col.b, 0., 1.), rim1 = exp(-d * d / (wide * wide)); // one rim, soft on both sides; amber is wider, or it is lost on a lamp-lit floor
           float a = mix(d > 0. ? .3 * pow(out1, 3.) : mix(.14, .3, exp(d * 22.)), d > 0. ? .16 * pow(out1, 3.) : .04, up) + rim1 * .8;
           float under = up * .72 * (1. - smoothstep(-.12, .13, d)) * (1. - rim1 * .7); // what a lifted piece keeps the lamps from: drawn here, over the floor, or the light would wash it out
-          float rim = smoothstep(${PC.rim.toFixed(3)}, ${(PC.rim * .5).toFixed(3)}, abs(d)), o = max(d > 0. ? pow(out1, 1.3) * .93 : .93, rim);
+          float rim = smoothstep(${PC.rim.toFixed(3)}, ${(PC.rim * .5).toFixed(3)}, abs(d - .03)), o = max(d > 0. ? pow(out1, 1.3) * .93 : .93, rim);
           gl_FragColor = mix(vec4(col * gain * a, under), vec4(mix(vec3(.004, .005, .012), red, rim) * o, o), no) * on; }` });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.visible = false; root.add(mesh); return { mesh, u: m.uniforms, id: null };
   });
