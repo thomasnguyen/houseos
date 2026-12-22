@@ -1,10 +1,13 @@
 # Five runs, 22 December 2026
 
-**The way through the app worked five times out of five. The AI answered none of them.** Each run sent one request through the owner's
-proxy. The connection failed each time, so all five makeovers came from the simple built-in planner, and the page said so.
-These are not five clean runs with the real AI. One more request a few minutes later did work (see below).
+Two sets of five, both with the real proxy. The way through the app worked ten times out of ten.
 
-Every run began with a restarted server and an empty browser profile. Times are seconds, in headless Chrome on this Mac.
+- **First set, 09:34: the AI answered none.** The connection failed each time and the simple built-in planner stepped in.
+- **Second set, 09:48: the AI answered all five.** Four gave a right change that fit. The fifth, the study, gave nothing that fit.
+
+Every run in both sets began with a restarted server and an empty browser profile. Times are seconds, in headless Chrome on this Mac.
+
+## First set: no answer
 
 | Step | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 |
 |---|---|---|---|---|---|
@@ -24,11 +27,48 @@ Every run began with a restarted server and an empty browser profile. Times are 
 The requests, in order: "Cosier for movie nights, under $1,500", "Calmer colours in the main bedroom", "Swap the chairs for black ones",
 "More light for reading", "Make this room cosier, under $1,500". All ten options passed the fit check and stayed under $1,500.
 
-## Why the AI didn't answer
+## Second set: five answers
 
-**Most likely a passing network fault, not your proxy account.** One more request afterwards, at 09:45, worked: the same page, key and proxy.
+One request a run, no retries by hand. All five came back with HTTP 200. The first set's requests, rooms and screens were used again.
+
+| Step | Run 1, Living room | Run 2, Main bedroom | Run 3, Kitchen | Run 4, Study | Run 5, Kids' room |
+|---|---|---|---|---|---|
+| Started (PST) | 09:48:41 | 09:49:04 | 09:49:39 | 09:50:11 | 09:50:46 |
+| 1. Open the showroom | 2.35 | 2.34 | 2.33 | 2.35 | 2.34 |
+| 2. Go to a floor | 1.32 | 1.36 | 1.32 | 1.30 | 1.36 |
+| 3. Go into a room | 1.37 | 1.39 | 1.34 | 1.34 | 1.40 |
+| 4. Send, land in the workbench | 0.10 | 0.08 | 0.07 | 0.07 | 0.08 |
+| 5. Press "Design my room" | **13.03** | **25.57** | **22.44** | **24.69** | **33.79** |
+| The AI's own time | 12.9 | 25.5 | 22.3 | 24.5 | 33.7 |
+| Options that passed the fit check | 2 of 2 | 1 of 2 | 2 of 2 | **0 of 2** | 1 of 2 |
+| Right change for the request | yes | yes | yes | **no** | yes |
+| Cost of what fit (limit $1,500) | $795, $1,340 | $305 | $260, $655 | none | $415 |
+| Second try wanted by the page | no | yes, stopped | no | yes, stopped | yes, stopped |
+| 6. Shopping list | 0.03, $795 | 0.02, $305 | 0.04, $260 | 0.04, $265 (planner's) | 0.03, $415 |
+| 7. Back to the sample house | 0.80 | 0.83 | 0.79 | 1.01 | 0.83 |
+
+What the AI returned, judged by the builder from the answers and the pictures, not yet by a person:
+
+1. **Movie nights:** a berry rug, an arc lamp and a leather chair, or a plum sofa facing the TV with a rug, a lamp and a side table. Right.
+2. **Calmer colours:** soft grey-beige walls, a sand rug, an olive tree and a lamp. Right, but the $140 rug lies almost hidden under the bed. The
+   other option was dropped: it asked for a product that isn't in the catalog.
+3. **Black chairs:** four black chairs. Right. The bolder option also swaps the table and adds a rug and a tree, which nobody asked for.
+4. **More light for reading:** both options had a lamp, but squeezed in another desk and blocked the way from the door. Both dropped, so the page
+   showed the planner's rooms and said so. **Failed.**
+5. **Cosier kids' room:** a rug, a lamp, a plant and two side tables. Right, but the side tables stand at the foot of the beds. The other option blocked the
+   way to a bed and was dropped.
+
+`check()` turned down 4 of the 10 options and nothing it turned down was shown. All 10 were under $1,500. When an option fails, the page asks the AI
+again. The test stopped that in runs 2, 4 and 5 to keep to one request each, and its script prints "BROKE" for those three for that reason
+alone. In normal use they would have had a second try, taken longer and cost more; whether the study would then have worked isn't known.
+
+Proxy requests this morning: 11. Five in the first set, one between the sets, five in the second.
+
+## Why the AI didn't answer the first set
+
+**Most likely a passing network fault, not your proxy account.** One more request, at 09:45, worked: the same page, key and proxy.
 The kitchen, "Swap the chairs for black ones", came back in 30.0 s (HTTP 200) with two options that fit: four black chairs for $260, and the
-same chairs with a rug and a sideboard for $680. The five runs above stand as logged and were not repeated.
+same chairs with a rug and a sideboard for $680. The first set stands as logged.
 
 - So the proxy isn't out of quota, and the key and address are right.
 - The five failures were connection failures. A refusal by the proxy, such as "over quota", would have been logged with its HTTP status, and none was.
@@ -37,9 +77,8 @@ same chairs with a rug and a sideboard for $680. The five runs above stand as lo
   error type, never the address or the key.
 - This shell does reach the outside: at about 09:43 three public sites answered curl, one answered Node, and the proxy's host accepted a
   connection. That wasn't checked during the runs, so where the fault was (this Mac, the line or the proxy's side) isn't known.
-- Proxy requests this morning: 6, the limit. Five in the runs, one afterwards.
 
-## What the runs showed, and what was fixed
+## What the first set showed, and what was fixed
 
 - The planner doesn't really read a request. "Swap the chairs for black ones" got a rug, a lamp and a plant, under the title "Close to your
   request". **Fixed:** it now says "Simple version" and "It may miss what you asked for".
@@ -47,7 +86,7 @@ same chairs with a rug and a sideboard for $680. The five runs above stand as lo
 - On a phone the shopping list opened part-way down. **Fixed:** every tab opens at its top.
 - The makeover doesn't show in the showroom: step 7 returns to the room as it was. **Not fixed**, that is brief 07.
 
-## Checked afterwards with the fixes in, with no proxy requests
+## Checked between the sets with the fixes in, with no proxy requests
 
 - The same five runs with the AI off: five of five, 6.4 to 7.2 s each, no page errors.
 - One run (Kitchen, "Swap the chairs for black ones") against a stand-in on this Mac that sent a hand-written answer in the AI's format: the page
