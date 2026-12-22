@@ -48,13 +48,13 @@ export function createBuild(v, { say = () => {}, slow = 0 } = {}) {
     if (t < T.dark + 60) v.renderer.shadowMap.needsUpdate = true;
     for (const p of parts) put(p, t <= p.at ? 0 : t >= p.at + p.ms ? 1 : p.ease((t - p.at) / p.ms)); say(caption(t));
   }
-  function end() { if (over) return; over = true; v.renderer.shadowMap.needsUpdate = true; for (const p of parts) put(p, 1); for (const m of lines) { m.removeFromParent(); m.geometry.dispose(); } ink.dispose(); v.hold(false); finish?.(); }
+  function end() { if (over) return; over = true; v.renderer.shadowMap.needsUpdate = true; for (const p of parts) put(p, 1); for (const m of lines) { m.removeFromParent(); m.geometry.dispose(); } ink.dispose(); v.steer(false); finish?.(); }
   return {
     T, at, end,
     // Every buffer, texture and shader is sent to the graphics card before the first frame, so nothing stalls midway. One frame, never seen.
     warm() { v.liveOnce(); const gl = v.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); },
     // call right after wake(): the pile of slabs under the moon is the first picture
-    play() { cam.az = v.view.az; cam.fit = v.view.dist; held = v.hold(true); at(T.swap); v.liveOnce(); v.tween(T.end - T.swap, (u) => at(T.swap + (T.end - T.swap) * u), { ease: (u) => u, done: end }); return new Promise((ok) => { finish = ok; if (over) ok(); }); },
+    play() { cam.az = v.view.az; cam.fit = v.view.dist; held = v.steer(true); at(T.swap); v.liveOnce(); v.tween(T.end - T.swap, (u) => at(T.swap + (T.end - T.swap) * u), { ease: (u) => u, done: end }); return new Promise((ok) => { finish = ok; if (over) ok(); }); },
     skip() { if (skipping || over || !held) return; skipping = true; v.halt(); const left = parts.filter((p) => p.v !== 1).map((p) => ({ p, from: p.v })); v.tween(220, (u) => { v.renderer.shadowMap.needsUpdate = true; for (const { p, from } of left) put(p, from + (1 - from) * u); }, { done: end }); },
   };
 }

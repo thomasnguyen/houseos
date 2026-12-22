@@ -16,6 +16,11 @@
   doesn't tell you how bright a lamp would be in your room.
 - **The film on the TV:** one still frame, drawn in code.
 - **Prices in the showroom:** sample prices from the made-up catalog. The total is a sum of those.
+- **"Things that fit here":** real fit, sample products. `core.js` tries every catalog piece of the same type at that spot, but the
+  products and prices are made up. The pictures are renders of our own models (`tools/make-cards.mjs`), not photographs. Your own
+  piece is drawn as its nearest lookalike.
+- **Arranging lasts for the visit:** moves, turns, locks and swaps are kept in memory, in the sample house and in an opened scan alike.
+  A reload brings the showroom back as it was and your scan back as it was opened, and the workbench doesn't know about them.
 - **The showroom is a dressed copy:** the 16 catalog pieces, wall colours and lamps are added for show, and the basement is left out. The
   sample scan is the measurement itself: three floors, 13 rooms, nothing added but the ceiling lights below. Whichever house you are looking at is the
   one the numbers, the composer and the workbench are about.

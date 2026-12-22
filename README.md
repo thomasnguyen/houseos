@@ -38,6 +38,7 @@ Models are scaled to the listed size and should face +Z.
 The sample catalog is 35 made-up pieces with our own models. See them all at `/catalog-sheet.html` (`?type=sofa,bed` for a
 close-up, `?turn=180` for the backs). Change a shape in `tools/models/pieces.mjs`, then `npm run models` rebuilds the GLBs
 and `catalog.json`. Wood grain and fabric are added by `web/models/finish.js`, from the finish name on each material.
+After a change to a model run `node tools/make-cards.mjs`, which draws the catalog's pictures again (35 files, about 380 KB).
 The boucle, weave, leather and ash textures come from `tools/make-textures.mjs` (needs ffmpeg).
 
 Furniture found by a scan has no model of its own, so 3D shows the closest shape, stretched to the scanned size. Fixtures
@@ -58,6 +59,8 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `web/index.html`, `web/home.js` | The showroom: the sample house, its floors and rooms, the side panel |
 | `web/start.js`, `web/build.js` | Opening a scan, switching between the sample house and yours, and the house building itself |
 | `web/house.js`, `web/theme.js` | The night-time 3D house, and every colour, light and timing in it |
+| `web/arrange.js` | Moving, turning, locking, undoing and swapping a piece in the showroom |
+| `web/card.js`, `web/cards/` | The catalog's pictures: how one is lit, and the 35 drawn ahead by `tools/make-cards.mjs` |
 | `web/showroom.json` | What the sample house is dressed with |
 | `web/workbench.html`, `web/app.js` | The workbench: scan, arrange, makeover, shop, plan view |
 | `server.js` | Serves the app, calls the AI |
@@ -65,4 +68,5 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `tools/five-runs.mjs` | Goes through the whole app five times from a fresh start, for `docs/runs.md`. Free unless you pass `--ai` |
 | `tools/try-ai.mjs` | Tries models on 12 requests, writes `docs/ai-results.md` |
 | `ios/` | LiDAR scanner |
+| `tools/play-arrange.mjs` | Plays the showroom with a mouse and a finger: move, turn, undo, swap, and checks the total |
 | `test/` | `npm test`; browser tests are explained in `HANDOFF.md` |
