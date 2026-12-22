@@ -19,7 +19,7 @@ export function createArranger({ view, house, catalog, look, draw: drawPanel, mo
   function say(text, cls = 'no', ms = 2400) { clearTimeout(note?.timer); if (note?.text === text && !ms) return; note = text ? { text, cls, timer: ms ? setTimeout(() => { note = null; sub(); }, ms) : 0 } : null; sub(); }
   function sub() {
     const i = item(), el = $('#sub'); if (!i) return; const fixed = !C.movable(i), was = el.textContent;
-    el.className = note ? `${note.cls} long` : fixed ? 'long' : ''; if (note) el.textContent = note.text; else if (fixed) el.textContent = 'Part of the house. It stays where it is.'; else el.innerHTML = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m · ${i.sku ? `<span class="new">${money(i.price)}</span>` : 'yours'}`;
+    el.className = note ? `${note.cls} long` : fixed ? 'long' : ''; if (note) el.textContent = note.text; else if (fixed) el.textContent = i.added ? 'We added this light. It stays where it is.' : 'Part of the house. It stays where it is.'; else el.innerHTML = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m · ${i.sku ? `<span class="new">${money(i.price)}</span>` : 'yours'}`;
     if (el.textContent !== was && !still) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
   }
   const lockedNote = (i) => say(`The ${C.inWords(i.name)} is locked. Unlock it to move it.`, 'soft');
@@ -59,7 +59,7 @@ export function createArranger({ view, house, catalog, look, draw: drawPanel, mo
     if (trying) keep(); const out = C.turnPiece(r, i.id); if (out.why) { view.noTurn(i.id); return say(C.reason(near(), r, out.why, i)); }
     say(null); commit(r, out.room, i.id, i.id); view.turn(i.id, light(item()).gain); draw(); warm();
   }
-  function lock() { const i = item(); if (!i || hand || !C.movable(i)) return; if (trying) keep(); i.locked = !i.locked; say(null); mark(); draw(); }
+  function lock() { const i = item(); if (!i || hand || busy || !C.movable(i)) return; if (trying) keep(); i.locked = !i.locked; say(null); mark(); draw(); }
   function keep() { if (!trying) return; trying = null; const d = $('#diff'); if (d.textContent && !still) { d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }).finished.finally(() => draw()); d.dataset.leaving = '1'; } mark(); draw(); }
   // Show `next` where the selected piece was. The model is in before anything changes, so a file that fails changes nothing.
   async function change(r, from, next, out, step) {
@@ -70,7 +70,7 @@ export function createArranger({ view, house, catalog, look, draw: drawPanel, mo
     const i = item(), r = room(), next = offer && [offer.mine, ...offer.list].find((o) => o && (o.sku || o.id) === key); if (!i || !next || busy || hand || blocked.has(key)) return; const l = lockedOne(r, i.id); if (l) return lockedNote(l);
     if (trying && next.id === trying.old.id) return putBack();
     const out = C.swapPiece(r, i.id, next); if (out.why) { blocked.add(key); say(out.why.kind === 'path' ? C.reason(near(), r, out.why, next).replace('That would', 'That one would') : C.reason(near(), r, out.why, next)); return draw(); }
-    if (await change(r, i.id, next, out, () => { trying ??= { old: C.clone(i), before: C.holds(r) }; commit(r, out.room, i.id, next.id); })) { say(null); draw(); warm(); }
+    if (await change(r, i.id, next, out, () => { if (sel === i.id) trying ??= { old: C.clone(i), before: C.holds(r) }; commit(r, out.room, i.id, next.id); })) { say(null); draw(); warm(); }
   }
   async function putBack() { const i = item(), r = room(), t = trying; if (!t || busy) return; if (await change(r, i.id, t.old, null, () => { trying = null; commit(r, C.restore(r, t.before), i.id, t.old.id); })) { say(null); draw(); warm(); } }
   async function step(way) {

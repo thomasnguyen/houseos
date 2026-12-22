@@ -1,6 +1,7 @@
 // Starts this checkout's server on a free port, takes every picture in tools/shots.json, fails on any page error.
 //   node tools/shoot.mjs --out <dir> [--only name,name]
 // Steps: {click}, {fill:[sel,text]}, {upload:[sel,file]}, {drag:[x1,y1,x2,y2]}, {waitFor}, {wait: ms}, {eval}, {shot: suffix}
+// "reduced": the visitor asked for less motion.
 // In the showroom, by the name or sku of a piece: {pick: name} taps it, {carry: [name, dx, dz, ms]} drags it that many metres and
 // lets go; {carry: [..., "hold"]} keeps it in the hand.
 // "block": a pattern of addresses that fail to load, for pictures of what happens then.
@@ -33,6 +34,7 @@ try {
     const [width, height] = s.size.split('x').map(Number)
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1 })
     page.on('pageerror', (e) => bad.push(`${s.name}: ${e.message}`))
+    if (s.reduced) await page.emulateMedia({ reducedMotion: 'reduce' })
     if (s.block) await page.route(new RegExp(s.block), (r) => r.abort()) // a file that never arrives
     try {
       await page.goto(base + s.path, { waitUntil: 'load' })

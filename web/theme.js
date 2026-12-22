@@ -20,7 +20,7 @@ export const theme = {
   bg: ['#0c0e17', '#08090e'],
   ground: { color: '#5a5048', radius: 30, hold: .16 },
   plinth: { margin: 1.25, h: .18, color: '#a8998c', r: .05 },
-  cutH: 1.1, nearH: .5, wallT: .16, slabT: .3, gap: 5.2, doors: true, strings: { color: '#efe4d0', opacity: .22 },
+  cutH: 1.1, nearH: .5, wallT: .16, slabT: .3, gap: 5.2, gapMany: 3.4, doors: true, strings: { color: '#efe4d0', opacity: .22 },
   colors: { cap: '#efe4d0', exterior: '#343957', slab: '#2c304a', glass: '#0d1326', frame: '#efe4d0', door: '#e6d8c0' },
   glassOpacity: .62,
   roomStyle: (r) => ({ floorTint: { tile: '#dfe6e2', oak: '#c58a55' }[r.floor] }),

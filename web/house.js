@@ -311,6 +311,7 @@ function floorGeometry(poly, size, sills = []) { // sills: the floor runs on thr
 // house: from core.js, already furnished (Core.furnish / Core.lightUp). inset(focus): the part of the canvas panels cover.
 export function createHouseView({ canvas, labelLayer, theme, house, catalog, shapes, inset = () => ({ left: 0, right: 0, top: 0, bottom: 0 }) }) {
   const q = new URLSearchParams(location.search);
+  if (theme.gapMany && house.floors.length > 2) theme = { ...theme, gap: theme.gapMany }; // three floors or more stand closer together
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = q.has('debug'); // asking the driver for each program's log makes it build them one by one: 3 s on a first visit
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -533,7 +534,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   const labels = [];
   if (labelLayer) {
     for (const f of floors) {
-      const el = document.createElement('button'); el.className = 'tag tag-floor'; el.innerHTML = `<b>${f.floor.name}</b><i>${f.rooms.length} rooms</i>`; el.onclick = () => api.focusFloor(f.k); labelLayer.append(el);
+      const el = document.createElement('button'); el.className = 'tag tag-floor'; el.innerHTML = `<b></b><i>${f.rooms.length} room${f.rooms.length === 1 ? '' : 's'}</i>`; el.firstChild.textContent = f.floor.name; /* a name from a scan file is never HTML */ el.onclick = () => api.focusFloor(f.k); labelLayer.append(el);
       labels.push({ el, kind: 'floor', f, pos: () => { let best = null, bx = -1e9; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const c = new THREE.Vector3(sx * (sizeX / 2 + .3), f.group.position.y + .2, sz * (sizeZ / 2 + .3)), x = tx.copy(c).project(camera).x; if (x > bx) { bx = x; best = c; } } return best; } }); // beside the corner that is furthest right on screen, wherever the house is turned
       for (const r of f.rooms) { const el = document.createElement('button'); el.className = 'tag tag-room'; el.textContent = r.room.name; el.onclick = () => api.focusRoom(r.room.id); labelLayer.append(el); labels.push({ el, kind: 'room', f, r, pos: () => new THREE.Vector3(r.centre[0] - cx, f.group.position.y + (theme.roomTagY ?? 1.25), r.centre[1] - cz) }); }
     }
@@ -609,16 +610,17 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
       if (held) { fadeT0 ??= now; fadeK = still ? 1 : Math.min(1, (now - fadeT0) / FADE); show(fadeK * fadeK * (3 - 2 * fadeK)); }
       if (acc >= N && fadeK >= 1) { applyCamera(); key.visible = true; spot.visible = false; setShade(false); canvas.dataset.settled = '1'; onSettle.splice(0).forEach((f) => f()); }
     }
-    if (!raf && (moving || dirty || (settleReady && !inHand && (acc < N || fadeK < 1)))) raf = requestAnimationFrame(frame);
+    if (!raf && (moving || dirty || (settleReady && !inHand && (acc < N || fadeK < 1)))) raf = requestAnimationFrame(frame); // a step may have asked for the next frame already: two loops would each ask for more
   }
   function invalidate() { if (!drawing) return; dirty = true; canvas.dataset.settled = ''; if (!raf) raf = requestAnimationFrame(frame); }
   function stepTweens(now) {
     if (!tweens.length) return false;
     const list = tweens; tweens = []; // a step or an ending may start new ones
+    for (const t of list) if (t.most) { if (t.last != null && now - t.last > t.most) t.t0 += now - t.last - t.most; t.last = now; } // `most`: a slow frame counts as this many ms, so a short tween is always seen to move
     const on = list.filter((t) => { const u = Math.min(1, (now - (t.t0 ??= now) - (t.delay || 0)) / t.ms); if (u < 0) return true; t.step(t.ease(u)); if (u >= 1) { t.done?.(); return false; } return true; });
     tweens = on.concat(tweens); return true;
   }
-  const tween = (ms, step, { ease = EASE.glide, delay = 0, done, hint = false, wall = false, piece = false } = {}) => { tweens.push({ ms: Math.max(1, ms), step, ease, delay, done, hint, wall, piece }); invalidate(); };
+  const tween = (ms, step, { ease = EASE.glide, delay = 0, done, hint = false, wall = false, piece = false, most = 0 } = {}) => { tweens.push({ ms: Math.max(1, ms), step, ease, delay, done, hint, wall, piece, most }); invalidate(); };
 
   // --- one piece: the light under it, lifting, landing, swapping (docs/design/05-arrange.md) ---
   // core.js decides where a piece may stand and web/arrange.js asks it; here a piece is only drawn there. Every movement is a
@@ -812,7 +814,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     lightsOn: (hold = 200, gap = 90, ms = 600) => {
       if (still) return; const rs = [...floors].reverse().flatMap((f) => f.rooms); opening = true;
       for (const r of rs) api.level(r.room.id, 0);
-      rs.forEach((r, k) => tween(ms, (u) => { r.dim = u; for (const p of r.pieces) for (const s of p.userData.sources) s.dim = u; }, { delay: hold + k * gap, done: k === rs.length - 1 ? () => { opening = false; } : undefined }));
+      rs.forEach((r, k) => tween(ms, (u) => { r.dim = u; for (const p of r.pieces) for (const s of p.userData.sources) s.dim = u; }, { hint: true, delay: hold + k * gap, done: k === rs.length - 1 ? () => { opening = false; } : undefined }));
     },
     // set one room's lamps to a level, at once (used for the staged stills)
     level: (id, v) => { for (const f of floors) for (const r of f.rooms) if (r.room.id === id) { r.dim = v; for (const p of r.pieces) for (const s of p.userData.sources) s.dim = v; } invalidate(); },
@@ -829,23 +831,43 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
       view.az = az0; if (k) { rest(k.r); shine(lights[0], null, { on: 0 }, 1); } ms.sort((a, b) => a - b); invalidate(); return { ms: +ms[batches >> 1].toFixed(2), worst: +ms[batches - 1].toFixed(2), calls: stat.calls, lamps: lampList.length, px: [renderer.domElement.width, renderer.domElement.height] };
     },
   };
+  // --- two houses on one page, and the build (docs/design/06-generate.md; start.js and build.js call these) ---
+  // Each house has a view of its own on a canvas of its own. The one out of sight sleeps: it draws nothing and keeps no big buffers.
+  let watch = null; const targets = [liveRT, sampRT, accRT, heldRT];
+  Object.assign(api, {
+    strings, stringsOn, fitNow: refit, ease: (ms) => easeToFit(ms), moving: () => !!travel,
+    // every room's lamps to one level, top floor first; it takes over from the opening or a hover
+    lamps: (to, ms = 220, apart = 0) => new Promise((ok) => {
+      const fs = [...floors].reverse(), last = fs.length - 1, gap = still ? 0 : apart, each = still ? 1 : Math.max(120, ms - gap * last); tweens = tweens.filter((t) => !t.hint); opening = false; api.hinted = null;
+      fs.forEach((f, k) => { const rs = f.rooms.map((r) => ({ r, from: r.dim ?? 1 })); tween(each, (u) => { for (const { r, from } of rs) api.level(r.room.id, from + (to - from) * u); }, { hint: true, delay: k * gap, done: k === last ? ok : undefined }); });
+    }),
+    // while the build runs it owns the camera's distance, as a travel does: a drag takes the turn, wheel and pinch wait
+    steer: (on) => { if (on) return (travel = { turn: true }); travel = null; view.az = ((view.az % 360) + 360) % 360; updateWalls(); invalidate(); },
+    halt: () => { tweens = []; },
+    // the night with nothing in it, as a still canvas to lie under this one while it fades
+    backdrop: () => { const c = document.createElement('canvas'); c.width = Math.max(1, canvas.width >> 1); c.height = Math.max(1, canvas.height >> 1); stage.visible = false; api.liveOnce(); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); stage.visible = true; api.liveOnce(); return c; },
+    sleep: () => { rush(); cancelAnimationFrame(raf); raf = 0; drawing = false; tweens = []; opening = false; canvas.dataset.settled = ''; canvas.style.visibility = 'hidden'; if (labelLayer) labelLayer.style.display = 'none'; for (const t of targets) t.setSize(4, 4); renderer.setSize(4, 4, false); },
+    wake: () => { drawing = castersMoved = true; canvas.style.visibility = ''; if (labelLayer) labelLayer.style.display = ''; window.__house = api; resize(); },
+    destroy: () => { api.sleep(); watch?.disconnect(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); labelLayer?.remove(); },
+  });
   // Start: the backdrop at once, then every model, then every shader, then the first picture. Nothing pops in.
   let ready = false; stage.visible = false; // `ready`, `drawing` and `settleReady` open in that order: placed, first shaders built, all shaders built
   resize(); lightsLive(); applyCamera(); renderer.setRenderTarget(liveRT); renderer.render(scene, camera); show(0); castersMoved = true;
-  api.start = async ({ open = false, wait = 200, room = '' } = {}) => {
+  api.start = async ({ open = false, wait = 200, room = '', asleep = false } = {}) => { // asleep: everything made and every shader built, nothing drawn until wake()
     await furnish(); stage.visible = true; ready = true; refit(); updateWalls(true); lightsLive(); applyCamera(); syncLamps(true);
+    while (lampRoot.children.length > MAXL) lampRoot.remove(lampRoot.children[lampRoot.children.length - 1]); // the shader has room for this many; a file may ask for more
     performance.mark('house-models');
     // Two sets of shaders: the moving picture's, then the settle's (the lamps' shadows). Both are asked for at once, nothing is
     // drawn with one that is not finished (that blocks the page). The target matters: a shader for the screen is a different one.
     // The house shows as soon as the first set is in.
     renderer.setRenderTarget(liveRT); renderer.compile(scene, camera); const first = [...renderer.info.programs];
     key.visible = false; spot.visible = true; renderer.setRenderTarget(sampRT); renderer.compile(scene, camera); renderer.setRenderTarget(null); key.visible = true; spot.visible = false; const all = [...renderer.info.programs];
-    await built(first); drawing = true; castersMoved = true; performance.mark('house-ready'); built(all).then(() => { settleReady = true; performance.mark('house-shaders'); if (!raf) raf = requestAnimationFrame(frame); });
-    const f0 = q.get('focus') || (room && 'room:' + room), name = f0.startsWith('room:') && f0.slice(5).toLowerCase(), hit = name && floors.flatMap((f) => f.rooms.map((r) => ({ f, r }))).find((o) => o.r.room.name.toLowerCase() === name || o.r.room.id.toLowerCase() === name), fl = f0.startsWith('floor:') && floors[Number(f0.slice(6))];
+    await built(first); drawing = !asleep; castersMoved = true; performance.mark('house-ready'); api.shaders = built(all).then(() => { settleReady = true; performance.mark('house-shaders'); if (!raf && drawing) raf = requestAnimationFrame(frame); });
+    const f0 = asleep ? '' : q.get('focus') || (room && 'room:' + room), name = f0.startsWith('room:') && f0.slice(5).toLowerCase(), hit = name && floors.flatMap((f) => f.rooms.map((r) => ({ f, r }))).find((o) => o.r.room.name.toLowerCase() === name || o.r.room.id.toLowerCase() === name), fl = f0.startsWith('floor:') && floors[Number(f0.slice(6))];
     if (fl) go({ level: 'floor', floor: fl.k, room: null }, 1); else if (hit) go({ level: 'room', floor: hit.f.k, room: hit.r.room.id }, 1); // ?focus=floor:0, ?focus=room:Living room
     if (q.has('az')) { view.az = Number(q.get('az')); if (travel) travel.turn = false; else refit(); updateWalls(true); } // ?az=130 shoots the house turned, at any level
     if (open && !fl && !hit) api.lightsOn(wait);
-    new ResizeObserver(resize).observe(canvas); requestAnimationFrame(() => performance.mark('house-first')); invalidate();
+    watch = new ResizeObserver(() => { if (drawing) resize(); }); watch.observe(canvas); requestAnimationFrame(() => performance.mark('house-first')); invalidate();
   };
   return (window.__house = api);
 }

@@ -55,7 +55,7 @@ for (const [k, run] of RUNS.entries()) {
     if (landed.room !== run.room || landed.ask !== run.ask || landed.tab !== 'Makeover') throw new Error('the request landed in the wrong place')
     await page.waitForTimeout(1200); await shot('handed-over'); t = Date.now()
     await page.locator('#run').click(); await page.waitForTimeout(400); r.waiting = await text('#prog'); await page.waitForFunction(() => !document.querySelector('#run').disabled, null, { timeout: 140000 })
-    const S = await page.evaluate(() => JSON.parse(localStorage.getItem('room-makeover-v2'))); r.message = await text('#prog'); r.by = S.opts.length ? (r.message ? 'built-in planner' : 'AI') : 'nobody'
+    const S = await page.evaluate(() => JSON.parse(localStorage.getItem('room-makeover-sample'))); r.message = await text('#prog'); r.by = S.opts.length ? (r.message ? 'built-in planner' : 'AI') : 'nobody'
     r.options = S.opts.map((o) => ({ title: o.title, summary: o.summary, wall: o.room.wall, floor: o.room.floor, spend: Core.spend(o.room), added: o.room.items.filter((i) => i.sku).map((i) => i.name), gone: S.original.items.filter((i) => !o.room.items.some((x) => x.id === i.id)).map((i) => i.name), moved: o.room.items.filter((i) => S.original.items.some((x) => x.id === i.id && (Math.abs(x.x - i.x) > .01 || Math.abs(x.z - i.z) > .01 || Math.abs(x.rot - i.rot) > .01))).map((i) => i.name), problems: Core.check(o.room, { baseline: S.original }).map((p) => p.text) }))
     step('Design my room', `${r.options.length} options from the ${r.by}`); if (!S.opts.length) throw new Error('no options: ' + r.message)
     await page.waitForTimeout(1500); await shot('makeover')

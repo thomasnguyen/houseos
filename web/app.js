@@ -1,5 +1,7 @@
 import { makeView } from './view3d.js';
-const C = window.Core, $ = id => document.getElementById(id), KEY = 'room-makeover-v2';
+const C = window.Core, $ = id => document.getElementById(id), KEYS = { mine: 'room-makeover-v2', sample: 'room-makeover-sample' };
+// Which house this is: 'sample', the dressed showroom, or 'mine', the saved scan. Each is kept apart; ?house= says which, and the address goes on saying it.
+let which = 'mine'; const own = () => which === 'mine' && S.own;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => '$' + Math.round(n).toLocaleString('en-US'), wait = ms => new Promise(r => setTimeout(r, ms));
 const WALLS = [['Chalk', '#efe7dd'], ['Clay pink', '#dfa793'], ['Plum', '#6d4257'], ['Butter', '#efd58f'], ['Dusk blue', '#8298b3'], ['Terracotta', '#c07a5b']], FLOORS = ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'];
@@ -17,7 +19,7 @@ function readLen(s) { s = s.replace(/[′’]/g, "'").replace(/[″”]/g, '"');
 const swapIn = (h, r) => h.floors.forEach(f => { const k = f.rooms.findIndex(x => x.id === r.id); if (k >= 0) f.rooms[k] = r; });
 function commit() { swapIn(S.house, S.room); swapIn(S.scanned, S.original); }
 function enter(id) { const a = C.findRoom(S.house, id), b = C.findRoom(S.scanned, id); if (!a || !b) return; S.room = a.room; S.original = b.room; S.opts = []; S.pick = -1; S.sel = null; past = []; future = []; $('prog').textContent = ''; show(true); }
-function store() { commit(); try { localStorage.setItem(KEY, JSON.stringify({ ...S, sel: null })); } catch {} }
+function store() { commit(); try { localStorage.setItem(KEYS[which], JSON.stringify({ ...S, sel: null })); } catch {} }
 function push() { past.push(JSON.stringify([S.room, S.pick])); if (past.length > 60) past.shift(); future = []; }
 function change(fn) { push(); fn(); show(); }
 function hop(from, to) { if (!from.length) return; to.push(JSON.stringify([S.room, S.pick])); [S.room, S.pick] = JSON.parse(from.pop()); if (!S.room.items.some(i => i.id === S.sel)) S.sel = null; show(); }
@@ -32,7 +34,7 @@ function show(refit) {
   chrome(); drawPlan(); panels(); store();
 }
 function chrome() {
-  $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('units').textContent = S.ft ? 'ft' : 'm';
+  $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('units').textContent = S.ft ? 'ft' : 'm'; $('home').textContent = '← ' + (own() ? C.houseTitle(S.house) : 'Sample house');
   $('gl').style.display = S.view === '3d' ? '' : 'none'; $('plan').toggleAttribute('hidden', S.view === '3d'); $('v3d').ariaPressed = S.view === '3d'; $('vplan').ariaPressed = S.view !== '3d';
   document.querySelectorAll('[role=tab]').forEach(b => { b.ariaSelected = b.dataset.t === S.tab; $('t-' + b.dataset.t).hidden = b.dataset.t !== S.tab; });
   const cmp = comparing(); $('ba').hidden = !cmp; $('baline').style.left = $('baslide').value + '%'; if (view) { view.slide(cmp ? $('baslide').value / 100 : null); view.select(cmp ? null : S.sel, S.room); }
@@ -81,7 +83,7 @@ const middle = () => { const x = S.room.poly.map(p => p[0]), z = S.room.poly.map
 const line = (c, btn) => `<div class="li"><i style="background:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#b9aea4'}"></i><div><b>${esc(c.name)}</b><small>${size(c)}${c.price ? ' · ' + money(c.price) : ''}</small></div>${btn || ''}</div>`;
 function panels() {
   const r = S.room, i = sel(), names = { lidar: 'Measured by LiDAR.', estimate: 'Estimated from photos. Sizes are rough until you set one wall below.', file: 'Opened from a room file.' };
-  $('srcline').textContent = `${S.house.name}: ${S.house.floors.length} floor${S.house.floors.length > 1 ? 's' : ''}, ${C.roomsOf(S.house).length} room${C.roomsOf(S.house).length > 1 ? 's' : ''}. ${r.name} is about ${S.ft ? Math.round(Math.abs(C.area(r.poly)) * 10.764) + ' sq ft' : Math.abs(C.area(r.poly)).toFixed(1) + ' m²'}. ${S.house.name === 'Sample house' ? 'A made-up scan to try things out.' : names[r.source] || ''}`;
+  $('srcline').textContent = `${S.house.name}: ${S.house.floors.length} floor${S.house.floors.length > 1 ? 's' : ''}, ${C.roomsOf(S.house).length} room${C.roomsOf(S.house).length > 1 ? 's' : ''}. ${r.name} is about ${S.ft ? Math.round(Math.abs(C.area(r.poly)) * 10.764) + ' sq ft' : Math.abs(C.area(r.poly)).toFixed(1) + ' m²'}. ${/^Sample (house|scan)$/.test(S.house.name) ? 'A made-up scan to try things out.' : names[r.source] || ''}`;
   $('fixscale').hidden = r.source !== 'estimate'; const w = $('wallpick').value; $('wallpick').innerHTML = C.edges(r.poly).map(e => `<option value="${e.i}">Wall ${e.i + 1}: ${len(e.len)}</option>`).join(''); if (w && r.poly[w]) $('wallpick').value = w; $('walllen').placeholder = S.ft ? "e.g. 12' 6" : 'e.g. 3.8';
   $('walls').innerHTML = WALLS.map(([n, c]) => `<button class="sw" data-wall="${c}" aria-label="${n}" title="${n}" aria-pressed="${r.wall === c}" style="background:${c}"></button>`).join('');
   $('floors').innerHTML = FLOORS.map(f => `<button data-floor="${f}" aria-pressed="${r.floor === f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('');
@@ -93,7 +95,7 @@ function panels() {
     }
   }
   const locked = r.items.filter(k => k.locked && k.type !== 'fixture'); $('lockline').textContent = locked.length ? `Staying put: ${locked.map(k => k.name).join(', ')}.` : 'Want to keep something? Lock it in Arrange first.';
-  $('opts').innerHTML = S.opts.map((o, k) => `<div class="card ${S.pick === k ? 'on' : ''}"><h3>${esc(o.title)}</h3><p>${esc(o.summary)}</p><ul>${o.room.items.filter(x => o.why[x.id]).slice(0, 8).map(x => `<li><b>${esc(x.name)}</b>${x.sku ? ' (' + money(x.price) + ')' : ''}: ${esc(o.why[x.id])}</li>`).join('')}</ul><div class="row"><b class="x">${money(C.spend(o.room))} new</b><button data-opt="${k}" class="${S.pick === k ? '' : 'go'}">${S.pick === k ? 'Showing' : 'Show this one'}</button></div></div>`).join('') + (S.opts.length && S.pick >= 0 ? '<button data-opt="-1">Back to my original room</button>' : '');
+  $('opts').innerHTML = S.opts.map((o, k) => `<div class="card ${S.pick === k ? 'on' : ''}"><h3>${esc(o.title)}</h3><p>${esc(o.summary)}</p><ul>${o.room.items.filter(x => o.why[x.id]).slice(0, 8).map(x => `<li><b>${esc(x.name)}</b>${x.sku ? ' (' + money(x.price) + ')' : ''}: ${esc(o.why[x.id])}</li>`).join('')}</ul><div class="row"><b class="x">${o.kept ? money(C.spend(o.room)) + ' already there' : money(C.spend(o.room)) + ' new'}</b><button data-opt="${k}" class="${S.pick === k ? '' : 'go'}">${S.pick === k ? 'Showing' : 'Show this one'}</button></div></div>`).join('') + (S.opts.length && S.pick >= 0 ? '<button data-opt="-1">Back to my original room</button>' : '');
   const every = C.roomsOf(S.house), all = every.flatMap(q => q.items), buy = all.filter(k => k.sku), have = new Set(all.map(k => k.id)), out = C.roomsOf(S.scanned).flatMap(q => q.items).filter(k => !have.has(k.id)), keep = r.items.filter(k => !k.sku && k.type !== 'fixture');
   $('shop').innerHTML = `<h2>Shopping list</h2>${buy.length ? every.filter(q => q.items.some(k => k.sku)).map(q => `<h3 style="margin-top:14px">${esc(q.name)}</h3>` + q.items.filter(k => k.sku).map(k => { const c = catalog.find(x => x.sku === k.sku), u = c && /^https:\/\//.test(c.url || '') ? c.url : ''; return line(k, u ? `<a href="${esc(u)}" target="_blank" rel="noopener">View</a>` : `<small>${esc(k.sku)}</small>`); }).join('')).join('') + `<div class="tot"><span>Total</span><span>${money(C.spend({ items: buy }))}</span></div><div class="row"><button class="go" id="copy">Copy list</button></div>` : '<p class="s" style="margin:6px 0">Nothing to buy yet. Run a makeover or swap a piece.</p>'}${keep.length ? `<h3 style="margin-top:18px">Staying in the ${esc(r.name.toLowerCase())}</h3><p>${keep.map(k => esc(k.name)).join(', ')}</p>` : ''}${out.length ? `<h3 style="margin-top:14px">Going</h3><p>${out.map(k => esc(k.name)).join(', ')}</p>` : ''}${window.sampleCatalog ? '<p class="s" style="margin-top:14px">Sample catalog with made-up products and prices.</p>' : ''}`;
 }
@@ -115,7 +117,7 @@ async function run() {
   let opts = null, msg = '';
   try { const a = await asker(); if (!a) msg = "The AI can't be reached here, so these come from the simple built-in planner."; else opts = await C.makeover({ room: base, request, budget, catalog, onTry: t => { m = t ? 'Fixing pieces that didn’t fit…' : 'The AI is designing…'; }, ask: p => a.ask('makeover', p, a.photos ? photos : []) }); }
   catch (e) { msg = `${why(e)} These come from the simple built-in planner instead.`; }
-  if (!opts) { m = 'Planning…'; await wait(30); opts = [false, true].map(b => C.basicPlan(base, request, budget, catalog, b)).filter(o => !o.issues.length); if (!opts.length) msg = "Couldn't find a layout that fits. Unlock something or raise the budget."; }
+  if (!opts) { m = 'Planning…'; await wait(30); opts = [false, true].map(b => C.basicPlan(base, request, budget, catalog, b)).filter(o => !o.issues.length); if (opts.length && opts[0].kept) { opts = opts.slice(0, 1); msg = 'Nothing was added: the budget is already spent.'; } if (!opts.length) msg = "Couldn't find a layout that fits. Unlock something or raise the budget."; }
   clearInterval(tick); busy = false; $('run').disabled = false; $('prog').textContent = msg; $('prog').className = msg ? 's' : '';
   if (S.original !== null && opts.length) { push(); S.opts = opts; S.pick = 0; S.room = C.clone(opts[0].room); S.sel = null; S.tab = 'makeover'; S.view = '3d'; $('baslide').value = 50; }
   show(); if (opts.length) $('opts').firstElementChild.scrollIntoView({ block: 'nearest' });
@@ -132,10 +134,10 @@ async function frames(file, n) {
 const note = (t, bad) => { $('scannote').textContent = t; $('scannote').className = bad ? 'err' : 's'; };
 async function estimate(get) {
   if (busy) return; busy = true; note('Getting pictures ready…');
-  try { const a = await asker(); if (!a || !a.photos) throw new Error("Reading photos needs the AI, which can't be reached here. Open a LiDAR scan file instead."); const imgs = (await get()).slice(0, 12); if (!imgs.length) throw new Error('No pictures to read.'); note('The AI is working out the floor plan…'); say('Working out the floor plan…'); const room = C.fromEstimate(C.parseJson(await a.ask('estimate', {}, imgs))); photos = imgs.slice(0, 4); busy = false; S.view = 'plan'; open(C.load(room), 'scan'); note('Check the plan, then set one real wall length below.'); }
+  try { const a = await asker(); if (!a || !a.photos) throw new Error("Reading photos needs the AI, which can't be reached here. Open a LiDAR scan file instead."); const imgs = (await get()).slice(0, 12); if (!imgs.length) throw new Error('No pictures to read.'); note('The AI is working out the floor plan…'); say('Working out the floor plan…'); const room = C.fromEstimate(C.parseJson(await a.ask('estimate', {}, imgs))); photos = imgs.slice(0, 4); busy = false; S.view = 'plan'; mine(); open(C.load(room), 'scan'); note('Check the plan, then set one real wall length below.'); }
   catch (e) { busy = false; note(why(e), true); chrome(); }
 }
-function takeScan(data) { try { const d = typeof data === 'string' ? JSON.parse(data) : data, r = C.load(d); photos = []; (Array.isArray(d.photos) ? d.photos : []).slice(0, 4).forEach(p => { try { photos.push(new Blob([Uint8Array.from(atob(p), c => c.charCodeAt(0))], { type: 'image/jpeg' })); } catch {} }); S.view = 'plan'; open(r); note(`Scan loaded: ${C.roomsOf(S.house).length} rooms.` + (r.skipped ? ` ${r.skipped} had no usable walls and were left out.` : '')); return true; } catch (e) { note(e instanceof SyntaxError ? "That file isn't a room scan." : why(e), true); S.tab = 'scan'; chrome(); return false; } }
+function takeScan(data) { try { const d = typeof data === 'string' ? JSON.parse(data) : data, r = C.load(d); r.floors = r.floors.filter(f => f.rooms.length); if (!r.floors.length) throw new Error('This scan has no rooms yet.'); photos = []; (Array.isArray(d.photos) ? d.photos : []).slice(0, 4).forEach(p => { try { photos.push(new Blob([Uint8Array.from(atob(p), c => c.charCodeAt(0))], { type: 'image/jpeg' })); } catch {} }); S.view = 'plan'; mine(); open(r); note(`Scan loaded: ${C.roomsOf(S.house).length} rooms.` + (r.skipped ? ` ${r.skipped} had no usable walls and were left out.` : '')); return true; } catch (e) { note(e instanceof SyntaxError ? "That file isn't a room scan." : why(e), true); S.tab = 'scan'; chrome(); return false; } }
 window.receiveScan = takeScan; // called by the iPhone app
 window.scanFailed = t => note(String(t), true);
 const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.roomScanner;
@@ -151,7 +153,10 @@ $('scanfile').onchange = async e => { const f = e.target.files[0]; e.target.valu
 $('catfile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { catalog = C.loadCatalog(JSON.parse(await f.text())); window.sampleCatalog = false; note(`Catalog loaded: ${catalog.length} items.`); show(); } catch (x) { note(x instanceof SyntaxError ? "That catalog file isn't valid JSON." : x.message, true); } };
 $('wallset').onclick = () => { const e = C.edges(S.room.poly)[$('wallpick').value], m = readLen($('walllen').value); if (!e || !(m > .3 && m < 30)) return note('Enter a wall length, such as ' + (S.ft ? `12' 6".` : '3.8.'), true); const k = m / e.len; change(() => { S.room = C.scale(S.room, k); S.original = C.scale(S.original, k); S.opts = []; S.pick = -1; }); past = []; show(true); $('walllen').value = ''; note('Room resized.'); };
 const sample = async () => C.load(await (await fetch('sample-scan.json')).json());
-$('sample').onclick = async () => open(await sample());
+$('sample').onclick = async () => { const h = await sample(); h.name = 'Sample scan'; mine(); open(h); };
+// A scan opened here is the house from now on, in the showroom too.
+function mine() { which = 'mine'; S.own = true; address(); try { localStorage.setItem('house-in-view', 'mine'); } catch {} }
+function address() { history.replaceState(null, '', location.pathname + '?house=' + which); }
 $('save').onclick = async () => { const data = (commit(), JSON.stringify(S.house, null, 1)), name = 'house.json'; try { const d = window.claude && window.claude.use ? await Promise.race([window.claude.use('downloads'), wait(4000)]) : null; if (d) await d.save({ filename: name, data }); else if (window.claude) throw 0; else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name; a.click(); } } catch { note("The file couldn't be saved from here.", true); } };
 
 // ---------- events ----------
@@ -178,16 +183,17 @@ new ResizeObserver(() => drawPlan()).observe($('stage'));
 // ---------- start ----------
 const cat = await (await fetch('catalog.json')).json(); catalog = C.loadCatalog(cat); window.sampleCatalog = /^Sample/.test(cat.note || '');
 $('ideas').innerHTML = IDEAS.map(t => `<button data-idea="${t}">${t}</button>`).join('');
-try { const old = JSON.parse(localStorage.getItem(KEY)); if (old && old.house && old.scanned) { S = { ...S, ...old, house: C.normaliseHouse(old.house), scanned: C.normaliseHouse(old.scanned) }; const id = old.room && old.room.id, a = C.findRoom(S.house, id) || { room: C.roomsOf(S.house)[0] }; S.room = a.room; S.original = C.findRoom(S.scanned, a.room.id).room; } } catch {}
-if (!S.room) open(await sample(), 'makeover');
+const from = new URLSearchParams(location.search); if (from.get('house') === 'sample') which = 'sample';
+try { const old = JSON.parse(localStorage.getItem(KEYS[which])); if (old && old.house && old.scanned) { S = { ...S, own: !/^sample house$/i.test(old.house.name), ...old, house: C.normaliseHouse(old.house), scanned: C.normaliseHouse(old.scanned) }; const id = old.room && old.room.id, a = C.findRoom(S.house, id) || { room: C.roomsOf(S.house)[0] }; S.room = a.room; S.original = C.findRoom(S.scanned, a.room.id).room; } } catch {}
+if (!S.room) { let h = await sample(); if (which === 'sample') h = C.furnish(h, await (await fetch('showroom.json')).json(), catalog); open(h, 'makeover'); } // the sample house is the showroom's: two floors, dressed
 // Opened from the showroom: ?tab, ?room and ?ask say where to land. A makeover is never started from the address.
 let hello = null;
-{ const q = new URLSearchParams(location.search), tab = q.get('tab'), ask = q.get('ask'), id = q.get('room');
+{ const q = from, tab = q.get('tab'), ask = q.get('ask'), id = q.get('room');
   if (tab || ask || id) {
     if (id && C.findRoom(S.house, id) && C.findRoom(S.scanned, id)) enter(id);
     if (['scan', 'arrange', 'makeover', 'shop'].includes(tab)) S.tab = tab; if (ask) { S.ask = ask.slice(0, 600); hello = 'run'; }
-    history.replaceState(null, '', location.pathname);
+    if (from.has('house')) address(); else history.replaceState(null, '', location.pathname);
   } }
-$('ask').value = S.ask; $('budget').value = S.budget; show(); if (hello) { $(hello).focus({ preventScroll: true }); document.querySelector('main').scrollTop = 0; } $('home').onclick = () => { $('home').href = '/#room=' + encodeURIComponent(S.room.id); };
+$('ask').value = S.ask; $('budget').value = S.budget; show(); if (hello) { $(hello).focus({ preventScroll: true }); document.querySelector('main').scrollTop = 0; } $('home').onclick = () => { $('home').href = '/#room=' + encodeURIComponent(S.room.id) + '&house=' + (own() ? 'mine' : 'sample'); };
 try { view = await makeView($('gl'), { onPick: pickItem, onDrag: drag, onDrop: drop }); show(true); }
 catch (e) { console.error(e); S.view = 'plan'; $('v3d').disabled = true; show(); say("3D isn't available on this device, so here's the plan", true); }

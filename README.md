@@ -1,7 +1,8 @@
 # House makeover
 
 Walk through a lit two-floor sample house in 3D, open any room in the workbench, ask AI for a makeover, and get a shopping list.
-You can also open a scan of your own house and edit it, one room at a time.
+Or open a scan of your own house, from "Your own scan" on the first page: it builds itself in front of you from the file's real rooms and
+sizes. Then edit it, one room at a time. No scan? The sample scan does the same.
 
 The spec is `PRD.md`. The current state and next tasks are in `HANDOFF.md`. Where things stood on 22 December 2026 is in `docs/MORNING.md`.
 
@@ -56,6 +57,7 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `web/models/` | Furniture and fixture models, textures and their sources |
 | `tools/make-models.mjs` | Builds the furniture and fixture models and the catalog |
 | `web/index.html`, `web/home.js` | The showroom: the sample house, its floors and rooms, the side panel |
+| `web/start.js`, `web/build.js` | Opening a scan, switching between the sample house and yours, and the house building itself |
 | `web/house.js`, `web/theme.js` | The night-time 3D house, and every colour, light and timing in it |
 | `web/arrange.js` | Moving, turning, locking, undoing and swapping a piece in the showroom |
 | `web/card.js`, `web/cards/` | The catalog's pictures: how one is lit, and the 35 drawn ahead by `tools/make-cards.mjs` |

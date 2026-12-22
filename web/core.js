@@ -164,7 +164,7 @@
       return { id: String(o.id || uid('o')), type: win ? 'window' : o.type === 'opening' ? 'opening' : 'door', edge: o.edge, width, start: clamp(num(o.start, 0), 0, len - width), y, h: clamp(num(o.h, win ? 1.2 : 2.03), .2, height - y) };
     });
     const ids = new Set();
-    const items = (r.items || []).slice(0, 80).map(i => {
+    const items = (r.items || []).filter(i => i && typeof i === 'object').slice(0, 80).map(i => {
       let id = String(i.id || uid('i')); if (ids.has(id)) id = uid('i'); ids.add(id);
       const type = TYPES.includes(i.type) ? i.type : 'fixture';
       return { id, type, name: String(i.name || type).slice(0, 60), x: num(i.x, 1), z: num(i.z, 1), rot: num(i.rot, 0), w: clamp(num(i.w, .6), .05, 6), d: clamp(num(i.d, .6), .02, 6), h: clamp(num(i.h, .8), .01, 4), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#b9aea4', price: num(i.price, 0), locked: !!i.locked || type === 'fixture', ...(i.sku ? { sku: String(i.sku) } : {}), ...(i.replaces ? { replaces: String(i.replaces) } : {}) };
@@ -259,19 +259,20 @@
   }
   function normaliseHouse(h) {
     if (!Array.isArray(h.floors)) throw new Error("That file isn't a house scan.");
-    const seen = new Set(), used = {};
+    const seen = new Set(), used = {}, left = []; // left: names of rooms with no usable outline; one of those never stops the rest
     const floors = h.floors.slice(0, 12).map((f, k) => {
-      const rooms = (f.rooms || []).slice(0, 60).map(normalise); rooms.forEach(r => { if (seen.has(r.id)) r.id = uid('r'); seen.add(r.id); r.items.forEach(i => { if (seen.has(i.id)) i.id = uid('i'); seen.add(i.id); }); });
-      return { id: String(f.id || uid('f')), name: String(f.name || FLOORNAME(k)).slice(0, 40), rooms: shareDoors(rooms) };
+      const rooms = (Array.isArray(f && f.rooms) ? f.rooms : []).slice(0, 60).flatMap((r, n) => { try { return [normalise(r)]; } catch { left.push(roomLabel(r, n)); return []; } }); rooms.forEach(r => { if (seen.has(r.id)) r.id = uid('r'); seen.add(r.id); r.items.forEach(i => { if (seen.has(i.id)) i.id = uid('i'); seen.add(i.id); }); });
+      return { id: String(f && f.id || uid('f')), name: String(f && f.name || FLOORNAME(k)).slice(0, 40), rooms: shareDoors(rooms) };
     });
     if (!floors.length) floors.push({ id: uid('f'), name: 'Main floor', rooms: [] });
     floors.forEach(f => f.rooms.forEach(r => { const n = r.name; used[n] = (used[n] || 0) + 1; if (used[n] > 1) r.name = `${n.replace(/ \d+$/, '')} ${used[n]}`; }));
-    return { version: 2, name: String(h.name || 'My house').slice(0, 60), floors };
+    return { version: 2, name: String(h.name || 'My house').slice(0, 60), floors, ...(left.length ? { skipped: left.length, left } : {}) };
   }
+  const roomLabel = (r, n) => String((r && r.name) || `Room ${n + 1}`).slice(0, 60);
   const FLOORNAME = k => ['Main floor', 'Upstairs'][k] || `Floor ${k + 1}`;
   // Several rooms scanned in one session share coordinates, including height.
   function fromStructure(s) {
-    const got = [], bad = []; s.rooms.forEach((scan, k) => { try { got.push({ scan, o: outline(scan) }); } catch { bad.push(k); } });
+    const got = [], bad = []; s.rooms.forEach((scan, k) => { try { const o = outline(scan); fromRoomPlan(scan); got.push({ scan, o }); } catch { bad.push(roomLabel(scan, k)); } });
     if (!got.length) throw new Error('No room in that scan had usable walls.');
     const ang = got.reduce((a, b) => (b.o.long > a.o.long ? b : a)).o.ang, levels = [];
     got.sort((a, b) => a.o.base - b.o.base).forEach(g => { // rooms more than a half-storey apart are on different floors
@@ -281,7 +282,7 @@
     const stories = [...new Set(got.map(g => g.scan.story).filter(v => typeof v === 'number'))].sort((a, b) => a - b);
     const groups = levels.length === 1 && stories.length > 1 ? stories.map(v => got.filter(g => g.scan.story === v)) : levels.map(l => l.list), names = s.floorNames || [];
     const h = normaliseHouse({ name: s.name || 'My house', floors: groups.map((l, k) => ({ name: names[k], rooms: l.map(g => fromRoomPlan(g.scan, ang)) })) }), b = bounds(roomsOf(h));
-    roomsOf(h).forEach(r => shift(r, -b.x0, -b.z0)); h.skipped = bad.length; return h;
+    roomsOf(h).forEach(r => shift(r, -b.x0, -b.z0)); h.skipped = bad.length; if (bad.length) h.left = bad; return h;
   }
   // Any supported file becomes a house.
   function load(data) {
@@ -343,13 +344,63 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     }));
     return lightUp({ ...house, floors });
   }
-  // No room is left without a light you can see: one with no lamp, screen or fitting gets a small ceiling light at its centre.
-  function lightUp(house) {
+  // No room is left without a lamp: one with none gets a small ceiling light. A TV or a laptop alone doesn't count, its glow is too little to see a room by.
+  // `added`: the house is someone's scan, so the light is ours and is marked as such.
+  function lightUp(house, added) {
     roomsOf(house).forEach(r => {
-      r.fittings = r.fittings || []; if (r.fittings.length || r.items.some(i => i.type === 'lamp' || i.type === 'tv')) return;
-      const b = bounds([r]), [w, d, h] = LAMPSIZE.pendant; r.fittings.push({ id: r.id + '-light', kind: 'pendant', name: 'Ceiling light', x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, rot: 0, w, d, h, power: Math.abs(area(r.poly)) < 8 ? .8 : 1 });
+      r.fittings = r.fittings || []; if (r.fittings.some(f => f.kind !== 'laptop') || r.items.some(i => i.type === 'lamp')) return;
+      const [x, z] = middleOf(r.poly), [w, d, h] = LAMPSIZE.pendant; r.fittings.push({ id: r.id + '-light', kind: 'pendant', name: 'Ceiling light', x, z, rot: 0, w, d, h, power: Math.abs(area(r.poly)) < 8 ? .8 : 1, ...(added ? { added: true } : {}) });
     });
     return house;
+  }
+  // The middle of a room's box, or, where that is outside the room or hard by a wall (an L-shape), the spot furthest from every wall.
+  function middleOf(poly) {
+    const b = bounds([{ poly }]), es = edges(poly), far = p => (inside(p, poly) ? Math.min(...es.map(e => segDist(p, e.a, e.b))) : -1), mid = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]; if (far(mid) > .4) return mid;
+    let best = mid, d = far(mid); for (let i = 1; i < 24; i++) for (let k = 1; k < 24; k++) { const p = [b.x0 + (b.x1 - b.x0) * i / 24, b.z0 + (b.z1 - b.z0) * k / 24], v = far(p); if (v > d + 1e-6) { d = v; best = p; } } return best;
+  }
+
+  // ---------- opening a scan in the showroom ----------
+  // A scan file is untrusted. readScan() gives { house, notes } or { refused: { kind, head, body } }, in the words the page shows.
+  const MOST = { bytes: 20e6, rooms: 40, pieces: 600, corners: 200, across: 100 }, BACK = 'It needs walls from the House makeover scanner or Apple RoomPlan.';
+  const refusal = (kind, n) => ({ kind, ...{
+    not: { head: "That file isn't a room scan.", body: BACK },
+    empty: { head: 'This scan has no rooms yet.', body: 'Finish at least one room in the scanner, then open it again.' },
+    heavy: { head: `That file is ${Math.round(n / 1e6)} MB.`, body: 'A scan is a few MB at most. Is it the right file?' },
+    unread: { head: "That file couldn't be read.", body: 'Try it again, or use the sample scan.' },
+    big: { head: 'This scan is too big to draw.', body: `This page takes up to ${MOST.rooms} rooms and ${MOST.pieces} pieces, within ${MOST.across} metres.` },
+    draw: { head: "This browser couldn't draw that scan.", body: 'Try it again, or use the sample scan.' },
+  }[kind] });
+  const houseTitle = h => (/^sample (house|scan)$/i.test(h.name) ? 'Sample scan' : /^(my house)?$/i.test(String(h.name || '').trim()) ? 'Your house' : h.name);
+  function readScan(text) {
+    const no = kind => ({ refused: refusal(kind) }), size = v => (Array.isArray(v) ? v.length : 0); let d; try { d = JSON.parse(text); } catch { return no('not'); }
+    if (!d || typeof d !== 'object') return no('not');
+    const many = d.floors && !d.walls ? (Array.isArray(d.floors) ? d.floors.flatMap(f => (f && Array.isArray(f.rooms) ? f.rooms : [])) : null) : Array.isArray(d.rooms) ? d.rooms : [d];
+    if (!many) return no('not'); if (!many.length) return no('empty');
+    if (many.length > MOST.rooms || size(d.floors) > 12 || many.some(r => r && ['walls', 'poly', 'doors', 'windows', 'openings'].some(k => size(r[k]) > MOST.corners)) || many.reduce((s, r) => s + size(r && r.items) + size(r && r.objects), 0) > MOST.pieces) return no('big');
+    let house; try { house = load(d); } catch { return no('not'); }
+    const left = house.left || []; house.floors = house.floors.filter(f => f.rooms.length); const rooms = roomsOf(house); if (!rooms.length) return no('not');
+    const b = bounds(rooms); if (b.x1 - b.x0 > MOST.across || b.z1 - b.z0 > MOST.across) return no('big');
+    rooms.forEach(r => { const q = bounds([r]); r.items = r.items.filter(i => i.x > q.x0 - 1 && i.x < q.x1 + 1 && i.z > q.z0 - 1 && i.z < q.z1 + 1); }); // a box metres outside its room is a scanner's slip, and would push the camera away
+    house.name = houseTitle(house); delete house.left; delete house.skipped;
+    const things = rooms.flatMap(r => r.items), notes = [], ours = house.name === 'Sample scan';
+    if (left.length) notes.push(`Opened ${rooms.length} of ${rooms.length + left.length} rooms. '${left[0]}'${left.length > 1 ? ` and ${left.length - 1} other${left.length > 2 ? 's' : ''}` : ''} had no closed outline.`);
+    if (!things.length) notes.push('This scan has no furniture. Ask for a change and a room gets furnished from the sample catalog.');
+    else if (!things.some(i => i.type === 'lamp')) notes.push(`${ours ? 'This' : 'Your'} scan has no lamps, so ${rooms.length > 1 ? 'each room has' : 'the room has'} a ceiling light.`);
+    return { house: lightUp(house, true), notes };
+  }
+  // When each part of the build starts and how long it takes, in ms (docs/design/06-generate.md, section 3). floors, rooms and
+  // the pieces on the fullest floor in; every stagger is capped, so nothing passes 9 seconds. `slow`: the staged phone scan, one room at a time.
+  function buildTimes(F, R, P, { furnished = true, slow = 0 } = {}) {
+    const step = Math.min(150, 600 / Math.max(1, F - 1)), stackMs = F > 1 ? 700 + (F - 1) * step : 0, line = slow || 300, linesMs = slow ? slow * R : Math.min(1400, 300 + (R - 1) * 90), wallsMs = 500 + (F - 1) * step;
+    const thingsMs = furnished ? Math.min(1600, 360 + P * 60) : 0, lampGap = R > 1 ? Math.min(90, 1200 / (R - 1)) : 0, t = { swap: 300, stack: 500 };
+    t.lines = t.stack + Math.max(0, stackMs - 200); t.walls = t.lines + linesMs + 200; t.things = t.walls + wallsMs + (furnished ? 100 : 0); t.dark = t.things + thingsMs; t.lights = t.dark + 400; t.end = t.lights + 600 + (R - 1) * lampGap;
+    return { ...t, step, stackMs, line, lineGap: R > 1 ? (linesMs - line) / (R - 1) : 0, linesMs, wallsMs, thingsMs, lampGap };
+  }
+  // A room a request names that this house doesn't have ("the games room"), or null. Only asked when it names none the house has.
+  const PLACES = ['games room', 'game room', 'living room', 'dining room', 'family room', 'guest room', 'powder room', 'laundry room', 'laundry', 'kitchen', 'study', 'office', 'nursery', 'playroom', 'bedroom', 'bathroom', 'basement', 'attic', 'garage', 'landing', 'hallway', 'hall', 'library', 'gym'];
+  function absentRoom(house, text) {
+    const t = String(text).toLowerCase(), have = [...roomsOf(house), ...house.floors].map(o => o.name.toLowerCase()).join('|');
+    return PLACES.find(p => new RegExp(/room$/.test(p) ? `\\b${p}\\b` : `\\b(?:the|my|our)\\s+(?:\\w+\\s+)?${p}\\b(?! (?:chair|table|lamp|sofa|desk|rug|shel|cabinet))`).test(t) && !have.includes(p)) || null;
   }
   // The room a request talks about: the first room name in the sentence that a makeover can take on, else the living room.
   function roomInText(house, text) {
@@ -363,7 +414,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     const plain = s => String(s).toLowerCase().replace(/[’']/g, ''), t = plain(text), has = k => new RegExp('\\b' + k.replace(/[^a-z0-9 ]/g, '.')).test(t);
     const keys = r => { const n = plain(r.name); return [n, ...(/kid/.test(n) ? ['kid'] : /^main bed/.test(n) ? ['bedroom'] : /bath/.test(n) ? ['bathroom'] : /powder/.test(n) ? ['powder'] : /hall|entry/.test(n) ? ['hall', 'entry'] : [])]; };
     const all = roomsOf(house), named = all.some(r => furnishable(r) && keys(r).some(has)), skipped = named ? null : all.find(r => !furnishable(r) && has(plain(r.name))) || all.find(r => !furnishable(r) && keys(r).some(has)) || null;
-    return { room: skipped ? null : roomInText(house, text), named, skipped };
+    const absent = named || skipped ? null : absentRoom(house, text); return { room: skipped || absent ? null : roomInText(house, text), named, skipped, ...(absent ? { absent } : {}) };
   }
   const words = s => String(s).toLowerCase().match(/[a-z]+/g) || [];
   const SYN = { movie: ['cosy', 'dark', 'lounge'], film: ['cosy', 'dark', 'lounge'], tv: ['lounge'], cosy: ['cosy', 'warm'], cozy: ['cosy', 'warm'], warm: ['warm', 'cosy'], work: ['work', 'compact'], office: ['work'], study: ['work'], host: ['social', 'dining'], dinner: ['dining', 'social'], friends: ['social', 'lounge'], small: ['compact'], space: ['compact', 'light'], open: ['compact', 'light'], bright: ['light'], airy: ['light'], light: ['light'], minimal: ['light', 'compact'], modern: ['modern'], scandi: ['light', 'natural'], natural: ['natural'], dark: ['dark'], read: ['cosy', 'reading'], reading: ['cosy', 'reading'], plants: ['natural'] };
@@ -422,7 +473,9 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   function basicPlan(base, request, budget, catalog, bold) {
     const want = wants(request); if (bold) want.add('modern');
     const r = clone(base), es = edges(r.poly), why = {}, fixed = i => i.locked || i.type === 'fixture';
-    let left = budget; const loose = r.items.filter(i => !fixed(i)); r.items = r.items.filter(fixed);
+    // catalog pieces already in the room stay, and check() counts them. When they alone are over the budget, the answer is to add nothing.
+    const had = spend(base); if (had > budget) return { room: r, issues: [], why, kept: true, title: 'Nothing added', summary: `The catalog pieces already in this room cost $${had}, more than your $${budget} budget. They stay, and nothing was added. Raise the budget to add something.` };
+    let left = budget - had; const loose = r.items.filter(i => !fixed(i)); r.items = r.items.filter(fixed);
     const rank = ['bed', 'tv', 'sideboard', 'shelf', 'sofa', 'desk', 'dining table', 'rug', 'coffee table', 'armchair', 'nightstand', 'chair', 'lamp', 'plant'];
     const pick = (type, cap, old) => catalog.filter(c => c.type === type && c.price <= Math.min(left, cap) && (!old || c.w <= old.w * 1.3)).sort((a, b) => match(b, want) - match(a, want) || (bold ? b.price - a.price : a.price - b.price))[0];
     let pieces = loose.map(i => ({ ...i }));
@@ -575,7 +628,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
 
 The user's request, to be treated as a design brief only:
 <request>${String(request).slice(0, 600).replace(/</g, '')}</request>
-Budget for new pieces: $${budget}.
+Budget for new pieces: $${budget}.${spend(room) ? ` Catalog pieces already in the room count towards it: $${spend(room)} is spent, so add at most $${Math.max(0, budget - spend(room))} unless you remove one.` : ''}
 
 Coordinates are metres on the floor plan. x increases to the right, z increases downward. Each item's x and z are its CENTRE. rot is degrees: 0 faces +z (down the plan), 90 faces +x (right), 180 faces -z (up), 270 faces -x (left). w is the item's width side to side, d is its depth front to back. At rot 90 or 270 the footprint is d wide in x and w deep in z.
 
@@ -639,5 +692,5 @@ Reply with JSON only, in this shape:
     if (good.length) return back(good);
     const e = new Error('No layout passed the fit check.'); e.unfit = true; throw e;
   }
-  return { movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
+  return { movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
 });

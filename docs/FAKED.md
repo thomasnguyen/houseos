@@ -19,7 +19,12 @@
 - **"Things that fit here":** real fit, sample products. `core.js` tries every catalog piece of the same type at that spot, but the
   products and prices are made up. The pictures are renders of our own models (`tools/make-cards.mjs`), not photographs. Your own
   piece is drawn as its nearest lookalike.
-- **Arranging lasts for the visit:** moves, turns, locks and swaps are kept in memory. A reload brings the showroom back as it was,
-  and the workbench doesn't know about them.
+- **Arranging lasts for the visit:** moves, turns, locks and swaps are kept in memory, in the sample house and in an opened scan alike.
+  A reload brings the showroom back as it was and your scan back as it was opened, and the workbench doesn't know about them.
 - **The showroom is a dressed copy:** the 16 catalog pieces, wall colours and lamps are added for show, and the basement is left out. The
-  workbench opens the plain scan with all three floors. After you import a scan, a request from the showroom opens on your house instead.
+  sample scan is the measurement itself: three floors, 13 rooms, nothing added but the ceiling lights below. Whichever house you are looking at is the
+  one the numbers, the composer and the workbench are about.
+- **Scan with your phone:** no phone is used. It replays the sample scan room by room. It asks for no camera, and carries the tag "Sample" all the way through.
+- **The build sequence:** the order and timing are staged. The rooms, sizes and pieces are the file's own.
+- **The light in an opened scan:** a scan says nothing about lighting. A lamp or TV it found is lit; every room without a lamp gets a ceiling light we add, at
+  the middle of the room. Such a light is tagged "added", not "yours", and is not counted among the pieces: "Moving 50 pieces in" is the 50 the sample scan has, and its 13 ceiling lights come in with them.

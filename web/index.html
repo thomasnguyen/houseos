@@ -83,7 +83,7 @@
   .foot p b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
   .foot small { display: block; color: var(--ink-3); font-size: 12px; } .foot small .short { display: none; }
   .foot[hidden], .ask[hidden] { display: none; } /* a failed load leaves the message and Reload, nothing else */
-  .own { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-left: -6px; padding: 5px 6px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--ink); transition: background var(--dur-quick) var(--ease-glide); }
+  .own[hidden] { display: none; } .own { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-left: -6px; padding: 5px 6px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--ink); transition: background var(--dur-quick) var(--ease-glide); }
   .own:hover { background: var(--raise); }
   .own svg { width: 16px; height: 16px; color: var(--ink-2); transition: transform var(--dur-quick) var(--ease-glide); } .own:hover svg { transform: translateX(3px); }
   .chips { display: none; }
@@ -149,13 +149,41 @@
   @media (max-width: 720px) and (max-height: 700px) { .cards li { width: 112px; } .card .size { display: none; } .card .line { position: absolute; right: 6px; bottom: 6px; } .card b { padding-right: 42px; } .acts { margin-top: 0; padding: 4px 16px; } .tries li:nth-child(n+2), #count, .foot small .long, .lv-room .tries, .typed .tries { display: none; } .foot small .short { display: inline; } .foot small { display: inline; margin-left: 5px; } .chips { margin-top: 2px; } .ask { margin-top: 8px; } .foot { margin-top: 6px; padding-top: 8px; } .panel { padding-top: 10px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); } }
   @media (max-width: 720px) { .poster { left: 0; width: 100%; height: 62%; } .skip .foot { margin-top: 10px; } .turn { left: 0; right: 0; bottom: calc(var(--sheet-h, 45%) + 12px); font-size: 12.5px; } }
   .bare .panel, .bare .scrim, .bare #tags, .bare .turn { display: none; }
-  @media (prefers-reduced-motion: reduce) { * { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; animation-duration: 1ms !important; } /* 0, not 1 ms: with 1 ms every size is still on its way when the rail measures its rows */ }
+
+  /* the one choice, the start step and the build (docs/design/06-generate.md) */
+  .tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; } .bare .tags { display: none; }
+  @media (min-width: 721px) { .few .ask { margin-top: 20px; } } /* a scan of a room or two: the composer follows the list, not the foot of the window */
+  #pick span { display: inline-block; padding: 4px 12px; border-radius: var(--r-pill); background: rgba(12, 13, 20, .62); color: var(--ink); } @media (max-width: 380px) { .lv-house .chips { gap: 4px; } .lv-house .chip { gap: 5px; padding: 7px 10px; font-size: 12.5px; } } /* three floors in one row at 360 */
+  .which { display: none; } .lv-house .which { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; flex: none; margin-top: 16px; padding: 3px; border-radius: var(--r-pill); background: var(--raise); } .which[hidden], .plain .told { display: none !important; }
+  .which button { position: relative; min-width: 0; height: 32px; padding: 0 8px; border-radius: var(--r-pill); font-size: 13.5px; font-weight: 500; line-height: 32px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); }
+  .which button:hover { color: var(--ink); } .which button[aria-current] { background: var(--raise-2); color: var(--ink); font-weight: 600; cursor: default; } .which svg { flex: none; width: 14px; height: 14px; }
+  .told { flex: none; margin: 12px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); } .told[hidden] { display: none; }
+  .ways, .oops, .skip-row { display: none; } .step .ways:not([hidden]), .step .oops:not([hidden]), .building .skip-row { display: block; }
+  .ways { margin: 18px -8px 0; } .ways ul { list-style: none; margin: 0; padding: 0; } .ways li + li { border-top: 1px solid var(--line); }
+  .ways button { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; padding: 11px 8px; border-radius: var(--r-s); transition: background var(--dur-quick) var(--ease-glide); } .ways button:hover { background: var(--raise); }
+  .ways b { font-size: 15px; font-weight: 600; } .ways span { grid-column: 1; font-size: 13px; line-height: 1.35; color: var(--ink-2); } .ways p { margin: 10px 8px 0; font-size: 12.5px; color: var(--ink-3); }
+  .ways i, .staged .head h1::after { content: "Sample"; font: 600 11.5px/1.5 var(--font); letter-spacing: 0; padding: 1px 8px; border-radius: var(--r-pill); background: var(--raise-2); color: var(--ink-2); } .ways i { grid-row: 1; grid-column: 2; align-self: center; } .staged .head h1::after { display: inline-block; margin-left: 10px; vertical-align: middle; }
+  .oops { margin-top: 18px; } .oops p { margin: 0; font-size: 15px; line-height: 1.4; } .oops b { display: block; color: var(--no); font-weight: 600; } .oops small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--ink-3); overflow-wrap: anywhere; }
+  .two { display: flex; gap: 8px; margin-top: 14px; } .skip-row { margin-top: 14px; }
+  .pick { position: relative; height: 32px; padding: 0 14px; border-radius: var(--r-pill); background: var(--raise); font-size: 13px; line-height: 32px; font-weight: 600; white-space: nowrap; transition: background var(--dur-quick) var(--ease-glide), transform var(--dur-instant) var(--ease-glide); } .pick:hover { background: var(--raise-2); } .pick:active { transform: scale(.97); } .pick.main { background: var(--ink); color: #15161f; }
+  .step #list, .step #more, .step .chips, .step #askbox, .step .foot, .step #hist, .building #list, .building #more, .building .chips, .building #askbox, .building .foot, .building #hist, .building .which { display: none !important; }
+  .step #tags, .step .tags, .building #tags, .building .tags { visibility: hidden; } .step .turn, .building .turn { opacity: 0 !important; }
+  #sub { font-variant-numeric: tabular-nums; } .own-house .head h1 { overflow-wrap: anywhere; } /* a name from a file may be one long word */
+  #nothing { display: none; } .nobuy #nothing { display: inline; } .nobuy #total, .nobuy #count, .nobuy .foot small { display: none !important; } .nobuy #nothing { font-size: 13px; }
+  @media (max-width: 720px) {
+    .lv-house .which { order: -1; margin: 0 0 10px; } .which button::after, .pick::after { content: ""; position: absolute; inset: -6px 0; }
+    .lv-house .tries li:nth-child(n+3) { display: none; } /* two examples, so the sheet stays under 46 percent */
+    .told { margin-top: 6px; font-size: 12.5px; } .ways { margin-top: 8px; } .ways button { padding: 9px 8px; } .ways span { font-size: 12.5px; } .ways p { display: none; } .oops { margin-top: 8px; } .oops small { margin-top: 4px; }
+    .building .head { display: block; padding-right: 70px; } .building .head h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .building .head p { margin-top: 4px; text-align: left; } .building .skip-row { position: absolute; right: 16px; top: 14px; margin: 0; }
+  }
 </style>
 
 <canvas id="c" aria-label="The sample house in 3D: two floors, lit from inside"></canvas>
 <img class="poster" id="poster" alt="The sample house at night: two floors, lit from inside">
 <div id="tags"></div>
 <p class="turn" id="turn">Drag to turn. Tap a floor to open it.</p>
+<p class="turn" id="pick"><span>Tap a piece to move or swap it</span></p>
 
 <div class="scrim"></div>
 <aside class="panel" aria-label="House makeover">
@@ -171,6 +199,19 @@
     <span id="toroom-sep" hidden>›</span><button id="toroom" data-act="room" hidden></button>
   </nav>
   <div class="head"><h1 id="title">Sample house</h1><p id="sub"></p></div>
+  <p class="told" id="told" hidden></p>
+  <div class="which" id="which" role="group" aria-label="Which house"><button data-start="sample-house">Sample house</button><button data-start="mine"><span>Your own scan</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></div>
+  <div class="ways" id="ways">
+    <ul>
+      <li><button data-start="file"><b>Open a scan file</b><span>A .json file from the House makeover scanner or Apple RoomPlan.</span></button></li>
+      <li><button data-start="scan"><b>Use the sample scan</b><span id="scan-line">The sample house as it was measured, nothing added.</span></button></li>
+      <li><button data-start="phone"><b>Scan with your phone</b><i>Sample</i><span>Tonight this plays a recorded scan, not your phone.</span></button></li>
+    </ul>
+    <p>Or drop a file anywhere on this page.</p>
+  </div>
+  <div class="oops" id="oops" role="alert" hidden><p><b></b><span></span><small></small></p><div class="two"><button class="pick main" id="other" data-start="file">Try another file</button><button class="pick" data-start="scan">Use the sample scan</button></div></div>
+  <div class="skip-row"><button class="pick" data-start="skip">Skip</button></div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
   <div class="acts" id="acts" hidden></div>
   <div class="fits" id="fits" hidden></div>
   <div class="scroll" id="list"></div>
@@ -187,8 +228,8 @@
     <ul class="tries" id="tries"></ul>
   </div>
   <div class="foot">
-    <p><b id="total"></b> <span class="diff" id="diff"></span> <span id="count"></span><small><span class="long">Sample catalog, prices are made up</span><span class="short">Sample prices</span></small></p>
-    <button class="own" id="own">Start from your own scan <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
+    <p><b id="total"></b> <span class="diff" id="diff"></span> <span id="count"></span><span id="nothing">No catalog pieces yet</span><small><span class="long">Sample catalog, prices are made up</span><span class="short">Sample prices</span></small></p>
+    <button class="own" id="another" data-start="another" hidden>Open another scan <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
   </div>
 </aside>
 
