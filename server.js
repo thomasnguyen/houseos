@@ -22,6 +22,12 @@ function read(req) {
     req.on('error', e => { clearTimeout(timer); no(e); });
   });
 }
+// For the log: what sort of failure. Only words on these lists are ever written. Anything else came from outside and could carry the key or the address.
+const NET = new Set(['ECONNREFUSED', 'ECONNRESET', 'ECONNABORTED', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'ENETDOWN', 'EADDRNOTAVAIL', 'EPIPE', 'EPROTO', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_SOCKET',
+  'CERT_HAS_EXPIRED', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'ERR_TLS_CERT_ALTNAME_INVALID', 'ERR_SSL_WRONG_VERSION_NUMBER', 'ERR_INVALID_URL', 'AbortError']);
+const TYPES = new Set(['insufficient_quota', 'rate_limit_exceeded', 'rate_limit_error', 'overloaded_error', 'invalid_request_error', 'authentication_error', 'permission_error', 'not_found_error', 'billing_error', 'api_error', 'server_error']);
+const kind = e => { const c = e.cause || e; return [c.code, ((c.errors || [])[0] || {}).code, c.name].find(v => NET.has(v)) || 'unknown'; };
+const type = j => { const e = (j && j.error) || {}, t = [e.type, e.code].find(v => TYPES.has(v)); return t ? ' ' + t : ''; };
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 // One AI call with a hard time limit. messages: [{role, content}] in plain text; photos go with the last one. → text
 async function chat(messages, { images = [], ms = 120000, schema, use } = {}) {
@@ -38,9 +44,9 @@ async function chat(messages, { images = [], ms = 120000, schema, use } = {}) {
       r = await fetch(PROXY.url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + PROXY.token }, body: JSON.stringify({ model, max_tokens: 8000, temperature: .2, messages: turns(oss ? [{ role: 'system', content: 'Reasoning: low' }, ...messages] : messages), ...(schema && !oss ? { response_format: { type: 'json_schema', json_schema: { name: 'answer', schema } } } : {}) }), signal: AbortSignal.timeout(ms) });
     }
     j = await r.json().catch(e => { if (e.name === 'TimeoutError') throw e; return {}; });
-  } catch (e) { note(e.name === 'TimeoutError' ? 'timed out' : 'not reached'); throw e.name === 'TimeoutError' ? fail(504, 'timeout', 'The AI took too long to answer. Try again.') : fail(502, 'offline', 'The AI can’t be reached right now. Check the internet connection and try again.'); }
+  } catch (e) { note(e.name === 'TimeoutError' ? 'timed out' : `not reached ${kind(e)}`); throw e.name === 'TimeoutError' ? fail(504, 'timeout', 'The AI took too long to answer. Try again.') : fail(502, 'offline', 'The AI can’t be reached right now. Check the internet connection and try again.'); }
   if (!r.ok) { // the reason stays short and is never passed on: it comes from outside
-    const why = String((j.error && j.error.message) || ''); note(`error ${r.status}`);
+    const why = String((j.error && j.error.message) || ''); note(`error ${r.status}${type(j)}`);
     throw r.status === 429 || r.status === 529 || /capacity|rate limit|overloaded/i.test(why) ? fail(503, 'busy', 'The AI is busy. Try again in a moment.') : r.status === 401 || r.status === 403 ? fail(502, 'key', 'The AI didn’t accept the server’s key.') : fail(502, 'ai_error', 'The AI had a problem. Try again.');
   }
   const c = AI === 'claude' ? (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('') : ((j.choices || [])[0] || {}).message?.content, text = typeof c === 'string' ? c : c == null ? '' : JSON.stringify(c); note('ok');

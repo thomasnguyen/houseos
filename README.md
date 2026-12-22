@@ -1,10 +1,12 @@
 # House makeover
 
-Scan a house with LiDAR, edit each room as a floor plan or in 3D, ask Claude for a makeover, and get a shopping list.
+Walk through a lit two-floor sample house in 3D, open any room in the workbench, ask AI for a makeover, and get a shopping list.
+You can also open a scan of your own house and edit it, one room at a time.
 
-The spec is `PRD.md`. The current state and next tasks are in `HANDOFF.md`.
+The spec is `PRD.md`. The current state and next tasks are in `HANDOFF.md`. Where things stood on 22 December 2026 is in `docs/MORNING.md`.
 
-Safari can't read LiDAR, so a small iPhone app does the scan and hands it to the web app it displays.
+Safari can't read LiDAR, so a small iPhone app is meant to do the scan and hand it to the web app it displays. That app is written but has
+never been built or run.
 
 ## Run it
 
@@ -49,7 +51,7 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 
 | File | Job |
 | --- | --- |
-| `web/core.js` | Room file, scan conversion, fit check, planner, Claude prompts |
+| `web/core.js` | Room file, scan conversion, fit check, planner, AI prompts |
 | `web/view3d.js` | Cutaway 3D view |
 | `web/models/` | Furniture and fixture models, textures and their sources |
 | `tools/make-models.mjs` | Builds the furniture and fixture models and the catalog |
@@ -61,6 +63,7 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `web/workbench.html`, `web/app.js` | The workbench: scan, arrange, makeover, shop, plan view |
 | `server.js` | Serves the app, calls the AI |
 | `ask.js` | Ask AI: prompt, checks and retries for one room |
+| `tools/five-runs.mjs` | Goes through the whole app five times from a fresh start, for `docs/runs.md`. Free unless you pass `--ai` |
 | `tools/try-ai.mjs` | Tries models on 12 requests, writes `docs/ai-results.md` |
 | `ios/` | LiDAR scanner |
 | `tools/play-arrange.mjs` | Plays the showroom with a mouse and a finger: move, turn, undo, swap, and checks the total |

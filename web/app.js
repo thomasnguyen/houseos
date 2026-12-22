@@ -113,7 +113,7 @@ async function run() {
   busy = true; $('run').disabled = true; const t0 = Date.now(), note = t => { $('prog').textContent = t; say(t); }; let m = 'Reading your room…'; note(m); const tick = setInterval(() => note(`${m} ${Math.round((Date.now() - t0) / 1000)}s`), 1000);
   const base = C.clone(S.original), from = S.room; from.items.filter(i => i.locked).forEach(i => { const k = base.items.findIndex(b => b.id === i.id); if (k >= 0) base.items[k] = C.clone(i); else base.items.push(C.clone(i)); });
   let opts = null, msg = '';
-  try { const a = await asker(); if (!a) msg = "Claude can't be reached here, so these come from the simple built-in planner."; else opts = await C.makeover({ room: base, request, budget, catalog, onTry: t => { m = t ? 'Fixing pieces that didn’t fit…' : 'Claude is designing…'; }, ask: p => a.ask('makeover', p, a.photos ? photos : []) }); }
+  try { const a = await asker(); if (!a) msg = "The AI can't be reached here, so these come from the simple built-in planner."; else opts = await C.makeover({ room: base, request, budget, catalog, onTry: t => { m = t ? 'Fixing pieces that didn’t fit…' : 'The AI is designing…'; }, ask: p => a.ask('makeover', p, a.photos ? photos : []) }); }
   catch (e) { msg = `${why(e)} These come from the simple built-in planner instead.`; }
   if (!opts) { m = 'Planning…'; await wait(30); opts = [false, true].map(b => C.basicPlan(base, request, budget, catalog, b)).filter(o => !o.issues.length); if (!opts.length) msg = "Couldn't find a layout that fits. Unlock something or raise the budget."; }
   clearInterval(tick); busy = false; $('run').disabled = false; $('prog').textContent = msg; $('prog').className = msg ? 's' : '';
@@ -132,7 +132,7 @@ async function frames(file, n) {
 const note = (t, bad) => { $('scannote').textContent = t; $('scannote').className = bad ? 'err' : 's'; };
 async function estimate(get) {
   if (busy) return; busy = true; note('Getting pictures ready…');
-  try { const a = await asker(); if (!a || !a.photos) throw new Error("Reading photos needs Claude, which can't be reached here. Open a LiDAR scan file instead."); const imgs = (await get()).slice(0, 12); if (!imgs.length) throw new Error('No pictures to read.'); note('Claude is working out the floor plan…'); say('Working out the floor plan…'); const room = C.fromEstimate(C.parseJson(await a.ask('estimate', {}, imgs))); photos = imgs.slice(0, 4); busy = false; S.view = 'plan'; open(C.load(room), 'scan'); note('Check the plan, then set one real wall length below.'); }
+  try { const a = await asker(); if (!a || !a.photos) throw new Error("Reading photos needs the AI, which can't be reached here. Open a LiDAR scan file instead."); const imgs = (await get()).slice(0, 12); if (!imgs.length) throw new Error('No pictures to read.'); note('The AI is working out the floor plan…'); say('Working out the floor plan…'); const room = C.fromEstimate(C.parseJson(await a.ask('estimate', {}, imgs))); photos = imgs.slice(0, 4); busy = false; S.view = 'plan'; open(C.load(room), 'scan'); note('Check the plan, then set one real wall length below.'); }
   catch (e) { busy = false; note(why(e), true); chrome(); }
 }
 function takeScan(data) { try { const d = typeof data === 'string' ? JSON.parse(data) : data, r = C.load(d); photos = []; (Array.isArray(d.photos) ? d.photos : []).slice(0, 4).forEach(p => { try { photos.push(new Blob([Uint8Array.from(atob(p), c => c.charCodeAt(0))], { type: 'image/jpeg' })); } catch {} }); S.view = 'plan'; open(r); note(`Scan loaded: ${C.roomsOf(S.house).length} rooms.` + (r.skipped ? ` ${r.skipped} had no usable walls and were left out.` : '')); return true; } catch (e) { note(e instanceof SyntaxError ? "That file isn't a room scan." : why(e), true); S.tab = 'scan'; chrome(); return false; } }
@@ -157,7 +157,7 @@ $('save').onclick = async () => { const data = (commit(), JSON.stringify(S.house
 // ---------- events ----------
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, i = sel();
-  if (d.t) { S.tab = d.t; if (d.t !== 'arrange') S.sel = null; if (view) view.before(comparing() ? S.original : null, catalog); chrome(); panels(); drawPlan(); store(); }
+  if (d.t) { S.tab = d.t; if (d.t !== 'arrange') S.sel = null; if (view) view.before(comparing() ? S.original : null, catalog); chrome(); panels(); drawPlan(); store(); document.querySelector('main').scrollTop = 0; }
   else if (d.wall) change(() => { S.room.wall = d.wall; }); else if (d.floor) change(() => { S.room.floor = d.floor; });
   else if (d.a === 'l') turn(1); else if (d.a === 'r') turn(-1); else if (d.a === 'lock') change(() => { i.locked = !i.locked; }); else if (d.a === 'del') change(() => { S.room.items = S.room.items.filter(k => k !== i); S.sel = null; });
   else if (d.swap) { const c = catalog.find(k => k.sku === d.swap), p = c && fits(c, i); if (p) change(() => { p.replaces = i.replaces || (i.sku ? undefined : i.id); S.room.items[S.room.items.indexOf(i)] = p; S.sel = p.id; }); }
