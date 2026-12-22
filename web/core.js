@@ -356,6 +356,14 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     rooms.forEach(r => { const n = r.name.toLowerCase().replace(/[’']/g, ''); [n, ...(/kid/.test(n) ? ['kid'] : /^main bed/.test(n) ? ['bedroom'] : [])].forEach(k => { const at = t.search(new RegExp('\\b' + k.replace(/[^a-z0-9 ]/g, '.'))); if (at >= 0 && (!best || at < best.at)) best = { at, r }; }); });
     return best ? best.r : rooms.find(r => /living/i.test(r.name)) || rooms[0] || null;
   }
+  // What a request is about, so the page can say so before it is sent: { room } a makeover can take on, `named` when the
+  // sentence said which, and `skipped`: a room it named that makeovers leave alone, when it named no other.
+  function requestRoom(house, text) {
+    const plain = s => String(s).toLowerCase().replace(/[’']/g, ''), t = plain(text), has = k => new RegExp('\\b' + k.replace(/[^a-z0-9 ]/g, '.')).test(t);
+    const keys = r => { const n = plain(r.name); return [n, ...(/kid/.test(n) ? ['kid'] : /^main bed/.test(n) ? ['bedroom'] : /bath/.test(n) ? ['bathroom'] : /powder/.test(n) ? ['powder'] : /hall|entry/.test(n) ? ['hall', 'entry'] : [])]; };
+    const all = roomsOf(house), named = all.some(r => furnishable(r) && keys(r).some(has)), skipped = named ? null : all.find(r => !furnishable(r) && has(plain(r.name))) || all.find(r => !furnishable(r) && keys(r).some(has)) || null;
+    return { room: skipped ? null : roomInText(house, text), named, skipped };
+  }
   const words = s => String(s).toLowerCase().match(/[a-z]+/g) || [];
   const SYN = { movie: ['cosy', 'dark', 'lounge'], film: ['cosy', 'dark', 'lounge'], tv: ['lounge'], cosy: ['cosy', 'warm'], cozy: ['cosy', 'warm'], warm: ['warm', 'cosy'], work: ['work', 'compact'], office: ['work'], study: ['work'], host: ['social', 'dining'], dinner: ['dining', 'social'], friends: ['social', 'lounge'], small: ['compact'], space: ['compact', 'light'], open: ['compact', 'light'], bright: ['light'], airy: ['light'], light: ['light'], minimal: ['light', 'compact'], modern: ['modern'], scandi: ['light', 'natural'], natural: ['natural'], dark: ['dark'], read: ['cosy', 'reading'], reading: ['cosy', 'reading'], plants: ['natural'] };
   const wants = req => new Set(words(req).flatMap(w => [w, ...(SYN[w] || [])]));
@@ -542,5 +550,5 @@ Reply with JSON only, in this shape:
     if (good.length) return back(good);
     const e = new Error('No layout passed the fit check.'); e.unfit = true; throw e;
   }
-  return { TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
+  return { TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
 });

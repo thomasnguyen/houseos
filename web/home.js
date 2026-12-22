@@ -28,13 +28,23 @@ function draw() {
   $('#pieces').innerHTML = room ? listed(room).map((i) => `<span class="chip">${esc(i.name)} <small class="${i.sku ? 'new' : ''}">${i.sku ? money(i.price) : 'yours'}</small></span>`).join('') : ''; $('#pieces').scrollLeft = 0;
   const [toHouse, sep, toFloor] = document.querySelectorAll('.crumbs > *'); toHouse.hidden = !floor; sep.hidden = toFloor.hidden = !room; if (room) { toFloor.textContent = floor.name; toFloor.dataset.floor = k; }
   const skip = !!room && !C.furnishable(room); $('#askbox').classList.toggle('skip', skip);
-  $('#note').textContent = skip ? 'Makeovers skip this room.' : room ? '' : 'Makeovers work on one room at a time for now.';
+  say();
   $('#tries').innerHTML = (skip ? [] : room ? (/living/i.test(room.name) ? TRIES.living : TRIES.room) : TRIES.house).map((t) => `<li><button>${esc(t)}</button></li>`).join('');
   $('#ask').placeholder = room ? 'Ask for a change in this room' : 'Ask for a change';
   const bought = rooms.flatMap((r) => r.items.filter((i) => i.sku)).length; $('#total').textContent = money(rooms.reduce((s, r) => s + C.spend(r), 0)); $('#count').textContent = `· ${count(bought, 'catalog piece')}`;
   if (level !== 'house') $('#turn').classList.remove('on');
-  grow(); fitRows(); if (phone()) body.style.setProperty('--sheet-h', panel.offsetHeight + 'px');
+  grow(); fitRows(); sheet();
 }
+const sheet = () => { if (phone()) body.style.setProperty('--sheet-h', panel.offsetHeight + 'px'); }; // the hint sits above the sheet, however tall it is
+// the line under the composer: what a makeover will do with these words, said before they are sent
+function say() {
+  const { room } = at(), text = $('#ask').value.trim(), about = !room && text ? C.requestRoom(house, text) : null, low = (r) => r.name.toLowerCase();
+  body.classList.toggle('typed', !!text);
+  $('#note').textContent = room ? (C.furnishable(room) ? '' : 'Makeovers skip this room.')
+    : about && about.skipped ? `Makeovers skip the ${low(about.skipped)}. Try the ${options()}.`
+    : 'Makeovers work on one room at a time for now.' + (about && !about.named && about.room ? ` This one will open in the ${low(about.room)}.` : '');
+}
+const options = () => { const rs = C.roomsOf(house).filter(C.furnishable), bed = (r) => /bed|kid/i.test(r.name), l = rs.filter((r) => !bed(r)).map((r) => r.name.toLowerCase()).sort((a, b) => /living/.test(b) - /living/.test(a)); if (rs.some(bed)) l.push('a bedroom'); return l.length > 1 ? l.slice(0, -1).join(', ') + ' or ' + l[l.length - 1] : l[0] || 'living room'; };
 // the composer is as tall as its words, up to three lines
 const grow = () => { const a = $('#ask'); a.style.height = 'auto'; a.style.height = Math.min(82, a.scrollHeight) + 'px'; a.style.overflowY = a.scrollHeight > 82 ? 'auto' : 'hidden'; $('#send').setAttribute('aria-disabled', String(!a.value.trim())); };
 // the list always ends on a whole row; what is left over is counted, and the count scrolls to it
@@ -51,17 +61,17 @@ function count() { const l = $('#list'), more = $('#more'), b = l.getBoundingCli
 
 // ---------- what the controls do ----------
 const go = (to) => { location.href = 'workbench.html?' + new URLSearchParams(to); };
-function send() { const text = $('#ask').value.trim(), r = at().room || (text && C.roomInText(house, text)); if (!text || !r) return $('#ask').focus(); go({ tab: 'makeover', room: r.id, ask: text }); }
-const resized = () => { fitRows(); if (view && phone()) view.refit(); }; // the sheet's height is part of the frame the camera aims for
+function send() { const text = $('#ask').value.trim(), r = at().room || (text && C.requestRoom(house, text).room); say(); if (!text || !r) return $('#ask').focus(); go({ tab: 'makeover', room: r.id, ask: text }); }
+const resized = () => { fitRows(); sheet(); if (view && phone()) view.refit(); }; // the sheet's height is part of the frame the camera aims for
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (b.id === 'send') send(); else if (b.id === 'own') go({ tab: 'scan' }); else if (b.id === 'again') location.reload();
   else if (b.id === 'more') { const l = $('#list'), end = l.scrollTop + l.clientHeight >= l.scrollHeight - 2; l.scrollTo({ top: end ? 0 : l.scrollTop + l.clientHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
-  else if (b.closest('.tries')) { $('#ask').value = b.textContent; grow(); resized(); $('#ask').focus(); }
+  else if (b.closest('.tries')) { $('#ask').value = b.textContent; say(); grow(); resized(); $('#ask').focus(); }
   else if (!view) return; else if (d.room) view.focusRoom(d.room); else if (d.floor) view.focusFloor(Number(d.floor)); else if (d.level === 'house') view.focusHouse();
 });
 $('#list').addEventListener('scroll', count, { passive: true });
-$('#ask').addEventListener('input', () => { const h = panel.offsetHeight; grow(); if (phone() ? panel.offsetHeight !== h : true) resized(); });
+$('#ask').addEventListener('input', () => { const h = panel.offsetHeight; say(); grow(); if (phone() ? panel.offsetHeight !== h : true) resized(); });
 $('#ask').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 // the list points at the house: resting on a room's name brings that room's lights up
 $('#list').addEventListener('pointerover', (e) => { if (!view || e.pointerType === 'touch' || view.focus.level === 'room') return; const b = e.target.closest('button[data-room]'); view.hint(b ? b.dataset.room : null); });
@@ -83,8 +93,8 @@ try {
     const v = kit.createHouseView({ canvas: $('#c'), labelLayer: $('#tags'), theme, house, catalog, shapes, inset });
     v.onFocus = (f, starting) => { view = v; if (starting) draw(); }; v.onPick = (room, k) => (v.focus.level === 'house' ? v.focusFloor(k) : v.focusRoom(room.id));
     // the opening plays on the first look only; ?open=1500 plays it anyway, that many milliseconds late, so a film can catch the dark house
-    const first = once(sessionStorage, 'showroom-opened');
-    await v.start({ open: first || q.has('open'), wait: 200 + (Number(q.get('open')) || 0) }); view = v; clearTimeout(wait); draw();
+    const first = once(sessionStorage, 'showroom-opened'), id = new URLSearchParams(location.hash.slice(1)).get('room'), back = id && C.roomsOf(house).some((r) => r.id === id) ? id : ''; // #room=<id>: coming back from the workbench
+    await v.start({ open: (first && !back) || q.has('open'), room: back, wait: 200 + (Number(q.get('open')) || 0) }); view = v; clearTimeout(wait); draw();
     if (view.focus.level === 'house' && once(localStorage, 'showroom-turned')) { $('#turn').classList.add('on'); $('#c').addEventListener('pointerdown', () => $('#turn').classList.remove('on'), { once: true }); }
     document.fonts?.ready.then(fitRows);
   } catch (e) { console.warn(e); clearTimeout(wait); view = null; draw(); plain('This browser can’t draw the 3D house. <a href="workbench.html">The plan view</a> still works.'); }

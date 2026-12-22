@@ -23,6 +23,8 @@ There is no git ignore file yet. Before the first commit, ignore `.env`, `node_m
 - `web/house.js`, `web/theme.js`: the showroom's 3D (`DESIGN.md` section 4). It draws only while something moves, then settles and stops. Useful addresses: `/?still`, `/?focus=room:Kitchen`, `/?az=130`, `/?floors=all`, `/?open=1500`, `/?debug` (prints shader errors, which are off otherwise).
 - `web/showroom.json`: the pieces, wall colours and lamps `furnish()` in `core.js` adds to the sample scan.
 - `web/workbench.html`, `web/app.js`: the workbench, which was the first page before. No build step or framework in either.
+- The showroom and the workbench don't show the same house. The workbench opens the plain sample scan: all three floors, without the showroom's 16 catalog pieces, colours and lamps. Once someone has imported a scan, a request sent from the showroom lands on **their** house, in the room with the same id if there is one, else the room they had open.
+- `tools/first-visit.mjs` times the first picture, for a first and a later visit.
 - Left undone in the showroom: the side rail at the top of the stairs is closed all the way, so nobody could step off (its last 0.8 m should be open; that is a fix to the `stairs-top` model), and the TV's moving picture was cut because it kept the living room from settling.
 - `.design/variants/direction/A/house-kit.js` has two lines swallowed by a comment, so it never adds the floor slab. `web/house.js` does.
 - `server.js`: static files plus `/api/ask`, `/api/makeover` and `/api/estimate`, which build the prompt on the server and call the AI: the proxy when it's set, or Claude. The only file that reads the keys.
@@ -87,14 +89,13 @@ like "under $1,500", also caps what that request buys. Allow 80 seconds; most an
 - **Working:** multi-floor scan import, room picker by floor, plan and 3D for one room, editing, room makeover, house-wide shopping list.
 - **Real model calls through the proxy:** `/api/ask` on 12 requests with two models, one makeover, one photo estimate from a screenshot. **Never tried:** Claude itself, and Ask AI from the page, which has no screen for it yet (brief 07).
 - **Never compiled or run:** everything in `ios/`.
-- **In `core.js` but not used by the UI yet:** `houseJobs`, `addRoom`, `moveRoom`, `turnRoom`, `rejoin`, `behind`. All but `behind` have tests.
+- **In `core.js` but not used by the UI yet:** `houseJobs`, `addRoom`, `moveRoom`, `turnRoom`, `rejoin`. All have tests. (`behind` is used by the showroom, to find the walls two rooms share.)
 
 ## Next tasks, in order
 
 1. **Compile and run `ios/`** on a LiDAR phone. Scan two rooms, then two floors. Save the JSON as a test fixture, without photos.
 2. **Try more real makeovers.** Only one has gone through the proxy. Log time and fit-check failures over five requests.
-3. **Stacked house view** in `view3d.js`. One group per floor, about 3 m apart, then house, floor and room focus with floor buttons. Look: walls cut at 1.1 m with cream caps, pale ground, long soft shadow, orange pins for new pieces and blue for locked. Between rooms, use `behind()` to make each wall half the gap thick, and draw a shared door once. Merge each piece into one mesh and rebuild only rooms whose data changed.
-   Done when the sample house shows all 13 rooms, a tap selects a room or piece, and it stays smooth on an iPhone.
+3. **Stacked house view: built**, as the showroom (`web/house.js`), not in `view3d.js`. It shows the sample house only. Next: show a scanned house in it, tap a piece to select it, and try it on a real iPhone.
 4. **Whole-floor plan** in `drawPlan`: every room on the floor, tap to select, zoom to a room.
 5. **Whole-house makeover**: a "This room / Whole house" choice, `houseJobs()` for the split, `makeover({..., house})` per room, three at a time, rooms appearing as they finish. A failed room keeps its layout.
    Done when the total stays in budget, undo reverts the whole makeover, and before/after works on the house.

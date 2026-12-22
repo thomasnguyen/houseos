@@ -46,5 +46,5 @@ export const theme = {
   rough: { matte: .88, gloss: .3, wall: .95, floor: .55 },
   camera: { fov: 24, house: { az: 222, el: 31, pad: [.05, .05], padPhone: [.03, .04] }, floor: { az: 222, el: 44, pad: [.05, .06], padPhone: [.03, .05] }, room: { az: 214, el: 38, elSmall: 55, pad: [.05, .06], padPhone: [.03, .05] } },
   post: { vignette: .3, bloom: 1.1, bloomThr: .9, grain: .035 },
-  roomTagY: 1.5, focusDim: .08, focusNight: .6, smallRoom: 8, liftAbove: 11, settleFade: 280, motion: { travel: 900, walls: 250 },
+  roomTagY: 1.5, focusDim: .08, focusNight: .6, smallRoom: 10, liftAbove: 11, settleFade: 280, motion: { travel: 900, walls: 250 },
 };

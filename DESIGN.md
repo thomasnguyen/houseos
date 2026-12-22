@@ -171,8 +171,8 @@ panel is a bottom sheet: full width, radius 22 px on the top corners, fill `--sh
   "2 more", first in the button row, which scrolls the rows. The button row is one line: "2 more", "Before · After",
   "Undo all", "Shopping list". On a phone too narrow to hold it (360 px) it scrolls sideways like the chip rows,
   and the count is first so it can never be the one scrolled out of sight.
-- **Short phones** (under 700 px high): only the first prompt at house and floor level, none at room level, and no
-  sample note under the total. Measured sheet heights at 360x640: house 40 percent, floor 44, room 42, a room
+- **Short phones** (under 700 px high): only the first prompt at house and floor level, none at room level. The
+  total reads "$1,355 Sample prices" on one line: the piece count goes, the sample label never does. Measured sheet heights at 360x640: house 40 percent, floor 44, room 42, a room
   makeovers skip 46, thinking 44, finished 44. At 390x844: 38, 41, 39, 42, 35 and 42.
 - **3D · Plan.** Not built in the variant and not part of brief 04. When the plan view is re-homed (brief 05), the
   switch is a two-way pill at the top right of the scene, 12 px in, at floor and room level, on desktop and phone.
@@ -427,12 +427,12 @@ this desktop GPU and says nothing about a phone.
 |---|---|---|
 | Frames drawn when nothing moves | 0 | 0 in one idle second, at every level |
 | Draw calls while orbiting | under 450 | House 209, main floor 120, living room 78, powder room 91. The moon's shadow pass comes on top in the frames where a caster moves |
-| Frame while orbiting, 1440x900 | under 8.3 ms | House 1.0 ms, living room 1.1 |
-| Frame while orbiting, 2880x1800 | under 8.3 ms | House 2.6 ms, main floor 2.7, living room 3.3, powder room 3.2 |
+| Frame while orbiting, 1440x900 | under 8.3 ms | House 1.0 ms, living room 1.2 |
+| Frame while orbiting, 2880x1800 | under 8.3 ms | House 3.0 ms, main floor 3.2, living room 3.7, powder room 3.7 |
 | Frame while orbiting, 390x844 at ratio 2, emulated | under 8.3 ms | House 1.1 ms |
 | Settle | about 0.6 s | 0.56 to 0.63 s, 35 to 39 frames |
-| First house on screen, local | under 1.5 s | First visit, no shader cached: 1.05 s to a pixel read back. Later visits: about 0.15 s to the first frame (a page mark). A first visit rests at 3.5 s, after the opening |
-| Triangles, whole house | report | 546,371 |
+| First house on screen, local | under 1.5 s | First visit, no shader built yet: 1.07 s. Later visit: 0.18 s. At rest after 3.6 s and 2.3 s, opening included. Repeat it with `node tools/first-visit.mjs <address>`, which says how it counts |
+| Triangles, whole house | report | 545,411 |
 | Shader programs | none | 38 |
 | Models on disk | under 15 MB | 14 MB |
 

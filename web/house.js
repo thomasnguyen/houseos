@@ -30,13 +30,18 @@ export const EASE = { glide: bezier(.16, 1, .3, 1), pop: bezier(.2, .9, .3, 1.18
 // while things move. Outside wall faces carry lampOut = 1 and never take this light. Light that really leaves a room
 // (through a door or a window) arrives only with the shadowed samples of the settle pass.
 const MAXL = 48;
-const lampU = { lampBox: { value: Array.from({ length: MAXL }, () => new THREE.Vector4()) }, lampAim: { value: Array.from({ length: MAXL }, () => new THREE.Vector4()) }, lampY: { value: Array.from({ length: MAXL }, () => new THREE.Vector3()) }, lampOutFill: { value: new THREE.Color(0, 0, 0) } };
+const lampU = { lampBox: { value: Array.from({ length: MAXL }, () => new THREE.Vector4()) }, lampAim: { value: Array.from({ length: MAXL }, () => new THREE.Vector4()) }, lampY: { value: Array.from({ length: MAXL }, () => new THREE.Vector3()) }, lampOutFill: { value: new THREE.Color(0, 0, 0) }, moonSoft: { value: new THREE.Vector2() } };
+// On the plinth and the ground the settled moon and sky shadows are read at four turned points round the true one: with a
+// dozen moon samples alone, light through the windows lands there as combs.
+const MOON = /getShadow\( directionalShadowMap\[ i \][^;]*?vDirectionalShadowCoord\[ i \] \)/, softMoon = (c) => c.replace(MOON, (t) => '( ' + [0, 1, 2, 3].map((k) => t.replace('vDirectionalShadowCoord[ i ]', `vDirectionalShadowCoord[ i ] + moonOff( ${k}.0 )`)).join(' + ') + ' ) * .25');
+const MOON_OFF = '#include <common>\nuniform vec2 moonSoft;\nvec4 moonOff( float k ) { float a = 6.2832 * ( rand( gl_FragCoord.xy * .01 ) + moonSoft.y + k * .25 ); return vec4( vec2( cos( a ), sin( a ) ) * moonSoft.x * sqrt( ( k + .5 ) * .25 ), 0., 0. ); }';
 const LAMP_LOOP = 'getPointLightInfo( pointLight, geometryPosition, directLight );', SPOT_LOOP = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
 // three.js writes the lamp loop out once per lamp. With 19 lamps in 27 materials a first visit spent 4 s compiling; as a loop it is the same light in a fraction of the time.
 const LIGHTS = (() => { const src = THREE.ShaderChunk.lights_fragment_begin, a = src.indexOf('#if ( NUM_POINT_LIGHTS > 0 )'), b = src.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )'); return src.slice(0, a) + src.slice(a, b).replace(/#pragma unroll_loop_(start|end)/g, '').replace('UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS', '0') + src.slice(b); })();
 const RE_DIRECT = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );'; // the first one in the chunk is the point lights' loop
 export function lampPatch(m, mode = 'in', first) {
   // 'in': lit by the lamps of the room the fragment is in. 'wall': the same, less the faces marked lampOut.
+  // 'piece': 'in', plus a floor of light, so the dark back of a shelf is never blacker than the night behind it.
   // 'slab': the same, on faces that look up only (a slab's sides and underside take no lamp light).
   // 'none': never lit by a lamp's point light (its shadowed samples still land: light through a window on the plinth).
   // 'sky': moon and sky only, no lamp light of any kind (the ground).
@@ -44,7 +49,7 @@ export function lampPatch(m, mode = 'in', first) {
   m.onBeforeCompile = (s, r) => {
     first?.(s, r);
     const noPoints = (c) => c.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0'), noSpots = (c) => c.replace('#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0');
-    if (mode === 'none' || mode === 'sky') { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', mode === 'sky' ? noSpots(noPoints(THREE.ShaderChunk.lights_fragment_begin)) : noPoints(THREE.ShaderChunk.lights_fragment_begin)); return; }
+    if (mode === 'none' || mode === 'sky') { s.uniforms.moonSoft = lampU.moonSoft; const c = softMoon(noPoints(THREE.ShaderChunk.lights_fragment_begin)); s.fragmentShader = s.fragmentShader.replace('#include <common>', MOON_OFF).replace('#include <lights_fragment_begin>', mode === 'sky' ? noSpots(c) : c); return; }
     Object.assign(s.uniforms, lampU);
     const out = mode === 'wall' || mode === 'slab';
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vLampPos;${out ? `\n${mode === 'wall' ? 'attribute float lampOut; ' : ''}varying float vLampOut;` : ''}`)
@@ -62,7 +67,7 @@ export function lampPatch(m, mode = 'in', first) {
 				directLight.color = pointLight.color * ( getDistanceAttenuation( ld, pointLight.distance, pointLight.decay ) + pool );
 			}
 		}`).replace(RE_DIRECT, `if ( directLight.visible ) ${RE_DIRECT}`).replace(SPOT_LOOP, `${SPOT_LOOP}
-		{ float sd = length( spotLight.position - geometryPosition ); directLight.color *= min( 1.0, sd * sd / ( LAMP_NEAR * LAMP_NEAR ) )${out ? ' * ( 1.0 - step( 0.5, vLampOut ) )' : ''}; }`) + (out ? '\n\treflectedLight.indirectDiffuse += vLampOut * lampOutFill * material.diffuseColor; // outside faces never go black, whichever way they are turned' : '')).replace('#include <common>', '#include <common>\n#define LAMP_NEAR 0.6');
+		{ float sd = length( spotLight.position - geometryPosition ); directLight.color *= min( 1.0, sd * sd / ( LAMP_NEAR * LAMP_NEAR ) )${out ? ' * ( 1.0 - step( 0.5, vLampOut ) )' : ''}; }`) + (out ? '\n\treflectedLight.indirectDiffuse += vLampOut * lampOutFill * material.diffuseColor; // outside faces never go black, whichever way they are turned' : mode === 'piece' ? '\n\treflectedLight.indirectDiffuse += PIECE_FLOOR + .02 * material.diffuseColor;' : '')).replace('#include <common>', '#include <common>\n#define LAMP_NEAR 0.6\n#define PIECE_FLOOR vec3( .0062, .0052, .0100 )');
   };
   m.customProgramCacheKey = () => 'lamp-' + mode + (first ? '-steady' : '');
   return m;
@@ -120,7 +125,7 @@ function modelShop(catalog, shapes, theme, mats) {
   function dress(m, repaint) {
     const c = m.clone(), lift = m.userData.lift || 1, glazed = /gloss|enamel|ceramic|glass/.test(m.userData.finish || ''); if (repaint) c.color.set(repaint).multiplyScalar(lift);
     capped(c.color, .8 * lift); c.metalness = Math.min(c.metalness, .3); c.roughness = Math.min(1, Math.max(c.roughness, glazed ? .3 : .45)); c.normalMap = c.aoMap = null; if (c.map) c.map.anisotropy = 4;
-    return lampPatch(c, 'in', m.onBeforeCompile);
+    return lampPatch(c, 'piece', m.onBeforeCompile);
   }
   async function piece(i, room) {
     if (i.type === 'rug' && !i.sku) return { root: await rug(i), flat: true };
@@ -137,7 +142,8 @@ function modelShop(catalog, shapes, theme, mats) {
   }
   // A rug the house already has: a plain woven one at its true size, in its own colour. The catalog's rugs have patterns of their own.
   async function rug({ w, d, color }) {
-    const weave = (await file('models/rg-122.glb')).getObjectByProperty('isMesh', true).material, m = weave.clone(), g = mergeGeometries([B(w, .012, d, 0, .001, 0, sh(color, -.06)), B(w - .16, .003, d - .16, 0, .012, 0, color), B(w - .24, .003, d - .24, 0, .0135, 0, sh(color, .05))], false), p = g.attributes.position, uv = g.attributes.uv;
+    // 24 mm thick, a dark border, a pale line and a deep field: without an edge of its own the settled lamp shadows ran straight on from the planks and it read as see-through
+    const weave = (await file('models/rg-122.glb')).getObjectByProperty('isMesh', true).material, m = weave.clone(), g = mergeGeometries([B(w, .018, d, 0, .001, 0, sh(color, -.18)), B(w - .16, .003, d - .16, 0, .0185, 0, sh(color, .1)), B(w - .21, .003, d - .21, 0, .021, 0, sh(color, -.1))], false), p = g.attributes.position, uv = g.attributes.uv;
     for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / 4, p.getZ(k) / 4); g.attributes.normal.array.forEach((_, k, n) => { n[k] = k % 3 === 1 ? 1 : 0; }); m.color.setScalar(weave.userData.lift || 1); m.vertexColors = true; m.normalMap = null; m.roughness = 1; return new THREE.Mesh(g, lampPatch(m, 'in', weave.onBeforeCompile));
   }
   const block = ({ w, d, h, color }) => new THREE.Mesh(B(w, h, d, 0, 0, 0, color), mats.matte); // nothing resembles it, or its model did not load
@@ -151,6 +157,7 @@ function buildPiece(i, lift, made, mats, theme) {
   else if (light.kind === 'screen') { // the film frame fills the glass; the light stands a little in front of it, the glow behind sits above the top edge
     const g = glow.geometry = glow.geometry.clone(), b = new THREE.Box3().setFromBufferAttribute(g.attributes.position), s = b.getSize(new THREE.Vector3()), P = g.attributes.position, uv = new Float32Array(P.count * 2);
     for (let k = 0; k < P.count; k++) { uv[k * 2] = (P.getX(k) - b.min.x) / s.x; uv[k * 2 + 1] = (P.getY(k) - b.min.y) / s.y; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    { const N = g.attributes.normal, ix = g.index, front = []; for (let k = 0, n = ix ? ix.count : N.count; k < n; k += 3) { const t = [0, 1, 2].map((j) => (ix ? ix.getX(k + j) : k + j)); if (t.every((v) => N.getZ(v) > .5)) front.push(...t); } if (front.length) g.setIndex(front); } // only the glass shines: the panel's edges showed as pink lines from behind
     glow.material = mats.art('screen', theme.screens.glow).clone(); addSource(p, { kind: 'screen', at: [at[0], at[1], at[2] + .12], dir: [0, -.25, 1], back: [0, i.h + .12, 0], colour: theme.screens.color, mesh: glow }, theme);
   } else if (G) { glow.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(G[0]).multiplyScalar(G[1]) }); p.userData.glows.push({ mesh: glow, glow: glow.material.color.clone() }); } // an oven window or a clock: it shines, it lights nothing
   return p;
@@ -192,20 +199,21 @@ const FINISH = { oak: ['wood', '#cfa878', .62], walnut: ['wood', '#7a5338', .58]
 const wallFacts = (rooms, theme) => rooms.map((r) => { const es = C.edges(r.poly); return { r, es, info: es.map((e) => { const ext = [.25, .5, .75].every((t) => !C.behind(rooms, r, e, e.len * t)), nb = C.behind(rooms, r, e); return { ext, t: ext ? theme.wallT : Math.max(.03, (nb ? nb.gap : .12) / 2) }; }) }; });
 // How tall each stretch of wall stands, for one side the camera is on and one focused room.
 function wallHeights(facts, theme, cam, small, hung) {
-  const plan = new Map(), sig = [], rooms = facts.map((f) => f.r), kerb = theme.nearH;
+  const plan = new Map(), hide = new Set(), sig = [], rooms = facts.map((f) => f.r), kerb = theme.nearH;
   for (const { r, es, info } of facts) es.forEach((e, k) => {
     const out = [-e.n[0], -e.n[1]], { ext } = info[k];
       const facing = out[0] * cam[0] + out[1] * cam[1], far = ext && facing < -.12;
       let H = far ? r.height : ext ? kerb : theme.cutH, low = null;
       if (small && r === small && facing > .12) H = Math.min(H, kerb);
       else if (small && r !== small && !ext && facing < -.12) { let a = null, b = null; for (let q = .025; q < e.len; q += .05) { const h = C.behind(rooms, r, e, q); if (h && h.room === small && h.gap < .2) { a ??= q - .025; b = q + .025; } } if (a != null) low = [a < .15 ? -1 : a, b > e.len - .15 ? e.len + 1 : b]; }
-      // a stretch of wall stays tall behind a mirror or a hood that hangs on it, however low the rest is cut
-      const up = (hung?.get(r.id) || []).map((m) => ({ s: (m.x - e.a[0]) * e.u[0] + (m.z - e.a[1]) * e.u[1], off: (m.x - e.a[0]) * e.n[0] + (m.z - e.a[1]) * e.n[1], m })).filter((o) => o.off > -.05 && o.off < .45 && o.s > 0 && o.s < e.len).map((o) => [o.s - o.m.w / 2 - .12, o.s + o.m.w / 2 + .12, Math.min(r.height, o.m.top + .12)]);
-      const hAt = (q) => Math.max(low && q > low[0] && q < low[1] ? Math.min(H, kerb) : H, ...up.filter((u) => q > u[0] && q < u[1]).map((u) => u[2]));
+      // a mirror or a hood goes when the wall it hangs on is cut below it
+      const up = (hung?.get(r.id) || []).map((m) => ({ s: (m.x - e.a[0]) * e.u[0] + (m.z - e.a[1]) * e.u[1], off: (m.x - e.a[0]) * e.n[0] + (m.z - e.a[1]) * e.n[1], m })).filter((o) => o.off > -.05 && o.off < .45 && o.s > 0 && o.s < e.len);
+      for (const o of up) if (H < o.m.top) hide.add(o.m.i);
+      const hAt = (q) => (low && q > low[0] && q < low[1] ? Math.min(H, kerb) : H);
       sig.push(far ? 1 : 0, low ? 2 : 0, H < theme.cutH - .01 && !ext ? 3 : 0);
-    plan.set(r.id + k, { cuts: [...(low || []), ...up.flatMap((u) => [u[0], u[1]])], h: hAt });
+    plan.set(r.id + k, { cuts: low || [], h: hAt });
   });
-  return { plan, sig: sig.join('') + (small ? small.id : '') };
+  return { plan, hide, sig: sig.join('') + (small ? small.id : '') };
 }
 // Halfway between two of those, so walls grow and sink instead of popping.
 const mixHeights = (a, b, u) => new Map([...b].map(([k, y]) => { const x = a.get(k); return [k, { cuts: [...x.cuts, ...y.cuts], h: (q) => x.h(q) + (y.h(q) - x.h(q)) * u }]; }));
@@ -355,7 +363,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     // the slab casts with its underside only (three.js draws back faces into shadow maps), too close to the plinth for the shadow
     // bias: lamp light and moonlight drew a thin line along the wall's foot. A second sheet just below the floor stops it.
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(sizeX + 2 * e, sizeZ + 2 * e).rotateX(-Math.PI / 2), mats.shade); sheet.position.set(cx, -.05, cz); sheet.castShadow = true; g.add(sheet);
-    const hung = new Map(rooms.map((r) => [r.room.id, (r.room.fittings || []).filter((i) => i.kind === 'mirror' || i.kind === 'hood').map((i) => ({ x: i.x, z: i.z, w: i.w, top: i.kind === 'hood' ? 2.4 : i.h }))]));
+    const hung = new Map(rooms.map((r) => [r.room.id, (r.room.fittings || []).filter((i) => i.kind === 'mirror' || i.kind === 'hood').map((i) => ({ x: i.x, z: i.z, w: i.w, i, top: i.kind === 'hood' ? 2.4 : i.h }))]));
     return { floor: f, k, group: g, baseY, rooms, wallMesh, glassMesh, shadeMesh, hung, facts, sig: '', heights: null, lift: 0 };
   });
   let strings = null, placeStrings = () => {};
@@ -376,7 +384,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     items.forEach((i, k) => { // a TV stands on the sideboard it shares a spot with
       const under = i.type === 'tv' && items.find((o) => o.type === 'sideboard' && Math.hypot(o.x - i.x, o.z - i.z) < .3), lift = under ? under.h : 0; put(buildPiece(i, lift, made[k], mats, theme), i, lift);
     });
-    for (const i of r.room.fittings || []) put(buildFitting(i, i.on && items.find((o) => o.name === i.on), mats, theme), i, i.lift || 0);
+    for (const i of r.room.fittings || []) { const p = buildFitting(i, i.on && items.find((o) => o.name === i.on), mats, theme); p.userData.fitting = i; put(p, i, i.lift || 0); }
     for (const p of r.pieces) for (const s of p.userData.sources) for (const l of [s.point, s.back]) if (l) { l.userData.lamp = { box: r.box, f, src: s, aim: l === s.point ? s.aim : null }; lampRoot.add(l); }
   })));
   const stackH = (floors.length - 1) * (STOREY + (theme.gap || 0)) + 2.5;
@@ -425,7 +433,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   const fillLamps = () => { for (const f of floors) for (const r of f.rooms) for (const p of r.pieces) for (const s of p.userData.sources) { s.point.intensity = s.base * (s.cfg.fill ?? .35) * s.dim; if (s.back) s.back.intensity = s.backBase * s.dim; s.mesh.material.color.copy(s.glow).multiplyScalar(.03 + .97 * s.dim); } for (const f of floors) for (const r of f.rooms) for (const p of r.pieces) for (const w of p.userData.glows) w.mesh.material.color.copy(w.glow).multiplyScalar(.03 + .97 * (r.dim ?? 1)); };
   const outFill = () => lampU.lampOutFill.value.set(theme.sky.out?.color ?? '#000000').multiplyScalar((theme.sky.out?.intensity ?? 0) * night);
   function lightsLive() {
-    key.visible = true; spot.visible = false; setShade(false); setKey(sunDir, sunCol, theme.sun.intensity); if (castersMoved) renderer.shadowMap.needsUpdate = true; castersMoved = false; hemi.intensity = theme.sky.live * night; side.intensity = (theme.sky.side?.intensity ?? 0) * night; outFill(); fillLamps();
+    lampU.moonSoft.value.set(0, 0); key.visible = true; spot.visible = false; setShade(false); setKey(sunDir, sunCol, theme.sun.intensity); if (castersMoved) renderer.shadowMap.needsUpdate = true; castersMoved = false; hemi.intensity = theme.sky.live * night; side.intensity = (theme.sky.side?.intensity ?? 0) * night; outFill(); fillLamps();
   }
   // The settle pass runs in whole rounds. One round = every lamp once, with a moon or a sky sample between each two.
   // After any whole round the running average is a fair picture, so only whole rounds are ever shown.
@@ -438,7 +446,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     plan = { round, L: round.length, count, seen: new Map() }; fillLamps();
   }
   function lightsSample(n) {
-    castersMoved = renderer.shadowMap.needsUpdate = true;
+    castersMoved = renderer.shadowMap.needsUpdate = true; lampU.moonSoft.value.set(.35 / (SR * 2), (n * .618) % 1);
     hemi.intensity = theme.sky.bounce * night; side.intensity = (theme.sky.side?.intensity ?? 0) * night; outFill();
     const role = plan.round[n % plan.L], weight = plan.L / plan.count.get(role), i = plan.seen.get(role) || 0; plan.seen.set(role, i + 1);
     const [u, v] = r2(i + (role === 'sky' ? 3 : 0));
@@ -507,7 +515,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     for (const f of floors) {
       if (!f.group.visible) continue;
       const rm = focus.level === 'room' && focus.floor === f.k ? f.rooms.find((r) => r.room.id === focus.room) : null, next = wallHeights(f.facts, theme, cam, rm && rm.small ? rm.room : null, f.hung);
-      if (!now && next.sig === f.sig) continue; f.sig = next.sig; const me = f.wallMove = {}, from = f.heights;
+      if (!now && next.sig === f.sig) continue; f.sig = next.sig; for (const r of f.rooms) for (const p of r.pieces) if (p.userData.fitting) p.visible = !next.hide.has(p.userData.fitting); const me = f.wallMove = {}, from = f.heights;
       if (now || !from || still) { f.heights = next.plan; buildWalls(f); invalidate(); continue; }
       tween(theme.motion.walls, (u) => { if (f.wallMove !== me) return; f.heights = u < 1 ? mixHeights(from, next.plan, u) : next.plan; buildWalls(f); }, { wall: true });
     }
@@ -635,9 +643,10 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   }
   // --- pointer: drag to turn, wheel or pinch to zoom, tap to pick ---
   const ray = new THREE.Raycaster(), pts = new Map(); let drag = null;
+  const under = (e) => { const b = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), camera); return ray.intersectObjects(floors.filter((f) => f.group.visible).flatMap((f) => f.rooms.map((r) => r.mesh)))[0]; }; // the floor under the pointer
   canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, moved: 0, pinch: pts.size === 2 ? Math.hypot(...[...pts.values()].reduce((a, b) => [a[0] - b[0], a[1] - b[1]])) : 0, dist: view.dist }; });
   canvas.addEventListener('pointermove', (e) => {
-    if (!pts.has(e.pointerId) || !drag) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!pts.has(e.pointerId) || !drag) { if (e.pointerType === 'mouse' && !travel && ready) { const h = under(e); canvas.style.cursor = h && h.object.userData.room.id !== focus.room ? 'pointer' : ''; } return; } pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2 && drag.pinch) { const d = Math.hypot(...[...pts.values()].reduce((a, b) => [a[0] - b[0], a[1] - b[1]])); if (!travel) view.dist = Math.min(view.fit * 1.6, Math.max(6, drag.dist * drag.pinch / d)); drag.moved = 99; invalidate(); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.moved > 4) { if (travel) travel.turn = false; view.az -= dx * .32; view.el = Math.min(78, Math.max(18, view.el + dy * .22)); invalidate(); }
@@ -646,8 +655,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     pts.delete(e.pointerId); if (!drag) return; const d = drag; if (!pts.size) drag = null;
     if (pts.size) { [drag.x, drag.y] = [...pts.values()][0]; return; } // one finger of two left: the other goes on turning from where it is
     if (d.moved > 4 || e.type === 'pointercancel') { if (!travel) updateWalls(); invalidate(); return; }
-    const b = canvas.getBoundingClientRect(); applyCamera(); ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), camera);
-    const hit = ray.intersectObjects(floors.filter((f) => f.group.visible).flatMap((f) => f.rooms.map((r) => r.mesh)))[0];
+    applyCamera(); const hit = under(e);
     if (hit) { const r = hit.object.userData.room; if (r.id !== focus.room) api.onPick?.(r, hit.object.userData.floor); } else if (focus.level !== 'house' && !travel) api.back(); // a tap on empty ground goes up one level
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -687,7 +695,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   // Start: the backdrop at once, then every model, then every shader, then the first picture. Nothing pops in.
   let ready = false; stage.visible = false; // `ready`, `drawing` and `settleReady` open in that order: placed, first shaders built, all shaders built
   resize(); lightsLive(); applyCamera(); renderer.setRenderTarget(liveRT); renderer.render(scene, camera); show(0); castersMoved = true;
-  api.start = async ({ open = false, wait = 200 } = {}) => {
+  api.start = async ({ open = false, wait = 200, room = '' } = {}) => {
     await furnish(); stage.visible = true; ready = true; refit(); updateWalls(true); lightsLive(); applyCamera(); syncLamps(true);
     performance.mark('house-models');
     // Two sets of shaders: the moving picture's, then the settle's (the lamps' shadows). Both are asked for at once, nothing is
@@ -697,7 +705,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     renderer.setRenderTarget(liveRT); renderer.compile(scene, camera); const first = [...renderer.info.programs];
     key.visible = false; spot.visible = true; renderer.setRenderTarget(sampRT); renderer.compile(scene, camera); renderer.setRenderTarget(null); key.visible = true; spot.visible = false; const all = [...renderer.info.programs];
     await built(first); drawing = true; castersMoved = true; performance.mark('house-ready'); built(all).then(() => { settleReady = true; performance.mark('house-shaders'); if (!raf) raf = requestAnimationFrame(frame); });
-    const f0 = q.get('focus') || '', name = f0.startsWith('room:') && f0.slice(5).toLowerCase(), hit = name && floors.flatMap((f) => f.rooms.map((r) => ({ f, r }))).find((o) => o.r.room.name.toLowerCase() === name || o.r.room.id === name), fl = f0.startsWith('floor:') && floors[Number(f0.slice(6))];
+    const f0 = q.get('focus') || (room && 'room:' + room), name = f0.startsWith('room:') && f0.slice(5).toLowerCase(), hit = name && floors.flatMap((f) => f.rooms.map((r) => ({ f, r }))).find((o) => o.r.room.name.toLowerCase() === name || o.r.room.id.toLowerCase() === name), fl = f0.startsWith('floor:') && floors[Number(f0.slice(6))];
     if (fl) go({ level: 'floor', floor: fl.k, room: null }, 1); else if (hit) go({ level: 'room', floor: hit.f.k, room: hit.r.room.id }, 1); // ?focus=floor:0, ?focus=room:Living room
     if (q.has('az')) { view.az = Number(q.get('az')); if (travel) travel.turn = false; else refit(); updateWalls(true); } // ?az=130 shoots the house turned, at any level
     if (open && !fl && !hit) api.lightsOn(wait);

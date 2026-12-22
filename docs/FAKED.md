@@ -16,3 +16,5 @@
   doesn't tell you how bright a lamp would be in your room.
 - **The film on the TV:** one still frame, drawn in code.
 - **Prices in the showroom:** sample prices from the made-up catalog. The total is a sum of those.
+- **The showroom is a dressed copy:** the 16 catalog pieces, wall colours and lamps are added for show, and the basement is left out. The
+  workbench opens the plain scan with all three floors. After you import a scan, a request from the showroom opens on your house instead.
