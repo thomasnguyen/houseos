@@ -1,0 +1,7 @@
+.env
+.env.*
+node_modules/
+ios/*.xcodeproj/
+.DS_Store
+factory/state/
+__pycache__/
