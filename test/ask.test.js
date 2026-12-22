@@ -86,8 +86,8 @@ async function replies() {
 
 // server.js with a stand-in for the proxy on this computer. The made-up token must never come back or be logged.
 async function server() {
-  const token = 'made-up-' + Math.random().toString(36).slice(2), seen = []; let next = [];
-  const proxy = http.createServer((q, s) => { let b = ''; q.on('data', d => { b += d; }).on('end', () => { seen.push({ auth: q.headers.authorization, body: JSON.parse(b), url: q.url }); const a = next.shift(); if (a === 'hang') return; s.writeHead(a.status || 200, { 'content-type': 'application/json' }); s.end(json(a.status ? { error: { message: `bad ${q.headers.authorization}` } } : { choices: [{ message: { content: a.text } }] })); }); });
+  const token = 'made_up_' + Math.random().toString(36).slice(2), seen = []; let next = [];
+  const proxy = http.createServer((q, s) => { let b = ''; q.on('data', d => { b += d; }).on('end', () => { seen.push({ auth: q.headers.authorization, body: JSON.parse(b), url: q.url }); const a = next.shift(); if (a === 'hang') return; s.writeHead(a.status || 200, { 'content-type': 'application/json' }); s.end(json(a.body ? a.body : a.status ? { error: { message: `bad ${q.headers.authorization}` } } : { choices: [{ message: { content: a.text } }] })); }); });
   await new Promise(ok => proxy.listen(0, '127.0.0.1', ok)); const url = `http://127.0.0.1:${proxy.address().port}/v1`; let said = '', got = '';
   const start = async env => { const port = await new Promise(ok => { const s = http.createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)); }); }), clean = { ...process.env }; ['AI', 'AI_MODEL', 'AI_RECORD', 'AI_PROXY_URL', 'AI_PROXY_TOKEN', 'ANTHROPIC_API_KEY'].forEach(k => delete clean[k]);
     const p = spawn(process.execPath, [path.join(__dirname, '../server.js')], { env: { ...clean, PORT: port, ...env } }); [p.stdout, p.stderr].forEach(o => o.on('data', d => { said += d; })); await new Promise((ok, no) => { p.stdout.once('data', ok); p.once('exit', no); });
@@ -113,6 +113,13 @@ async function server() {
     [code, o] = await off.post('/api/ask', { room: living, request: 'x' }); assert.deepEqual([code, o.code], [503, 'off']);
     for (const u of ['/.env.local', '/../.env.local', '/%2e%2e/.env.local', '/..%2f.env.local', '/ask.js', '/../server.js']) assert.equal((await s.get(u))[0], 404, u);
     next = ['hang']; const p = s.post('/api/ask', { room: living, request: 'x' }); await new Promise(r => setTimeout(r, 300)); proxy.closeAllConnections(); [code, o] = await p; assert.deepEqual([code, o.code], [502, 'offline']); assert.match(said, /not reached [A-Z_]+\n/); // the log says why, as a code
+    assert(!said.includes(token) && !said.includes(url), 'the log leaked');
+    // Outside words that look like a code: the key or a host name echoed as the error's type or code, or as a network failure's code. Only listed words are logged
+    for (const word of [token, 'localhost']) for (const error of [{ type: word }, { code: word }, { type: word, code: word, message: word }]) { said = ''; next = [{ status: 500, body: { error } }, { status: 500, body: { error } }]; [code, o] = await s.post('/api/ask', { room: living, request: 'x' }); assert.deepEqual([code, o], [502, { error: 'The AI had a problem. Try again.', code: 'ai_error' }]); assert(!said.includes(word), 'an outside word reached the log'); assert.match(said, /error 500\n/); }
+    said = ''; next = [{ status: 429, body: { error: { type: 'insufficient_quota' } } }, { status: 429, body: {} }]; await s.post('/api/ask', { room: living, request: 'x' }); assert.match(said, /error 429 insufficient_quota\n/);
+    { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-')), f = path.join(dir, 'broken.js'); let b;
+      try { for (const [cause, want] of [[{ code: token }, 'unknown'], [{ errors: [{ code: token }], name: token }, 'unknown'], [{ code: 'ENOTFOUND' }, 'ENOTFOUND']]) { fs.writeFileSync(f, `globalThis.fetch = async () => { throw Object.assign(new TypeError('fetch failed'), { cause: ${json(cause)} }); };`); said = ''; b = await start({ AI_PROXY_URL: url, AI_PROXY_TOKEN: token, NODE_OPTIONS: `--require ${json(f)}` }); [code, o] = await b.post('/api/ask', { room: living, request: 'x' }); b.stop(); assert.deepEqual([code, o.code], [502, 'offline']); assert(!said.includes(token)); assert(said.includes(`not reached ${want}\n`)); }
+      } finally { if (b) b.stop(); fs.rmSync(dir, { recursive: true }); } }
     assert(!said.includes(token) && !got.includes(token), 'the token leaked'); assert(!said.includes(url) && !got.includes(url), 'the proxy address leaked');
   } finally { s.stop(); slow.stop(); off.stop(); proxy.closeAllConnections(); proxy.close(); }
 }

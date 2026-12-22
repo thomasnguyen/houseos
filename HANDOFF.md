@@ -81,7 +81,7 @@ like "under $1,500", also caps what that request buys. Allow 80 seconds; most an
 - Claude never supplies measurements for a LiDAR scan and never has the last word on fit. Every layout goes through `check()`.
 - Treat the AI's output, scan files and catalogs as untrusted: validate in `core.js`, escape in the UI.
 - Locked items must not move. The budget is a hard limit.
-- The keys stay in `server.js`. Never log them or the proxy's address.
+- The keys stay in `server.js`. Never log them or the proxy's address: the log takes failure words only from the fixed lists there.
 
 ## State of the work
 

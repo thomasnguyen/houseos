@@ -27,6 +27,9 @@ Every run in both sets began with a restarted server and an empty browser profil
 The requests, in order: "Cosier for movie nights, under $1,500", "Calmer colours in the main bedroom", "Swap the chairs for black ones",
 "More light for reading", "Make this room cosier, under $1,500". All ten options passed the fit check and stayed under $1,500.
 
+`tools/five-runs.mjs` marked all five of these runs as failed ("BROKE"), because the browser's console showed the 502 our server sends when the
+AI can't be reached. Every step still finished.
+
 ## Second set: five answers
 
 One request a run, no retries by hand. All five came back with HTTP 200. The first set's requests, rooms and screens were used again.
@@ -53,8 +56,9 @@ What the AI returned, judged by the builder from the answers and the pictures, n
 2. **Calmer colours:** soft grey-beige walls, a sand rug, an olive tree and a lamp. Right, but the $140 rug lies almost hidden under the bed. The
    other option was dropped: it asked for a product that isn't in the catalog.
 3. **Black chairs:** four black chairs. Right. The bolder option also swaps the table and adds a rug and a tree, which nobody asked for.
-4. **More light for reading:** both options had a lamp, but squeezed in another desk and blocked the way from the door. Both dropped, so the page
-   showed the planner's rooms and said so. **Failed.**
+4. **More light for reading. Failed.** The first option kept the table, chair and bookshelf and added a desk and a floor lamp. `check()` refused it: no
+   clear path from the door to the chair or the bookshelf. The second took out the table and chair and put in a larger desk, an armchair, a reading
+   lamp and a rug. Refused too: no clear path from the door to the bookshelf. The page showed the planner's rooms and said so.
 5. **Cosier kids' room:** a rug, a lamp, a plant and two side tables. Right, but the side tables stand at the foot of the beds. The other option blocked the
    way to a bed and was dropped.
 
@@ -73,8 +77,9 @@ same chairs with a rug and a sideboard for $680. The first set stands as logged.
 - So the proxy isn't out of quota, and the key and address are right.
 - The five failures were connection failures. A refusal by the proxy, such as "over quota", would have been logged with its HTTP status, and none was.
 - 10.5 s fits Node's 10-second limit for opening a connection, so runs 2 to 5 probably never reached the proxy. Run 1 hung for 71 s and may have.
-- The exact cause is lost: the server logged only "not reached". **Fixed:** it now adds a bare code, such as ECONNRESET, or the HTTP status and
-  error type, never the address or the key.
+- The exact cause is lost: the server logged only "not reached". **Fixed:** it now adds a network error code
+  from a fixed list, such as ECONNRESET, or "unknown". A refusal is logged as its HTTP status, plus an error type if that is on a short fixed list.
+  Nothing else from outside is written, so the key and the address can't get in that way.
 - This shell does reach the outside: at about 09:43 three public sites answered curl, one answered Node, and the proxy's host accepted a
   connection. That wasn't checked during the runs, so where the fault was (this Mac, the line or the proxy's side) isn't known.
 
