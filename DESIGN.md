@@ -153,7 +153,7 @@ panel is a bottom sheet: full width, radius 22 px on the top corners, fill `--sh
   scan" on the right.
 - **The title row has two homes and no more.** Left: the title. Right: the sub line. Nothing else ever goes at
   its right end. Undo and Redo sit at the right end of the back-link row above it (that row shows for them even at
-  house level). "Skip" sits at the right end of the caption row during the build. "Option 1 · Option 2" is the
+  house level; on the desktop they sit at the right end of the wordmark row). "Skip" sits at the right end of the caption row during the build. "Option 1 · Option 2" is the
   first row of the middle, above the change rows, as on the desktop. The 3D · Plan switch is not in the sheet.
 - **Touch.** Every pill is 32 px tall and 44 px to the touch: the chip rows and the button row carry 6 px of
   padding above and below, and each pill's hit area (`::after`, inset -6 px 0) fills it. Rows of pills are 8 px
@@ -174,7 +174,7 @@ panel is a bottom sheet: full width, radius 22 px on the top corners, fill `--sh
 - **Short phones** (under 700 px high): only the first prompt at house and floor level, none at room level. The
   total reads "$1,355 Sample prices" on one line: the piece count goes, the sample label never does. Measured sheet heights in the app
   at 360x640: house 41 percent, floor 45, room 40, a room makeovers skip 34. At 390x844: 43, 45, 39 and 31.
-- **3D · Plan.** Not built in the variant and not part of brief 04. When the plan view is re-homed (brief 05), the
+- **3D · Plan.** Not built in the variant and not part of briefs 04 or 05. When the plan view is re-homed (brief 08), the
   switch is a two-way pill at the top right of the scene, 12 px in, at floor and room level, on desktop and phone.
 - No floor tags in the scene on the phone. Room tags at floor level never overlap: taken top to bottom, a tag that
   would touch one already placed steps down until it is clear (4 px of air). The camera's free rectangle is the screen above the sheet less 4 px,
@@ -502,12 +502,12 @@ rest: measured (camera distance, house to floor) 7 percent at 150 ms, 45 at 300,
 | Go into a room | camera travels (travel); other rooms' lights to 8 percent and the night to 60 percent (glide, so the room is picked out early in the move) | 900 |
 | Back | the same in reverse; lids come down (travel); at house level the strings fade in over the last 220 | 900 |
 | Walls follow the camera | wall tops to new heights | 250, glide, after the turn ends |
-| Pick up a piece | rises 0.08 m; its footprint shows on the floor as a soft cream ring | 160, glide |
+| Pick up a piece | rises 0.08 m; the light under it (cream, the footprint plus a soft edge) travels with it | 160, glide |
 | Drag | follows the pointer on the floor plane, one frame behind at most | none |
-| Refused spot | the ring turns `--no`; the piece does not enter; on release it travels back | 220, glide |
-| Land | drops 0.08 m, squash `scale(1.06, 0.94, 1.06)` at contact, back to 1 | 360 pop, then 220 snap |
+| Refused spot | the light under it goes out: a dark footprint with a `--no` rim, also under what is in the way. The piece stops at the last spot that fits and slides along what stops it | 160, glide |
+| Land | drops 0.08 m (120, `cubic-bezier(0.5, 0, 1, 0.6)`), squash `scale(1.05, 0.93, 1.05)` from the floor (60, glide), back to 1 (220, snap); the light under it jumps to 1.5 and eases back (360, glide). The settle starts only after this | 400 in all |
 | Swap in place | old piece sinks 0.1 m and scales to 0.9 while fading (160, glide); new piece drops from 0.35 m (360, pop) with the landing squash; its lamp, if any, comes up from 0 (600, glide) | total about 760 |
-| A piece is new | cream ring under it turns amber and fades | 900, glide, once |
+| A piece is new | the light under it is amber while it is being tried, and eases to cream when it is kept | 360, glide |
 | First open | rooms light one after another, top floor first, 90 apart, each 600 glide, starting 200 after the first frame. Built: `lightsOn` in the kit, `?open` in the variant, `A-opening-strip.jpg`. A travel that starts meanwhile takes the lamp levels over; hover does nothing until it ends | about 1,500, once per visit |
 | Ask, waiting | the other rooms are already at 8 percent; the room's own lamps fall to 35 percent (500, glide) then breathe between 35 and 50 percent, 2,400 a cycle, until the answer or the 45 s limit | ends with the answer |
 | Ask, changes land | in this order: the rest is already dim; one piece lands every 700 (a swap as above) with its line appearing in the list (360, pop, 40 stagger); **the lamp comes on last**: the room's lamps, and any new lamp, rise to 100 only after the last piece has landed | 600, glide, for the lamps |
@@ -531,6 +531,11 @@ ports as it stands:
   keeping any zoom. Replayed: the camera ended at exactly the fresh fit.
 - A pinch that is held through a travel starts again from the travel's end: its start distance and finger spread
   are reset when the travel ends, so the picture does not jump when zoom comes back.
+
+**A piece's states** (rest, hover, selected, lifted, refused, landing, new, locked), how a finger tells a piece
+from the camera, turn, lock, undo and the catalog of things that fit are specified in `docs/design/05-arrange.md`,
+with pictures `docs/design/pictures/05-*`. A piece is marked only by the light under it; hover never redraws the
+house; nothing settles while a piece is held. Red light does not read on a lamp-lit floor, so a refusal is darkness.
 
 **Built on the variant page:** hover, floor, room, back (links, Escape and a tap on empty ground), the travel
 curve, the strings' fades, the drag rule, the refit and pinch rules above, and stills of waiting and of the

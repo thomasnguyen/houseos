@@ -339,6 +339,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
       (d.catalog || []).forEach(({ sku, ...p }, k) => { if (bySku[sku]) r.items.push(asItem(bySku[sku], at(p, 'c' + k, r))); });
       (d.yours || []).forEach((p, k) => r.items.push({ price: 0, locked: false, ...at(p, 'y' + k, r) }));
       r.fittings = (d.fittings || []).map((p, k) => { const [w, dd, h] = LAMPSIZE[p.kind]; return { w, d: dd, h, power: 1, ...at(p, 'f' + k, r) }; });
+      r.fittings.forEach(f => { const t = f.on && r.items.find(i => i.name === f.on); if (t) Object.assign(f, { x: t.x, z: t.z, rot: t.rot, lift: t.h }); delete f.on; }); // a laptop stands on the table it names
     }));
     return lightUp({ ...house, floors });
   }
@@ -471,6 +472,94 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     return { room: r, issues: check(r, { baseline: base, budget }), why, title: bold ? 'Bolder version' : 'Close to your request', summary: 'Made by the built-in basic planner, using simple placement rules.' };
   }
 
+  // ---------- arranging: one piece moved, turned or swapped ----------
+  // Pure: a room and a wish go in, a changed copy or a reason comes out. The page draws the answer and decides nothing itself.
+  // A TV stands on the sideboard it shares a spot with, and a lamp or a laptop on a table: they travel as one group.
+  const movable = i => !!i && !i.kind && i.type !== 'fixture', turnBy = (r, a) => { const v = (r + a) % (2 * Math.PI); return v > Math.PI + 1e-9 ? v - 2 * Math.PI : v <= -Math.PI + 1e-9 ? v + 2 * Math.PI : v; };
+  function group(room, id, alone) { // { base, items (base first), fittings }. `alone`: a TV without its stand, for a swap
+    const it = room.items.find(i => i.id === id); if (!it) return null; const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < .3;
+    const base = (!alone && it.type === 'tv' && room.items.find(o => o.type === 'sideboard' && near(o, it))) || it;
+    return { base, items: [base, ...(base.type === 'sideboard' ? room.items.filter(t => t.type === 'tv' && near(t, base)) : [])],
+      fittings: movable(base) ? (room.fittings || []).filter(f => f.lift > 0 && Math.abs(f.lift - base.h) < .08 && rectDist([f.x, f.z], base) < .02) : [] };
+  }
+  function carry(p, from, to) { // where something standing on `from` is once `from` has become `to`
+    let [u, v] = spin(p.x - from.x, p.z - from.z, -from.rot); const lift = p.lift != null ? { lift: p.lift + to.h - from.h } : {};
+    if (to.w !== from.w || to.d !== from.d) { const a = Math.max(0, (to.w - p.w) / 2), b = Math.max(0, (to.d - p.d) / 2); u = clamp(u, -a, a); v = clamp(v, -b, b); }
+    const [x, z] = to.rot === from.rot && to.w === from.w && to.d === from.d ? [p.x - from.x, p.z - from.z] : spin(u, v, to.rot); return { ...p, x: to.x + x, z: to.z + z, rot: to.rot === from.rot ? p.rot : turnBy(p.rot, to.rot - from.rot), ...lift };
+  }
+  // The first thing wrong with the whole group once its base stands at `to`, or null.
+  function fitter(room, g) {
+    const ids = new Set(g.items.map(i => i.id)), others = room.items.filter(o => !ids.has(o.id));
+    return to => { const next = { ...g.base, ...to }; for (const i of g.items) { const s = itemIssues(room, i === g.base ? next : carry(i, g.base, next), others)[0]; if (s) return s; } return null; };
+  }
+  function place(room, g, to) { // a copy of the room with the group's base at `to`; `to` may be a whole other item (a swap)
+    const r = clone(room), next = { ...(to.id && to.id !== g.base.id ? {} : g.base), ...to }, on = (list, l) => list.map(p => (l.some(q => q.id === p.id) ? carry(p, g.base, next) : p));
+    r.items = on(r.items, g.items.slice(1)).map(i => (i.id === g.base.id ? clone(next) : i)); r.fittings = on(r.fittings || [], g.fittings); return r;
+  }
+  const verdict = (room, r) => ({ room: r, why: check(r, { baseline: room })[0] || null }); // check() has the last word on every landing, turn and swap
+  // A side within 0.10 m of a wall it is parallel to (5 degrees) goes to 0.02 m from it.
+  function toWall(room, i) {
+    let { x, z } = i; const c = Math.cos(i.rot), s = Math.sin(i.rot);
+    edges(room.poly).forEach(e => {
+      const q = (i.rot - Math.atan2(e.n[0], e.n[1])) / (Math.PI / 2); if (Math.abs(q - Math.round(q)) > 5 / 90) return;
+      const half = Math.abs(e.n[0] * c - e.n[1] * s) * i.w / 2 + Math.abs(e.n[0] * s + e.n[1] * c) * i.d / 2, t = (x - e.a[0]) * e.u[0] + (z - e.a[1]) * e.u[1], gap = (x - e.a[0]) * e.n[0] + (z - e.a[1]) * e.n[1] - half;
+      if (t > 0 && t < e.len && Math.abs(gap) <= .1) { x += e.n[0] * (.02 - gap); z += e.n[1] * (.02 - gap); }
+    });
+    return { x, z };
+  }
+  // Where a held piece goes when the hand asks for `asked` and it was last at `last`: there, or as far as it gets, sliding
+  // along what stops it. It walks there in short steps, so a quick hand still brings it right up to the wall.
+  // { x, z, why, asked }: `why` is the first issue at the asked spot, given only while that is more than 0.10 m away.
+  function slide(room, id, asked, last) {
+    const g = group(room, id), no = fitter(room, g), rot = last.rot != null ? last.rot : g.base.rot, want = { ...g.base, rot, x: asked.x, z: asked.z }, aim = { ...want, ...toWall(room, want) };
+    for (const p of [aim, want]) if (!no(p)) return { x: p.x, z: p.z, rot, why: null, asked: p };
+    let x = last.x, z = last.z; const n = clamp(Math.ceil(Math.hypot(aim.x - x, aim.z - z) / .04), 1, 40), x0 = x, z0 = z;
+    for (let k = 1; k <= n; k++) { const a = x0 + (aim.x - x0) * k / n, b = z0 + (aim.z - z0) * k / n, p = [[a, b], [a, z], [x, b]].find(([x, z]) => !no({ x, z, rot })); if (p) [x, z] = p; }
+    return { x, z, rot, why: Math.hypot(aim.x - x, aim.z - z) > .1 ? no(aim) : null, asked: aim };
+  }
+  const land = (room, id, to) => { const g = group(room, id); return verdict(room, place(room, g, { x: to.x, z: to.z, rot: to.rot != null ? to.rot : g.base.rot })); };
+  function near(room, g, it, max) { // the pose asked for, or the nearest one at the same angle that fits
+    const no = fitter(room, g); if (!no(it)) return it; const up = new Set(g.items.slice(1).map(i => i.id)), s = settle({ ...room, items: room.items.filter(i => i.id !== g.base.id && !up.has(i.id)) }, it, max);
+    return s && Math.abs(s.rot - it.rot) < 1e-6 && !no(s) ? s : null;
+  }
+  // 90 degrees clockwise seen from above (rot counts the other way), nudged up to 0.5 m if it has to be.
+  function turnAt(room, id, at) { const g = group(room, id), i = { ...g.base, ...at }; return near(room, g, { ...i, rot: turnBy(i.rot, -Math.PI / 2) }, .5); } // `at`: where it is held, if it is
+  function turnPiece(room, id) { const g = group(room, id), p = turnAt(room, id); return p ? verdict(room, place(room, g, p)) : { room: null, why: { id, kind: 'turn' } }; }
+  // A piece put in another's spot: same angle, back edge on the same line, nudged up to 0.4 m if it has to be. null: it doesn't fit.
+  function inSpot(room, id, it) {
+    const g = group(room, id, true), o = g.base, k = (o.d - it.d) / 2; return near(room, g, { ...it, rot: o.rot, x: o.x - Math.sin(o.rot) * k, z: o.z - Math.cos(o.rot) * k }, .4);
+  }
+  const stood = i => [i.x, i.z, i.rot].join();
+  // The piece you owned that this spot began with, if it has been swapped out: exactly where it stood, unless the spot has moved since.
+  function yoursFor(room, id) { const i = room.items.find(i => i.id === id), m = i && i.mine; if (!m) return null; if (m.at === stood(i)) { const g = group(room, id, true); if (!fitter(room, g)(m.item)) return clone(m.item); } return inSpot(room, id, m.item); }
+  // Catalog pieces of the same type that fit this spot, cheapest first, each where it would stand.
+  function fits(room, id, catalog) {
+    const i = room.items.find(i => i.id === id), same = catalog.filter(c => c.type === i.type), list = [];
+    same.forEach(c => { if (c.sku === i.sku) return; const at = inSpot(room, id, asItem(c)); if (at) list.push(at); }); const has = same.some(c => c.sku === i.sku);
+    return { here: i, mine: yoursFor(room, id), list: list.sort((a, b) => a.price - b.price), fit: list.length + (has ? 1 : 0), all: same.length };
+  }
+  function swapPiece(room, id, it) {
+    const g = group(room, id, true), old = g.base, next = clone(it), m = old.sku ? old.mine : { item: old, at: null }; delete next.mine;
+    if (next.sku && m) next.mine = { item: clone(m.item), at: !old.sku || m.at === stood(old) ? stood(next) : null }; return verdict(room, place(room, g, next));
+  }
+  // Undo and redo: what a room held before and after each step. Locks are not steps: they stay as they are now.
+  const holds = room => clone({ items: room.items, fittings: room.fittings || [] });
+  const restore = (room, was) => { const now = new Map(room.items.map(i => [i.id, i.locked])), r = { ...clone(room), ...clone(was) }; r.items.forEach(i => { if (now.has(i.id)) i.locked = now.get(i.id); }); return r; };
+  function makeHistory(depth = 50) {
+    const done = [], undone = []; return { push(s) { done.push(s); if (done.length > depth) done.shift(); undone.length = 0; }, undo() { const s = done.pop() || null; if (s) undone.push(s); return s; }, redo() { const s = undone.pop() || null; if (s) done.push(s); return s; }, get canUndo() { return done.length > 0; }, get canRedo() { return undone.length > 0; }, get size() { return done.length; } };
+  }
+  // Names as they read inside a sentence: "Wool rug, berry" is "wool rug", a TV stays a TV.
+  const inWords = n => String(n).split(',')[0].replace(/[A-Za-z]+/g, w => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase()));
+  function reason(rooms, room, s, i) { // `i`: the piece at the spot that was refused
+    const name = id => inWords((room.items.find(o => o.id === id) || i).name);
+    if (s.kind === 'wall') return "That's through the wall.";
+    if (s.kind === 'overlap') return `The ${name(s.other)} is in the way.`;
+    if (s.kind === 'path') return `That would cut the ${name(s.id)} off from the door.`;
+    if (s.kind === 'turn') return `No room to turn the ${inWords(i.name)} here.`;
+    const c = corners(i), hit = room.openings.filter(o => o.type !== 'window').map(o => ({ o, k: overlap(c, doorZones({ ...room, openings: [o] })[0] || c) })).sort((a, b) => b.k - a.k)[0], b = hit && behind(rooms, room, edges(room.poly)[hit.o.edge], hit.o.start + hit.o.width / 2);
+    return b ? `That blocks the door to the ${inWords(b.room.name)}.` : 'That blocks the doorway.';
+  }
+
   // ---------- prompts ----------
   const f2 = v => Math.round(v * 100) / 100;
   function makeoverPrompt({ room, request, budget, catalog, issues, previous, house }) {
@@ -550,5 +639,5 @@ Reply with JSON only, in this shape:
     if (good.length) return back(good);
     const e = new Error('No layout passed the fit check.'); e.unfit = true; throw e;
   }
-  return { TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
+  return { movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
 });

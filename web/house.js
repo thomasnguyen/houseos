@@ -101,16 +101,20 @@ const FITTING = {
 // A lamp's point light hangs on the house, not on the piece, so the number of lights never changes and no shader is
 // compiled again when a floor leaves the picture.
 function addSource(p, { kind = 'lamp', at, dir = [0, -1, 0], colour, power = 1, mesh, back }, theme) {
-  const cfg = kind === 'lamp' ? theme.practicals : theme.screens, turn = new THREE.Vector3(0, 1, 0), aim = new THREE.Vector3(...dir).normalize().applyAxisAngle(turn, p.rotation.y);
-  const local = (v) => new THREE.Vector3(...v).applyAxisAngle(turn, p.rotation.y).add(p.position);
-  const point = new THREE.PointLight(colour, cfg.intensity * power, cfg.distance, 2); point.userData.at = local(at);
+  const cfg = kind === 'lamp' ? theme.practicals : theme.screens, aim = new THREE.Vector3();
+  const point = new THREE.PointLight(colour, cfg.intensity * power, cfg.distance, 2); point.userData.at = new THREE.Vector3();
   const src = { close: p.position.y > .3 && kind !== 'screen', kind, at, dir, aim, colour: new THREE.Color(colour), power, point, base: point.intensity, cfg, dim: 1, mesh, glow: mesh.material.color.clone() };
-  if (back) { src.back = new THREE.PointLight(cfg.back.color, cfg.back.intensity, cfg.back.distance, 2); src.back.userData.at = local(back); src.backBase = src.back.intensity; }
-  p.userData.sources.push(src);
+  if (back) { src.back = new THREE.PointLight(cfg.back.color, cfg.back.intensity, cfg.back.distance, 2); src.back.userData.at = new THREE.Vector3(); src.backAt = back; src.backBase = src.back.intensity; }
+  p.userData.sources.push(src); aimLights(p);
+}
+// a lamp carries its light: called again whenever its piece has moved
+const UP = new THREE.Vector3(0, 1, 0);
+function aimLights(p) {
+  for (const s of p.userData.sources) { s.aim.set(...s.dir).normalize().applyAxisAngle(UP, p.rotation.y); s.point.userData.at.set(...s.at).applyAxisAngle(UP, p.rotation.y).add(p.position); if (s.back) s.back.userData.at.set(...s.backAt).applyAxisAngle(UP, p.rotation.y).add(p.position); }
 }
 const seat = (i, y = 0) => { const p = new THREE.Group(); p.position.set(i.x, y, i.z); p.rotation.y = i.rot || 0; p.userData = { item: i, sources: [], glows: [] }; return p; };
-function buildFitting(i, on, mats, theme) {
-  const geos = [], p = on ? seat({ ...i, x: on.x, z: on.z, rot: on.rot }, on.h) : seat(i, i.lift || 0); FITTING[i.kind](i, geos); const gl = geos.glow, lamp = !gl.kind, S = theme.screens, P = theme.practicals;
+function buildFitting(i, mats, theme) {
+  const geos = [], p = seat(i, i.lift || 0); FITTING[i.kind](i, geos); const gl = geos.glow, lamp = !gl.kind, S = theme.screens, P = theme.practicals;
   const m = new THREE.Mesh(mergeGeometries(geos, false), geos.gloss ? mats.gloss : mats.matte); m.castShadow = !geos.flat; m.receiveShadow = true;
   const shade = new THREE.Mesh(gl.geo, (lamp ? mats.emit(i.light && i.light !== P.color ? sh(i.light, .18) : P.shade, P.glow) : mats.art(gl.kind, S.glow)).clone()); p.add(m, shade);
   addSource(p, { ...gl, colour: i.light || (lamp ? P.color : S.laptop), power: i.power, mesh: shade }, theme); geos.forEach((g) => g.dispose()); return p;
@@ -119,7 +123,7 @@ function buildFitting(i, on, mats, theme) {
 // Loads each model file once, dresses it once, and hands out copies that share their geometry and materials.
 function modelShop(catalog, shapes, theme, mats) {
   const gltf = new GLTFLoader(), files = new Map(), dressed = new Map(), bySku = Object.fromEntries(catalog.map((c) => [c.sku, c]));
-  const file = (url) => { if (!files.has(url)) files.set(url, gltf.loadAsync(new URL(url, import.meta.url).href).then((g) => finish(THREE, g.scene))); return files.get(url); };
+  const file = (url) => { if (!files.has(url)) { const f = gltf.loadAsync(new URL(url, import.meta.url).href).then((g) => finish(THREE, g.scene)); files.set(url, f); f.catch(() => files.delete(url)); } return files.get(url); };
   // Materials under this light (DESIGN.md, "Real GLB models"): nothing whiter than 0.8, little metal since there is no
   // reflection map, no mirror-smooth faces, no normal maps, and every one lit by the lamps of its own room only.
   function dress(m, repaint) {
@@ -131,10 +135,10 @@ function modelShop(catalog, shapes, theme, mats) {
     if (i.type === 'rug' && !i.sku) return { root: await rug(i), flat: true };
     const sold = i.sku && bySku[i.sku], as = sold && sold.model ? null : shapeFor(i, catalog, shapes, room), url = as ? as.model : sold && sold.model, look = sold ? {} : theme.restyle(i, room) || {}, light = as ? as.light : sold && sold.light;
     if (!url) return { root: block(i) };
-    const colour = as && as.tint ? look.color || as.tint : null, key = [url, colour, JSON.stringify(look.also || '')].join(); if (!dressed.has(key)) dressed.set(key, file(url).then((src) => {
+    const colour = as && as.tint ? look.color || as.tint : null, key = [url, colour, JSON.stringify(look.also || '')].join(); if (!dressed.has(key)) { const made = file(url).then((src) => {
       const root = colour ? tint(src, colour) : src.clone(true), made = new Map();
       root.traverse((o) => { if (!o.isMesh || (light && o.name === light.mesh)) return; if (!made.has(o.material)) made.set(o.material, dress(o.material, look.also?.[o.material.name])); o.material = made.get(o.material); }); return root;
-    }));
+    }); dressed.set(key, made); made.catch(() => dressed.delete(key)); }
     const o = (await dressed.get(key)).clone(true); if (as && as.turn) o.rotation.y = as.turn; if (as && as.flip) o.scale.x *= -1;
     const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = new THREE.Group(); if (as) s.y = as.h;
     o.position.set(-c.x, -b.min.y, -c.z); k.add(o); k.scale.set(i.w / (s.x || 1), i.h / (s.y || 1), i.d / (s.z || 1));
@@ -147,7 +151,8 @@ function modelShop(catalog, shapes, theme, mats) {
     for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / 4, p.getZ(k) / 4); g.attributes.normal.array.forEach((_, k, n) => { n[k] = k % 3 === 1 ? 1 : 0; }); m.color.setScalar(weave.userData.lift || 1); m.vertexColors = true; m.normalMap = null; m.roughness = 1; return new THREE.Mesh(g, lampPatch(m, 'in', weave.onBeforeCompile));
   }
   const block = ({ w, d, h, color }) => new THREE.Mesh(B(w, h, d, 0, 0, 0, color), mats.matte); // nothing resembles it, or its model did not load
-  return async (i, room) => { try { return await piece(i, room); } catch (e) { console.warn('Model not loaded, drawing a plain block:', i.name, e.message); return { root: block(i), flat: i.h < .04 }; } };
+  return async (i, room, strict) => { try { return await piece(i, room); } catch (e) { if (strict) throw e; // a swap would rather not happen than land a block
+    console.warn('Model not loaded, drawing a plain block:', i.name, e.message); return { root: block(i), flat: i.h < .04 }; } };
 }
 function buildPiece(i, lift, made, mats, theme) {
   const p = seat(i, lift), { root, light, scale, flat } = made; p.add(root); let glow = null;
@@ -355,7 +360,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
       const b = C.bounds([r]), mg = {};
       for (const e of C.edges(r.poly)) { const ext = [.25, .5, .75].every((t) => !C.behind(f.rooms, r, e, e.len * t)), nb = C.behind(f.rooms, r, e), m = ext ? theme.wallT + .01 : (nb ? nb.gap : .12) / 2, side = Math.abs(e.n[0]) > Math.abs(e.n[1]) ? (e.n[0] > 0 ? 'x0' : 'x1') : (e.n[1] > 0 ? 'z0' : 'z1'); mg[side] = Math.min(mg[side] ?? m, m); }
       const box = new THREE.Vector4(b.x0 - (mg.x0 ?? .06) - cx, b.z0 - (mg.z0 ?? .06) - cz, b.x1 + (mg.x1 ?? .06) - cx, b.z1 + (mg.z1 ?? .06) - cz);
-      return { room: r, mesh, pieces: [], things: [], box, centre: c, small: Math.abs(C.area(r.poly)) < theme.smallRoom };
+      return { room: r, mesh, pieces: [], get things() { return this.pieces.map((p) => ({ x: p.userData.item.x, z: p.userData.item.z, h: p.userData.item.h + (p.userData.lift || 0) })); }, box, centre: c, small: Math.abs(C.area(r.poly)) < theme.smallRoom };
     });
     const wallMesh = new THREE.Mesh(new THREE.BufferGeometry(), mats.wall); wallMesh.castShadow = wallMesh.receiveShadow = true; g.add(wallMesh);
     const glassMesh = new THREE.Mesh(new THREE.BufferGeometry(), mats.glass); glassMesh.renderOrder = 5; g.add(glassMesh);
@@ -379,12 +384,12 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   // Every piece of every room at once: files are fetched together, and nothing is drawn until all of them are in.
   const shop = modelShop(catalog, shapes, theme, mats);
   const furnish = () => Promise.all(floors.flatMap((f) => f.rooms.map(async (r) => {
-    const items = r.room.items, put = (p, i, lift = 0) => { r.pieces.push(p); r.things.push({ x: i.x, z: i.z, h: i.h + lift }); f.group.add(p); };
+    const items = r.room.items, put = (p, i, lift = 0) => { p.userData.lift = lift; r.pieces.push(p); f.group.add(p); };
     const made = await Promise.all(items.map((i) => shop(i, r.room)));
     items.forEach((i, k) => { // a TV stands on the sideboard it shares a spot with
       const under = i.type === 'tv' && items.find((o) => o.type === 'sideboard' && Math.hypot(o.x - i.x, o.z - i.z) < .3), lift = under ? under.h : 0; put(buildPiece(i, lift, made[k], mats, theme), i, lift);
     });
-    for (const i of r.room.fittings || []) { const p = buildFitting(i, i.on && items.find((o) => o.name === i.on), mats, theme); p.userData.fitting = i; put(p, i, i.lift || 0); }
+    for (const i of r.room.fittings || []) { const p = buildFitting(i, mats, theme); p.userData.fitting = i; put(p, i, i.lift || 0); }
     for (const p of r.pieces) for (const s of p.userData.sources) for (const l of [s.point, s.back]) if (l) { l.userData.lamp = { box: r.box, f, src: s, aim: l === s.point ? s.aim : null }; lampRoot.add(l); }
   })));
   const stackH = (floors.length - 1) * (STOREY + (theme.gap || 0)) + 2.5;
@@ -473,7 +478,8 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   const camera = new THREE.PerspectiveCamera(theme.camera.fov, 1, 1, 400), probe = new THREE.PerspectiveCamera();
   const view = { az: theme.camera.house.az, el: theme.camera.house.el, dist: 40, fit: 40, target: new THREE.Vector3(0, stackH / 2, 0), pan: new THREE.Vector2() };
   let W = 1, H = 1, focus = { level: 'house', floor: null, room: null };
-  const freeRect = () => { const i = inset(focus); return { x: i.left, y: i.top, w: Math.max(50, W - i.left - i.right), h: Math.max(50, H - i.top - i.bottom) }; };
+  let covered = null, frozen = false, off = null; // what the panels cover, read when the camera aims and not between: a sheet that grows never shifts the picture. `frozen`: a piece is held
+  const look = () => { covered = { ...inset(focus) }; }, freeRect = () => { const i = covered || inset(focus); return { x: i.left, y: i.top, w: Math.max(50, W - i.left - i.right), h: Math.max(50, H - i.top - i.bottom) }; };
   function frameFor(pts, az, el, target, pad = [.04, .04]) {
     const f = freeRect(), d = dirOf(az, el), reach = Math.max(...pts.map((p) => p.distanceTo(target)));
     probe.fov = camera.fov; probe.aspect = W / H; probe.near = 1; probe.far = 800; probe.updateProjectionMatrix();
@@ -482,9 +488,11 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2, b = box(mid); if (b.x1 - b.x0 <= f.w * (1 - 2 * pad[0]) && b.y1 - b.y0 <= f.h * (1 - 2 * pad[1])) hi = mid; else lo = mid; }
     const b = box(hi); return { dist: hi, pan: new THREE.Vector2((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2) };
   }
+  const centreOff = () => { const f = freeRect(); return [(W / 2) - (f.x + f.w / 2), (H / 2) - (f.y + f.h / 2)]; };
+  const keepStill = () => { if (!off) return; const n = centreOff(); view.pan.x += off[0] - n[0]; view.pan.y += off[1] - n[1]; off = n; }; // the panel changed size: start the ease from the picture on screen
   function applyCamera(jx = 0, jy = 0) {
     const d = dirOf(view.az, view.el); camera.position.copy(view.target).addScaledVector(d, view.dist); camera.lookAt(view.target);
-    const f = freeRect(), ox = (W / 2) - (f.x + f.w / 2), oy = (H / 2) - (f.y + f.h / 2);
+    const [ox, oy] = off = centreOff();
     camera.setViewOffset(W, H, ox + view.pan.x + jx, oy + view.pan.y + jy, W, H); camera.updateMatrixWorld();
   }
   // corners of a footprint: the floor ring, and a top ring that is full height on the far side and low on the camera side
@@ -500,8 +508,8 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   };
   // the frame was aimed at a canvas or a panel that has changed size since: ease to the right one, keeping any zoom
   let stale = false;
-  function easeToFit(ms = 220) { stale = false; const s = shots(), fr = frameFor(s.pts(view.az), view.az, view.el, s.target, s.pad), d0 = view.dist, d1 = view.dist * fr.dist / view.fit, p0 = view.pan.clone(); view.fit = fr.dist; tween(still ? 1 : ms, (u) => { view.dist = d0 + (d1 - d0) * u; view.pan.lerpVectors(p0, fr.pan, u); }); }
-  function refit() { const s = shots(), fr = frameFor(s.pts(view.az), view.az, view.el, s.target, s.pad); view.dist = view.fit = fr.dist; view.pan.copy(fr.pan); view.target.copy(s.target); }
+  function easeToFit(ms = 220) { stale = false; look(); keepStill(); const s = shots(), fr = frameFor(s.pts(view.az), view.az, view.el, s.target, s.pad), d0 = view.dist, d1 = view.dist * fr.dist / view.fit, p0 = view.pan.clone(); view.fit = fr.dist; tween(still ? 1 : ms, (u) => { view.dist = d0 + (d1 - d0) * u; view.pan.lerpVectors(p0, fr.pan, u); }); }
+  function refit() { look(); const s = shots(), fr = frameFor(s.pts(view.az), view.az, view.el, s.target, s.pad); view.dist = view.fit = fr.dist; view.pan.copy(fr.pan); view.target.copy(s.target); }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches || q.has('still');
 
@@ -572,24 +580,24 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
       }` });
   const quad = new THREE.Mesh(quadGeo, blendMat), quadScene = new THREE.Scene(); quadScene.add(quad); quad.frustumCulled = false;
   const N0 = Number(q.get('samples')) || theme.samples || 48, PER = theme.perFrame || 2, FADE = theme.settleFade ?? 280;
-  let drawing = false, settleReady = false, N = N0, acc = 0, held = 0, fadeT0 = null, fadeK = 0, dirty = true, raf = 0, tweens = [], stat = { calls: 0, tris: 0, liveMs: 0, frames: 0 }, onSettle = [];
+  let drawing = false, settleReady = false, N = N0, acc = 0, held = 0, fadeT0 = null, fadeK = 0, dirty = true, raf = 0, tweens = [], stat = { calls: 0, tris: 0, liveMs: 0, frames: 0, drawn: 0 }, onSettle = [];
   function resize() {
     const pr = Math.min(window.devicePixelRatio || 1, 2); W = canvas.clientWidth; H = canvas.clientHeight; renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
     for (const t of [liveRT, sampRT, accRT, heldRT]) t.setSize(Math.round(W * pr), Math.round(H * pr)); showMat.uniforms.px.value.set(1 / (W * pr), 1 / (H * pr)); showMat.uniforms.tilt.value = post.tilt * pr;
     camera.aspect = W / H; camera.updateProjectionMatrix(); if (!tweens.length) refit(); else stale = true; invalidate();
   }
-  const show = (k) => { quad.material = showMat; showMat.uniforms.k.value = k; renderer.setRenderTarget(null); renderer.render(quadScene, quadCam); };
+  const show = (k) => { stat.drawn++; quad.material = showMat; showMat.uniforms.k.value = k; renderer.setRenderTarget(null); renderer.render(quadScene, quadCam); };
   // keep a copy of the running average each time a whole round lands: that copy is the only settled picture ever shown
   const hold = () => { quad.material = blendMat; blendMat.uniforms.t.value = accRT.texture; blendMat.uniforms.a.value = 1; renderer.setRenderTarget(heldRT); renderer.render(quadScene, quadCam); blendMat.uniforms.t.value = sampRT.texture; held++; };
   function frame(now) {
-    raf = 0; stat.frames++;
+    raf = 0; stat.frames++; if (ask) takeAsk();
     let moving = stepTweens(now);
     if (!moving && stale) { easeToFit(); moving = stepTweens(now); } // the canvas or the panel changed size during a travel: ease to the right frame
     if (moving || dirty) { // the moving picture: one frame, lamp pools without shadows, hard moon shadow
       dirty = false; acc = 0; held = 0; fadeT0 = null; fadeK = 0; lightsLive(); applyCamera(); syncLamps(true); const t0 = performance.now();
       renderer.setRenderTarget(liveRT); renderer.render(scene, camera); stat.calls = renderer.info.render.calls; stat.tris = renderer.info.render.triangles;
       show(0); stat.liveMs = performance.now() - t0; placeLabels();
-    } else if (!settleReady) { /* the settle shaders are still being built: the moving picture stays, and start() asks again */
+    } else if (!settleReady || inHand) { /* the settle shaders are still being built: the moving picture stays, and start() asks again */
     } else if (acc < N || fadeK < 1) { // settling: nothing new is shown until the first whole round is in, then it fades in over FADE ms
       if (acc === 0) planSettle();
       for (let s = 0; s < PER && acc < N; s++) {
@@ -601,7 +609,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
       if (held) { fadeT0 ??= now; fadeK = still ? 1 : Math.min(1, (now - fadeT0) / FADE); show(fadeK * fadeK * (3 - 2 * fadeK)); }
       if (acc >= N && fadeK >= 1) { applyCamera(); key.visible = true; spot.visible = false; setShade(false); canvas.dataset.settled = '1'; onSettle.splice(0).forEach((f) => f()); }
     }
-    if (moving || dirty || (settleReady && (acc < N || fadeK < 1))) raf = requestAnimationFrame(frame);
+    if (!raf && (moving || dirty || (settleReady && !inHand && (acc < N || fadeK < 1)))) raf = requestAnimationFrame(frame);
   }
   function invalidate() { if (!drawing) return; dirty = true; canvas.dataset.settled = ''; if (!raf) raf = requestAnimationFrame(frame); }
   function stepTweens(now) {
@@ -610,7 +618,103 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     const on = list.filter((t) => { const u = Math.min(1, (now - (t.t0 ??= now) - (t.delay || 0)) / t.ms); if (u < 0) return true; t.step(t.ease(u)); if (u >= 1) { t.done?.(); return false; } return true; });
     tweens = on.concat(tweens); return true;
   }
-  const tween = (ms, step, { ease = EASE.glide, delay = 0, done, hint = false, wall = false } = {}) => { tweens.push({ ms: Math.max(1, ms), step, ease, delay, done, hint, wall }); invalidate(); };
+  const tween = (ms, step, { ease = EASE.glide, delay = 0, done, hint = false, wall = false, piece = false } = {}) => { tweens.push({ ms: Math.max(1, ms), step, ease, delay, done, hint, wall, piece }); invalidate(); };
+
+  // --- one piece: the light under it, lifting, landing, swapping (docs/design/05-arrange.md) ---
+  // core.js decides where a piece may stand and web/arrange.js asks it; here a piece is only drawn there. Every movement is a
+  // tween marked `piece`; rush() runs them all to their end at once, so a new one never starts from a half-finished picture.
+  const built = (list) => new Promise((ok) => { const look = () => (list.every((p) => p.isReady()) ? ok() : setTimeout(look, 10)); look(); });
+  const PC = theme.piece, still2 = (ms) => (still ? 1 : ms), rush = () => { for (let k = 0; k < 9; k++) { const l = tweens.filter((t) => t.piece); if (!l.length) return; tweens = tweens.filter((t) => !t.piece); l.forEach((t) => { t.step(t.ease(1)); t.done?.(); }); } };
+  const move = (ms, step, o = {}) => tween(still2(ms), step, { ...o, delay: still ? 0 : o.delay, piece: true });
+  let inHand = null, ask = null; const stock = new Map(), stockKey = (i) => i.sku || i.id;
+  const find = (id) => { for (const f of floors) for (const r of f.rooms) for (const p of r.pieces) if (p.userData.item.id === id) return { f, r, p }; return null; };
+  // The light: a flat sheet just above the floor. Its colour is added to the picture; `no` turns it into the opposite, a footprint of night with a red rim.
+  const lights = [0, 1].map(() => {
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, toneMapped: false,
+      uniforms: { hf: { value: new THREE.Vector2(1, 1) }, col: { value: new THREE.Color(PC.light) }, red: { value: new THREE.Color(...PC.no) }, gain: { value: PC.gain }, no: { value: 0 }, on: { value: 0 } },
+      vertexShader: 'uniform vec2 hf; varying vec2 vP; void main(){ vP = position.xz * 2. * (hf + .35); gl_Position = projectionMatrix * modelViewMatrix * vec4(vP.x, 0., vP.y, 1.); }',
+      fragmentShader: `uniform vec2 hf; uniform vec3 col, red; uniform float gain, no, on; varying vec2 vP;
+        float sd(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+        void main(){ float d = sd(vP, hf + .04, .08), out1 = 1. - clamp(d / .22, 0., 1.);
+          float a = (d > 0. ? pow(out1, 2.4) * .8 : .22) + smoothstep(.02, 0., abs(d)) * .7;
+          float rim = smoothstep(${PC.rim.toFixed(3)}, ${(PC.rim * .5).toFixed(3)}, abs(d)), o = max(d > 0. ? pow(out1, 1.3) * .93 : .93, rim);
+          gl_FragColor = mix(vec4(col * gain * a, 0.), vec4(mix(vec3(.004, .005, .012), red, rim) * o, o), no) * on; }` });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.visible = false; root.add(mesh); return { mesh, u: m.uniforms, id: null };
+  });
+  function seatLight(l) { const at = l.id && find(l.id); if (!at) return; const g = C.group(at.r.room, l.id), p = g ? find(g.base.id).p : at.p, i = p.userData.item; if (l.mesh.parent !== at.f.group) at.f.group.add(l.mesh); l.mesh.position.set(p.position.x, .03, p.position.z); l.mesh.rotation.y = p.rotation.y; l.u.hf.value.set(i.w / 2, i.d / 2); }
+  // Ease one light to { colour, gain, no, on }; a different piece starts from dark.
+  function shine(l, id, to, ms = 160, o = {}) {
+    if (id && id !== l.id) { l.id = id; l.u.on.value = 0; l.u.no.value = to.no ?? 0; l.u.gain.value = to.gain ?? PC.gain; if (to.colour) l.u.col.value.set(to.colour); } seatLight(l); l.mesh.visible = !!l.id;
+    const me = l.now = {}, u = l.u, a = { on: u.on.value, no: u.no.value, gain: u.gain.value, col: u.col.value.clone() }, b = { on: to.on ?? 1, no: to.no ?? 0, gain: to.gain ?? a.gain, col: to.colour ? new THREE.Color(to.colour) : a.col.clone() };
+    if (!l.id || (a.on === b.on && a.no === b.no && a.gain === b.gain && a.col.equals(b.col))) return;
+    move(ms, (k) => { if (l.now !== me) return; for (const n of ['on', 'no', 'gain']) u[n].value = a[n] + (b[n] - a[n]) * k; u.col.value.lerpColors(a.col, b.col, k); }, { ...o, done: () => { if (l.now === me && !b.on) { l.mesh.visible = false; l.id = null; } } });
+  }
+  // A piece with what stands on it, as one thing that can be posed. Offsets come from the room's data, which is the truth.
+  function rig(id, alone) {
+    const { f, r } = find(id), g = C.group(r.room, id, alone), b = g.base, cs = Math.cos(b.rot), sn = Math.sin(b.rot), p = find(b.id).p;
+    return { f, r, p, id: b.id, x: b.x, z: b.z, rot: b.rot, y: 0, w: 1, h: 1, lift: p.userData.lift || 0,
+      parts: [...g.items.slice(1), ...g.fittings].map((i) => { const dx = i.x - b.x, dz = i.z - b.z; return { p: find(i.id).p, u: dx * cs - dz * sn, v: dx * sn + dz * cs, rot: i.rot - b.rot, up: i.lift ?? b.h }; }) };
+  }
+  function pose(k, to = {}) { // scaled from the floor, so a squash never lifts the feet
+    Object.assign(k, to); const cs = Math.cos(k.rot), sn = Math.sin(k.rot); k.p.position.set(k.x, k.lift + k.y, k.z); k.p.rotation.y = k.rot; k.p.scale.set(k.w, k.h, k.w); aimLights(k.p);
+    for (const q of k.parts) { q.p.position.set(k.x + q.u * cs + q.v * sn, k.lift + k.y + q.up * k.h, k.z - q.u * sn + q.v * cs); q.p.rotation.y = k.rot + q.rot; aimLights(q.p); }
+    castersMoved = true; lights.forEach(seatLight); invalidate();
+  }
+  // every piece of a room exactly where the room's data says
+  function rest(r) {
+    const all = new Map([...r.room.items, ...(r.room.fittings || [])].map((i) => [i.id, i]));
+    for (const p of r.pieces) { const i = p.userData.item = all.get(p.userData.item.id) || p.userData.item; if (i.kind) p.userData.lift = i.lift || 0; else if (i.type === 'tv') { const g = C.group(r.room, i.id); p.userData.lift = g && g.base !== i ? g.base.h : 0; } p.position.set(i.x, p.userData.lift || 0, i.z); p.rotation.y = i.rot || 0; p.scale.setScalar(1); aimLights(p); }
+    castersMoved = true; lights.forEach(seatLight); invalidate();
+  }
+  const FALL = bezier(.5, 0, 1, .6), selected = lights[0];
+  function squash(k, gain, done) { // contact: the light jumps and eases back, the piece gives and recovers
+    if (selected.id && selected.u.on.value > 0 && !still) { selected.u.gain.value = PC.gain * PC.flash; shine(selected, null, { gain, no: 0 }, 360); }
+    move(60, (u) => pose(k, { w: 1 + .05 * u, h: 1 - .07 * u }), { done: () => move(220, (u) => pose(k, { w: 1.05 - .05 * u, h: .93 + .07 * u }), { ease: EASE.snap, done }) });
+  }
+  const fall = (k, gain, done) => { const y = k.y; move(120, (u) => pose(k, { y: y * (1 - u) }), { ease: FALL, done: () => squash(k, gain, done) }); };
+  const glideTo = (k, to, ms, done) => { const a = { x: k.x, z: k.z, rot: k.rot }, dr = Math.atan2(Math.sin(to.rot - a.rot), Math.cos(to.rot - a.rot)); move(ms, (u) => pose(k, { x: a.x + (to.x - a.x) * u, z: a.z + (to.z - a.z) * u, rot: a.rot + dr * u }), { done }); };
+  const thaw = () => { frozen = false; api.refit(); };
+  // a copy of a piece's materials that can fade, made once and kept with the piece
+  const ghosts = (p) => { if (!p.userData.ghosts) { const made = new Map(); p.userData.ghosts = []; p.traverse((o) => { if (!o.isMesh) return; if (!made.has(o.material)) { const m = o.material, c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true; made.set(m, c); } p.userData.ghosts.push({ o, solid: o.material, ghost: made.get(o.material), full: o.material.opacity }); }); } return p.userData.ghosts; };
+  // Build the shaders a piece needs for the moving and the settled picture before it is seen, so a swap never stalls.
+  function compileFor(p) {
+    const both = () => { key.visible = true; spot.visible = false; renderer.setRenderTarget(liveRT); renderer.compile(p, camera, scene); }; both();
+    key.visible = false; spot.visible = true; renderer.setRenderTarget(sampRT); renderer.compile(p, camera, scene); key.visible = true; spot.visible = false;
+    p.traverse((o) => { if (o.isMesh && o.material.map) renderer.initTexture(o.material.map); });
+    const gs = ghosts(p); gs.forEach((g) => { g.o.material = g.ghost; }); both(); gs.forEach((g) => { g.o.material = g.solid; }); renderer.setRenderTarget(null); return built([...renderer.info.programs]);
+  }
+  const PIECE = {
+    // the light under the selected piece: { colour, gain }, or no id to put it out
+    mark(id, { colour = PC.light, gain = PC.gain } = {}) { if (id) shine(selected, id, { colour, gain }, 160); else shine(selected, null, { on: 0 }, 160); },
+    flash(id) { const l = lights[1]; shine(l, id, { colour: PC.light, gain: PC.gain }, 160); move(160, (u) => {}, { delay: 440, done: () => { if (l.id === id) shine(l, null, { on: 0 }, 160); } }); },
+    lift(id) { rush(); inHand = rig(id); inHand.from = { x: inHand.x, z: inHand.z, rot: inHand.rot }; move(160, (u) => inHand && pose(inHand, { y: still ? 0 : PC.lift * u })); invalidate(); return { x: inHand.x, z: inHand.z, rot: inHand.rot }; },
+    hold(to) { if (inHand) { if (to.rot !== inHand.goal && to.rot != null) { inHand.goal = to.rot; const k = inHand, a = k.rot, dr = Math.atan2(Math.sin(to.rot - a), Math.cos(to.rot - a)); if (Math.abs(dr) > 1e-6) move(220, (u) => pose(k, { rot: a + dr * u })); } pose(inHand, { x: to.x, z: to.z }); } },
+    // where the hand asks for is refused: the light goes out, here and under what is in the way
+    refuse(on, other) { shine(selected, null, { no: on ? 1 : 0 }, 160); const l = lights[1]; if (on && other) { if (l.id !== other) l.u.no.value = 1; shine(l, other, { no: 1, colour: PC.light }, 160); } else if (l.id) shine(l, null, { no: 1, on: 0 }, 160); },
+    // let go: the room's data already says where it stands. `back`: it glides there first
+    drop({ gain = PC.gain, back = false } = {}) { rush(); const k = inHand, r = k.r, i = r.room.items.find((o) => o.id === k.id); inHand = ask = null; PIECE.refuse(false); const down = () => fall(k, gain, () => { rest(r); thaw(); }); if (back || Math.abs(k.rot - i.rot) > .01) glideTo(k, i, 220, down); else { pose(k, { x: i.x, z: i.z }); down(); } },
+    turn(id, gain = PC.gain) { rush(); const k = rig(id), was = find(k.id).p, to = { x: k.x, z: k.z, rot: k.rot }; pose(k, { x: was.position.x, z: was.position.z, rot: was.rotation.y }); move(160, (u) => pose(k, { y: PC.lift * u }), { done: () => glideTo(k, to, 220, () => fall(k, gain, () => rest(k.r))) }); },
+    noTurn(id) { rush(); const k = rig(id), a = k.rot; move(220, (u) => pose(k, { rot: a - Math.sin(Math.PI * u) * Math.PI / 15 }), { ease: (u) => u, done: () => rest(k.r) }); shine(selected, null, { no: 1 }, 160); move(1, () => {}, { delay: 600, done: () => shine(selected, null, { no: 0 }, 160) }); },
+    slide(id) { rush(); const k = rig(id), p = k.p, to = { x: k.x, z: k.z, rot: k.rot }; pose(k, { x: p.position.x, z: p.position.z, rot: p.rotation.y }); glideTo(k, to, 220, () => rest(k.r)); },
+    // The model for a piece that is about to be swapped in, with its shaders. Rejects if the file does not load.
+    async ready(item, room) { const key = stockKey(item); if (!stock.has(key)) { const made = await shop(item, room, true); if (!stock.has(key)) stock.set(key, buildPiece(item, 0, made, mats, theme)); } await compileFor(stock.get(key)); },
+    fadable: (id) => { const at = find(id); return at ? compileFor(at.p) : null; },
+    swap(oldId, item, { colour = PC.light, gain = PC.gain } = {}) { // the room's data already holds `item`; ready(item) has resolved
+      rush(); const { f, r, p: p0 } = find(oldId), p1 = stock.get(stockKey(item)); stock.delete(stockKey(item)); r.pieces[r.pieces.indexOf(p0)] = p1; f.group.add(p1); p1.visible = false; p1.userData.item = item;
+      p1.userData.sources.forEach((s, n) => { const o = p0.userData.sources[n]; if (!o) return; s.point = o.point; s.point.color.copy(s.colour); s.point.distance = s.cfg.distance; if (s.back && o.back) { s.back = o.back; } for (const l of [s.point, s.back]) if (l) l.userData.lamp = { box: r.box, f, src: s, aim: l === s.point ? s.aim : null }; s.dim = 0; }); // the light itself stays: a new one would mean new shaders for the whole house
+      const was = r.pieces.map((p) => ({ p, y: p.position.y, x: p.position.x, z: p.position.z })); { const all = new Map([...r.room.items, ...(r.room.fittings || [])].map((i) => [i.id, i])); for (const p of r.pieces) p.userData.item = all.get(p.userData.item.id) || p.userData.item; } if (item.type === 'tv') p1.userData.lift = p0.userData.lift;
+      const k = rig(item.id, true), y0 = p0.position.y, gs = ghosts(p0), lit = selected.id === oldId, top = still ? 0 : PC.drop; gs.forEach((g) => { g.o.material = g.ghost; }); if (lit) shine(selected, null, { on: 0 }, 160);
+      const parts = k.parts.map((q) => ({ q, a: was.find((o) => o.p === q.p) })), cs = Math.cos(k.rot), sn = Math.sin(k.rot);
+      move(160, (u) => { p0.position.y = y0 - .1 * u; p0.scale.setScalar(1 - .1 * u); gs.forEach((g) => { g.ghost.opacity = g.full * (1 - u); }); for (const { q, a } of parts) { q.p.position.set(a.x + (k.x + q.u * cs + q.v * sn - a.x) * u, a.y + (k.lift + top + q.up - a.y) * u, a.z + (k.z - q.u * sn + q.v * cs - a.z) * u); aimLights(q.p); } castersMoved = true; }, { done: () => {
+        f.group.remove(p0); gs.forEach((g) => { g.o.material = g.solid; g.ghost.opacity = g.full; }); p0.scale.setScalar(1); stock.set(stockKey(p0.userData.item), p0); p1.visible = true; if (lit) { selected.id = null; shine(selected, item.id, { colour, gain }, 160); } pose(k, { y: top }); let hit = false;
+        const touch = () => { if (hit) return; hit = true; squash(k, gain, () => rest(r)); }; move(360, (u) => { if (!hit) pose(k, { y: Math.max(0, top * (1 - u)) }); if (u >= 1) touch(); }, { ease: EASE.pop, done: touch });
+        if (p1.userData.sources.length) move(600, (u) => { for (const s of p1.userData.sources) s.dim = (r.dim ?? 1) * u; });
+      } });
+    },
+    // One picture for the catalog: this piece alone, in the house's night (web/card.js)
+    async portrait(item, room) { const p = buildPiece({ ...item, x: 0, z: 0, rot: 0 }, 0, await shop(item, room, true), mats, theme); p.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material = o.material.clone(); }); return (await import('./card.js')).draw(p, item); },
+  };
+  function takeAsk() { const a = ask; ask = null; if (inHand) api.onAsk?.(a); }
 
   // --- focus: the camera travels, floors above lift off like lids ---
   // One travel is three things on one clock: the turn (azimuth, elevation), the move (distance, target, slide) and the
@@ -618,8 +722,8 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   // the move and the state always run to their end, so no floor is ever left hanging.
   let travel = null, opening = false; const stringsOn = theme.strings?.opacity ?? .3;
   function go(next, ms = theme.motion.travel) {
-    focus = next; api.onFocus?.(focus, true); // the panel changes first: its new size is part of the frame the camera aims for
-    const s = shots(), fr = frameFor(s.pts(s.az), s.az, s.el, s.target, s.pad);
+    rush(); frozen = false; focus = next; api.onFocus?.(focus, true); look(); // the panel changes first: its new size is part of the frame the camera aims for
+    keepStill(); const s = shots(), fr = frameFor(s.pts(s.az), s.az, s.el, s.target, s.pad);
     const from = { az: view.az, el: view.el, dist: view.dist, target: view.target.clone(), pan: view.pan.clone() }, to = { az: s.az, el: s.el, dist: fr.dist, target: s.target, pan: fr.pan };
     to.az = from.az + ((((to.az - from.az) % 360) + 540) % 360 - 180);
     const lifts = floors.map((f) => ({ f, from: f.lift, to: next.level !== 'house' && f.k > next.floor ? 1 : 0 }));
@@ -628,7 +732,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     const dims = floors.flatMap((f) => f.rooms.map((r) => ({ r, from: r.dim ?? 1, to: next.level === 'room' && r.room.id !== next.room ? low : 1 })));
     const nFrom = night, nTo = next.level === 'room' ? (theme.focusNight ?? 1) : 1;
     const me = travel = { turn: true }, sFrom = strings ? strings.material.opacity : 0, sTo = next.level === 'house' ? stringsOn : 0;
-    tweens = tweens.filter((t) => t.wall); opening = false; api.hinted = null; if (still) ms = 1;
+    tweens = tweens.filter((t) => t.wall || t.piece); opening = false; api.hinted = null; if (still) ms = 1;
     tween(ms, (u) => {
       const e = EASE.travel(u), g = EASE.glide(u), t = u * ms;
       if (me.turn) { view.az = from.az + (to.az - from.az) * e; view.el = from.el + (to.el - from.el) * e; }
@@ -644,26 +748,58 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   // --- pointer: drag to turn, wheel or pinch to zoom, tap to pick ---
   const ray = new THREE.Raycaster(), pts = new Map(); let drag = null;
   const under = (e) => { const b = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), camera); return ray.intersectObjects(floors.filter((f) => f.group.visible).flatMap((f) => f.rooms.map((r) => r.mesh)))[0]; }; // the floor under the pointer
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, moved: 0, pinch: pts.size === 2 ? Math.hypot(...[...pts.values()].reduce((a, b) => [a[0] - b[0], a[1] - b[1]])) : 0, dist: view.dist }; });
+  // The piece under the pointer, at room level: the nearest box of width, depth and height the ray meets, not the model's
+  // triangles, so a thin lamp is easy to hit. A lamp that stands on a piece counts as that piece: they move together.
+  const box = new THREE.Box3(), hitAt = new THREE.Vector3(), inv = new THREE.Matrix4(), local = new THREE.Ray(), HANG = { pendant: (i) => [i.h - .3, i.h + .05], hood: (i) => [i.h - .1, 2.4], mirror: (i) => [1.06, i.h] };
+  function pieceAt(e, touch) {
+    if (focus.level !== 'room' || !ready) return null; const b = canvas.getBoundingClientRect(), f = floors[focus.floor], r = f.rooms.find((r) => r.room.id === focus.room), px = e.clientX - b.left, py = e.clientY - b.top; ray.setFromCamera(new THREE.Vector2(px / b.width * 2 - 1, -(py / b.height) * 2 + 1), camera); let best = null;
+    const near = []; for (const p of r.pieces) { if (!p.visible) continue; const i = p.userData.item, [y0, y1] = HANG[i.kind]?.(i) || [0, Math.max(.06, i.h)]; p.updateWorldMatrix(true, false); local.copy(ray.ray).applyMatrix4(inv.copy(p.matrixWorld).invert()); box.min.set(-i.w / 2, y0, -i.d / 2); box.max.set(i.w / 2, y1, i.d / 2);
+      if (local.intersectBox(box, hitAt)) { const d = p.localToWorld(hitAt).distanceTo(ray.ray.origin); if (!best || d < best.d) best = { d, i }; } else if (touch) { p.localToWorld(hitAt.set(0, (y0 + y1) / 2, 0)).project(camera); near.push({ i, d: Math.hypot((hitAt.x + 1) / 2 * b.width - px, (1 - hitAt.y) / 2 * b.height - py) }); } }
+    if (!best && touch) best = near.filter((o) => o.d < 22).sort((a, b) => a.d - b.d)[0]; if (!best) return null;
+    return best.i.kind ? r.room.items.find((o) => C.group(r.room, o.id).fittings.some((t) => t.id === best.i.id)) || best.i : best.i;
+  }
+  // where a point of the screen meets the floor of the room in view, in house coordinates
+  const floorAt = (x, y) => { const b = canvas.getBoundingClientRect(), Y = floors[focus.floor].group.position.y; ray.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, -((y - b.top) / b.height) * 2 + 1), camera); const o = ray.ray.origin, d = ray.ray.direction; if (d.y > -.02) return null; const t = (Y - o.y) / d.y; return { x: o.x + d.x * t + cx, z: o.z + d.z * t + cz }; };
+  const spread = () => Math.hypot(...[...pts.values()].reduce((a, b) => [a[0] - b[0], a[1] - b[1]]));
+  // One pointer, two jobs. A mouse moves the piece it presses on; a finger moves only the piece already selected, or one it
+  // has rested on for 350 ms. Everything else turns the camera, and two fingers always do.
+  function grab(d) { const at = floorAt(d.sx, d.sy); if (!at || inHand || travel) return false; frozen = true; const c = api.onGrab?.(d.hit); if (!c) { frozen = false; return false; } d.grip = { x: at.x - c.x, z: at.z - c.z }; canvas.style.cursor = 'grabbing'; return true; }
+  const askFor = (d, x, y) => { const at = floorAt(x, y); if (at) { ask = { x: at.x - d.grip.x, z: at.z - d.grip.z }; invalidate(); } };
+  const letGo = (d, how) => { d.grip = null; canvas.style.cursor = ''; if (ask) takeAsk(); if (inHand) api.onRelease?.(how); };
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (drag) clearTimeout(drag.rest);
+    if (drag?.grip) letGo(drag, 'cancel'); // a second finger during a move cancels it
+    const touch = e.pointerType !== 'mouse', me = drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, touch, moved: 0, pinch: pts.size === 2 ? spread() : 0, dist: view.dist, hit: null };
+    if (pts.size > 1 || travel || focus.level !== 'room') return; me.hit = pieceAt(e, touch); if (!me.hit) return; me.job = api.mayGrab?.(me.hit, touch) || null; // 'now', 'rest' or nothing
+    if (touch && me.job) me.rest = setTimeout(() => { if (drag === me && me.moved <= 4 && !me.grip) grab(me); }, 350);
+  });
   canvas.addEventListener('pointermove', (e) => {
-    if (!pts.has(e.pointerId) || !drag) { if (e.pointerType === 'mouse' && !travel && ready) { const h = under(e); canvas.style.cursor = h && h.object.userData.room.id !== focus.room ? 'pointer' : ''; } return; } pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size === 2 && drag.pinch) { const d = Math.hypot(...[...pts.values()].reduce((a, b) => [a[0] - b[0], a[1] - b[1]])); if (!travel) view.dist = Math.min(view.fit * 1.6, Math.max(6, drag.dist * drag.pinch / d)); drag.moved = 99; invalidate(); return; }
+    if (!pts.has(e.pointerId) || !drag) { if (e.pointerType === 'mouse' && !travel && ready) { const p = pieceAt(e), h = p ? null : under(e); canvas.style.cursor = p ? (api.mayGrab?.(p) ? 'grab' : 'pointer') : h && h.object.userData.room.id !== focus.room ? 'pointer' : ''; } return; } pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2 && drag.pinch) { const d = spread(); if (!travel) view.dist = Math.min(view.fit * 1.6, Math.max(6, drag.dist * drag.pinch / d)); drag.moved = 99; invalidate(); return; }
+    if (drag.grip) { drag.moved = 99; return askFor(drag, e.clientX, e.clientY); }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-    if (drag.moved > 4) { if (travel) travel.turn = false; view.az -= dx * .32; view.el = Math.min(78, Math.max(18, view.el + dy * .22)); invalidate(); }
+    if (drag.job === 'now') { if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) <= (drag.touch ? 8 : 4)) return; clearTimeout(drag.rest); if (grab(drag)) { drag.moved = 99; return askFor(drag, e.clientX, e.clientY); } drag.job = null; }
+    if (drag.moved > 4) { clearTimeout(drag.rest); if (drag.hit && !drag.told) { drag.told = true; api.onStuck?.(drag.hit); } if (travel) travel.turn = false; view.az -= dx * .32; view.el = Math.min(78, Math.max(18, view.el + dy * .22)); invalidate(); }
   });
   const up = (e) => {
-    pts.delete(e.pointerId); if (!drag) return; const d = drag; if (!pts.size) drag = null;
+    pts.delete(e.pointerId); if (!drag) return; const d = drag; clearTimeout(d.rest); if (!pts.size) drag = null;
+    if (d.grip) { if (e.type !== 'pointercancel') askFor(d, e.clientX, e.clientY); return letGo(d, e.type === 'pointercancel' ? 'cancel' : 'land'); }
     if (pts.size) { [drag.x, drag.y] = [...pts.values()][0]; return; } // one finger of two left: the other goes on turning from where it is
-    if (d.moved > 4 || e.type === 'pointercancel') { if (!travel) updateWalls(); invalidate(); return; }
-    applyCamera(); const hit = under(e);
-    if (hit) { const r = hit.object.userData.room; if (r.id !== focus.room) api.onPick?.(r, hit.object.userData.floor); } else if (focus.level !== 'house' && !travel) api.back(); // a tap on empty ground goes up one level
+    if ((d.job === 'now' ? Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > (d.touch ? 8 : 4) : d.moved > 4) || d.pinch || e.type === 'pointercancel') { if (!travel) updateWalls(); invalidate(); return; }
+    applyCamera(); if (d.hit && !travel) return api.onTap?.(d.hit); const hit = under(e);
+    if (hit && hit.object.userData.room.id !== focus.room) return api.onPick?.(hit.object.userData.room, hit.object.userData.floor);
+    if (api.onTap?.(null)) return; // the floor, or empty ground, lets go of the piece
+    if (!hit && focus.level !== 'house' && !travel) api.back(); // a tap on empty ground goes up one level
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (travel) return; view.dist = Math.min(view.fit * 1.6, Math.max(6, view.dist * Math.exp(e.deltaY * .0012))); invalidate(); }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (travel || inHand) return; view.dist = Math.min(view.fit * 1.6, Math.max(6, view.dist * Math.exp(e.deltaY * .0012))); invalidate(); }, { passive: false });
   canvas.addEventListener('webglcontextrestored', () => { castersMoved = true; invalidate(); });
 
   const api = {
-    house, floors, theme, scene, camera, renderer, view, mats, stat, tween, invalidate, EASE,
+    house, floors, theme, scene, camera, renderer, view, mats, stat, tween, invalidate, EASE, ...PIECE,
+    get held() { return !!inHand; }, resting: () => !inHand && !tweens.length,
+    // where a piece is on the screen (x, y in CSS pixels, at `up` of its height): for the played run and the films
+    whereIs: (id, up = .5, dx = 0, dz = 0) => { const { f, p } = find(id), i = p.userData.item, v = new THREE.Vector3(p.position.x + dx - cx, f.group.position.y + p.position.y + i.h * up, p.position.z + dz - cz).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; },
     get focus() { return focus; },
     focusHouse: (ms) => go({ level: 'house', floor: null, room: null }, ms),
     focusFloor: (k, ms) => go({ level: 'floor', floor: k, room: null }, ms),
@@ -680,16 +816,17 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     },
     // set one room's lamps to a level, at once (used for the staged stills)
     level: (id, v) => { for (const f of floors) for (const r of f.rooms) if (r.room.id === id) { r.dim = v; for (const p of r.pieces) for (const s of p.userData.sources) s.dim = v; } invalidate(); },
-    refit: () => { if (!ready) return; if (tweens.length) stale = true; else easeToFit(); }, // call when the panel has changed size
+    refit: () => { if (!ready || frozen || JSON.stringify(inset(focus)) === JSON.stringify(covered)) return; if (tweens.some((t) => !t.piece)) stale = true; else easeToFit(); }, // call when the panel has changed size
     back: () => (focus.level === 'room' ? api.focusFloor(focus.floor) : api.focusHouse()),
     liveOnce: () => { lightsLive(); applyCamera(); syncLamps(true); renderer.setRenderTarget(liveRT); renderer.render(scene, camera); stat.calls = renderer.info.render.calls; show(0); }, // one moving frame, for timing
     settled: () => new Promise((ok) => (acc >= N && fadeK >= 1 && !dirty ? ok() : onSettle.push(ok))),
     refresh: () => { updateWalls(true); invalidate(); },
     // frame time while orbiting: n live frames back to back, one pixel read to end each batch, the median batch in ms per frame
-    bench: async (batches = 5, n = 40) => { // gl.finish() returns early in Chrome, so each batch ends with a pixel read, which cannot
-      const gl = renderer.getContext(), px = new Uint8Array(4), ms = [], az0 = view.az;
-      for (let b = 0; b < batches; b++) { await new Promise((r) => setTimeout(r, 30)); const t0 = performance.now(); for (let i = 0; i < n; i++) { view.az += 1.5; lightsLive(); applyCamera(); syncLamps(true); renderer.setRenderTarget(liveRT); renderer.render(scene, camera); show(0); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ms.push((performance.now() - t0) / n); }
-      view.az = az0; ms.sort((a, b) => a - b); invalidate(); return { ms: +ms[batches >> 1].toFixed(2), worst: +ms[batches - 1].toFixed(2), calls: stat.calls, lamps: lampList.length, px: [renderer.domElement.width, renderer.domElement.height] };
+    // bench({ drag: true }): the camera still, one piece moved 1 cm a frame, so the moon's shadow map is drawn again every frame
+    bench: async ({ batches = 5, n = 40, drag: moving = false } = {}) => { // gl.finish() returns early in Chrome, so each batch ends with a pixel read, which cannot
+      const gl = renderer.getContext(), px = new Uint8Array(4), ms = [], az0 = view.az; let k = null, step = 0; if (moving) { rush(); const lr = floors[0].rooms.find((r) => /living/i.test(r.room.name)), i = lr.room.items.find((i) => i.type === 'sofa'); k = rig(i.id); shine(lights[0], i.id, {}, 1); rush(); }
+      for (let b = 0; b < batches; b++) { await new Promise((r) => setTimeout(r, 30)); const t0 = performance.now(); for (let i = 0; i < n; i++) { if (k) { step++; pose(k, { x: k.x + (step % 80 < 40 ? .01 : -.01), y: PC.lift }); } else view.az += 1.5; lightsLive(); applyCamera(); syncLamps(true); renderer.setRenderTarget(liveRT); renderer.render(scene, camera); show(0); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ms.push((performance.now() - t0) / n); }
+      view.az = az0; if (k) { rest(k.r); shine(lights[0], null, { on: 0 }, 1); } ms.sort((a, b) => a - b); invalidate(); return { ms: +ms[batches >> 1].toFixed(2), worst: +ms[batches - 1].toFixed(2), calls: stat.calls, lamps: lampList.length, px: [renderer.domElement.width, renderer.domElement.height] };
     },
   };
   // Start: the backdrop at once, then every model, then every shader, then the first picture. Nothing pops in.
@@ -701,7 +838,6 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     // Two sets of shaders: the moving picture's, then the settle's (the lamps' shadows). Both are asked for at once, nothing is
     // drawn with one that is not finished (that blocks the page). The target matters: a shader for the screen is a different one.
     // The house shows as soon as the first set is in.
-    const built = (list) => new Promise((ok) => { const look = () => (list.every((p) => p.isReady()) ? ok() : setTimeout(look, 10)); look(); });
     renderer.setRenderTarget(liveRT); renderer.compile(scene, camera); const first = [...renderer.info.programs];
     key.visible = false; spot.visible = true; renderer.setRenderTarget(sampRT); renderer.compile(scene, camera); renderer.setRenderTarget(null); key.visible = true; spot.visible = false; const all = [...renderer.info.programs];
     await built(first); drawing = true; castersMoved = true; performance.mark('house-ready'); built(all).then(() => { settleReady = true; performance.mark('house-shaders'); if (!raf) raf = requestAnimationFrame(frame); });

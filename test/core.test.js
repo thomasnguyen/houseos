@@ -25,6 +25,35 @@ house.floors.forEach(f => { const b = C.bounds(f.rooms); near(b.x0, 0); near(b.z
   // what the page says before it sends: [words, the room it opens, whether they named it, the room they named that makeovers skip]
   for (const [text, room, named, skipped] of [['New tiles for the upstairs bathroom', null, false, 'Upstairs bathroom'], ['paint the powder room', null, false, 'Powder room'], ['a rug for the hall', null, false, 'Entry hall'], ['make the whole house brighter', 'Living room', false, null], ['new kitchen chairs', 'Kitchen', true, null], ['a study lamp like the one in the bathroom', 'Study', true, null]]) {
     const a = C.requestRoom(show, text); assert.deepEqual([a.room && a.room.name, a.named, a.skipped && a.skipped.name], [room, named, skipped], text); } }
+// Arranging: the same functions the page calls. Nothing they allow leaves an issue, whatever is asked for.
+{ const show = C.furnish(C.load(read('sample-scan.json')), read('showroom.json'), cat), rooms = C.roomsOf(show), byName = n => rooms.find(r => r.name === n), total = () => rooms.reduce((s, r) => s + C.spend(r), 0), price = sku => cat.find(c => c.sku === sku).price;
+  const start = JSON.stringify(rooms.map(C.holds)), log = C.makeHistory(5000), floorOf = r => show.floors.find(f => f.rooms.includes(r)).rooms; let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const take = (r, id, out) => { const from = C.holds(r); Object.assign(r, C.holds(out.room)); log.push({ r, from, to: C.holds(r) }); };
+  const count = { moved: 0, refused: 0, turned: 0, swapped: 0, sentBack: 0 }, says = new Set();
+  for (let k = 0; k < 700; k++) {
+    const r = rooms[Math.floor(rnd() * rooms.length)], able = r.items.filter(C.movable); if (!able.length) continue; const i = able[Math.floor(rnd() * able.length)], b = C.bounds([r]), what = rnd();
+    if (what < .6) { const g = C.group(r, i.id).base; let at = { x: g.x, z: g.z, rot: g.rot }; const to = { x: b.x0 - .5 + rnd() * (b.x1 - b.x0 + 1), z: b.z0 - .5 + rnd() * (b.z1 - b.z0 + 1) };
+      for (let s = 1; s <= 4; s++) { at = C.slide(r, i.id, { x: g.x + (to.x - g.x) * s / 4, z: g.z + (to.z - g.z) * s / 4 }, at); if (at.why) { count.refused++; says.add(C.reason(floorOf(r), r, at.why, at.asked)); } }
+      const out = C.land(r, i.id, at); if (out.why) { count.sentBack++; says.add(C.reason(floorOf(r), r, out.why, i)); } else { take(r, i.id, out); count.moved++; } }
+    else if (what < .8) { const out = C.turnPiece(r, i.id); if (out.why) says.add(C.reason(floorOf(r), r, out.why, i)); else { take(r, i.id, out); count.turned++; } }
+    else { const f = C.fits(r, i.id, cat), all = [f.mine, ...f.list].filter(Boolean); assert(f.fit <= f.all); if (!all.length) continue; const out = C.swapPiece(r, i.id, all[Math.floor(rnd() * all.length)]); if (!out.why) { take(r, i.id, out); count.swapped++; } }
+    assert.deepEqual(C.check(r).map(s => s.text), [], `step ${k} in ${r.name}`);
+    assert.equal(total(), rooms.flatMap(r => r.items).reduce((s, i) => s + (i.sku ? price(i.sku) : 0), 0));
+    r.fittings.filter(f => f.lift > 0).forEach(f => assert(r.items.some(i => Math.abs(i.h - f.lift) < .08 && C.overlap(C.corners(i), C.corners(f)) > 0), `${f.name} in ${r.name} hangs in the air after step ${k}`));
+  }
+  console.log('arranging:', JSON.stringify(count)); console.log('  it says:', [...says].slice(0, 12).join(' | ')); assert(count.moved > 150 && count.turned > 30 && count.swapped > 30 && count.refused > 50);
+  const end = JSON.stringify(rooms.map(C.holds)); let n = 0; while (log.canUndo) { const s = log.undo(); Object.assign(s.r, C.holds(C.restore(s.r, s.from))); n++; } assert.equal(n, count.moved + count.turned + count.swapped);
+  assert.equal(JSON.stringify(rooms.map(C.holds)), start, 'undo of every step gives back the same house'); while (log.canRedo) { const s = log.redo(); Object.assign(s.r, C.holds(C.restore(s.r, s.to))); } assert.equal(JSON.stringify(rooms.map(C.holds)), end, 'and redo of every step the end'); while (log.canUndo) { const s = log.undo(); Object.assign(s.r, C.holds(C.restore(s.r, s.from))); }
+  // your sofa, swapped out twice, comes back with its own id and place; the total follows
+  const lr = byName('Living room'), sofaOf = () => lr.items.find(i => i.type === 'sofa'), mine = C.clone(sofaOf()), t0 = total(), back = i => [i.x - Math.sin(i.rot) * i.d / 2, i.z - Math.cos(i.rot) * i.d / 2]; let f = C.fits(lr, mine.id, cat); assert.equal(f.mine, null); assert.deepEqual([f.fit, f.all], [4, 4]); assert.deepEqual(f.list.map(i => i.price), [540, 720, 890, 980]);
+  for (const sku of ['SF-104', 'SF-102']) { const out = C.swapPiece(lr, sofaOf().id, C.fits(lr, sofaOf().id, cat).list.find(i => i.sku === sku)); assert.equal(out.why, null); Object.assign(lr, C.holds(out.room)); assert.equal(total(), t0 + price(sku)); back(sofaOf()).forEach((v, k) => near(v, back(mine)[k])); }
+  f = C.fits(lr, sofaOf().id, cat); assert.deepEqual(f.mine, mine); Object.assign(lr, C.holds(C.swapPiece(lr, sofaOf().id, f.mine).room)); assert.deepEqual(sofaOf(), mine); assert.equal(total(), t0);
+  // what stands on a piece goes with it, a quarter turn is clockwise from above, and each refusal has its words
+  const st = byName('Study'), table = st.items.find(i => i.name === 'Table'); assert.equal(C.group(st, table.id).fittings.length, 2); assert.deepEqual(C.group(lr, lr.items.find(i => i.type === 'tv').id).items.map(i => i.name), ['Sideboard', 'TV']);
+  { const chair = lr.items.find(i => i.name === 'Armchair'), out = C.turnPiece(lr, chair.id), t = out.room.items.find(i => i.id === chair.id); assert.equal(out.why, null); near(Math.sin(t.rot), 0); near(Math.cos(t.rot), -1); // it faced left on the plan and now faces up
+    const say = (to) => { const s = C.slide(lr, chair.id, to, chair); return s.why && C.reason(floorOf(lr), lr, s.why, s.asked); }; assert.equal(say({ x: 7.02, z: 5.92 }), 'The coffee table is in the way.'); assert.equal(say({ x: 11, z: 6 }), "That's through the wall."); assert.equal(say({ x: 5.4, z: 3.9 }), 'That blocks the door to the entry hall.'); assert.equal(say({ x: 7, z: 3.9 }), null); }
+  assert.equal(C.inWords('55-inch TV'), '55-inch TV'); assert.equal(C.inWords('Wool rug, berry'), 'wool rug');
+}
 // Same scan with walls listed backwards
 const back = read('one-room.json'); back.walls.reverse(); near(C.area(C.roomsOf(C.load(back))[0].poly), C.area(room.poly));
 // Clockwise room files keep their openings in place
