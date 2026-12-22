@@ -52,7 +52,10 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `web/view3d.js` | Cutaway 3D view |
 | `web/models/` | Furniture and fixture models, textures and their sources |
 | `tools/make-models.mjs` | Builds the furniture and fixture models and the catalog |
-| `web/app.js`, `web/index.html` | Interface |
+| `web/index.html`, `web/home.js` | The showroom: the sample house, its floors and rooms, the side panel |
+| `web/house.js`, `web/theme.js` | The night-time 3D house, and every colour, light and timing in it |
+| `web/showroom.json` | What the sample house is dressed with |
+| `web/workbench.html`, `web/app.js` | The workbench: scan, arrange, makeover, shop, plan view |
 | `server.js` | Serves the app, calls the AI |
 | `ask.js` | Ask AI: prompt, checks and retries for one room |
 | `tools/try-ai.mjs` | Tries models on 12 requests, writes `docs/ai-results.md` |

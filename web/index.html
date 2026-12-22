@@ -1,77 +1,159 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
 <meta charset="utf-8">
-<title>Room makeover</title>
-<meta name="claude:search" content="Interior design tool that turns a room scan into an editable floor plan and 3D view. People open a LiDAR scan or photos, drag furniture, ask Claude for a makeover within a budget, swap in catalog pieces that fit, and get a shopping list. Cutaway model of the room on a pale ground, with pins on new pieces. Also: room planner, home design app, furniture planner.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700&family=Figtree:wght@400;500;600&display=swap">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>House makeover</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<link rel="modulepreload" href="house.js"><link rel="modulepreload" href="/vendor/three/build/three.module.min.js"><link rel="modulepreload" href="/vendor/three/examples/jsm/loaders/GLTFLoader.js">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1f22);--ink:light-dark(#22282d,#f1ede4);--soft:light-dark(#5f676c,#b3b4ae);--line:light-dark(#dcd8ce,#3c4247);--stage:light-dark(#edeae2,#3a3f43);--act:light-dark(#2f6597,#8fc0ea);--on:light-dark(#fff,#14202b);--tint:light-dark(#e9f0f6,#26323c);--bad:light-dark(#b3261e,#ff9c92)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow:hidden}
-h1,h2,h3{font-family:Gabarito,system-ui,sans-serif;line-height:1.1;margin:0}h1{font-size:21px}h2{font-size:23px}h3{font-size:17px}p{margin:0}
-button,select,input,textarea{font:inherit;color:inherit}[hidden]{display:none!important}
-button,.file{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
-button.go{background:var(--act);color:var(--on);border-color:var(--act)}button:disabled{opacity:.45;cursor:default}button[aria-pressed=true],button[aria-selected=true]{background:var(--act);color:var(--on);border-color:var(--act)}
-:focus-visible{outline:3px solid var(--act);outline-offset:2px}.file:focus-within{outline:3px solid var(--act);outline-offset:2px}.file input{position:absolute;opacity:0;width:1px;height:1px}
-input,textarea,select{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px}
-small,.s{font-size:14px;color:var(--soft)}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>.x{flex:1}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  :root {
+    --night: #08090e; --ink: #f4ead9; --ink-2: rgba(244, 234, 217, .66); --ink-3: rgba(244, 234, 217, .52);
+    --raise: rgba(244, 234, 217, .06); --raise-2: rgba(244, 234, 217, .1); --line: rgba(244, 234, 217, .1);
+    --surface: rgba(244, 234, 217, .11); --sheet: rgba(11, 12, 19, .86); --lamp: #ffb456; --no: #ff6b5e;
+    --font: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+    --r-s: 10px; --r-m: 16px; --r-l: 22px; --r-pill: 99px;
+    --ease-glide: cubic-bezier(0.16, 1, 0.3, 1); --ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1.18); --ease-snap: cubic-bezier(0.34, 1.56, 0.64, 1); --ease-travel: cubic-bezier(0.45, 0, 0.15, 1);
+    --dur-instant: 120ms; --dur-quick: 160ms; --dur-base: 220ms; --dur-arrive: 360ms; --dur-stage: 500ms; --dur-hero: 900ms;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font: 500 15px/1.4 var(--font); -webkit-font-smoothing: antialiased; }
+  button, textarea { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+
+  /* tags that live in the scene */
+  #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .tag { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-glide); white-space: nowrap; }
+  .tag.on { opacity: 1; pointer-events: auto; }
+  .tag-floor { display: flex; align-items: baseline; gap: 8px; margin: -11px 0 0 18px; padding: 2px 0; font-size: 13px; letter-spacing: .01em; }
+  .tag-floor::before { content: ""; position: absolute; left: -16px; top: 50%; width: 10px; height: 1px; background: var(--ink-3); }
+  .tag-floor b { font-weight: 600; color: var(--ink); }
+  .tag-floor i { font-style: normal; color: var(--ink-3); font-size: 12px; }
+  .tag-room { margin: -12px 0 0 0; translate: -50% 0; padding: 3px 9px; border-radius: var(--r-pill); background: rgba(12, 13, 20, .62); font-size: 12px; font-weight: 600; color: var(--ink); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .tag-room:hover { background: rgba(12, 13, 20, .86); }
+
+  /* the one panel: a rail of text on the night, no card. Only the composer has a surface. */
+  /* the ground under the rail's words. At floor and room level the house comes close, so the ground is nearly solid there. */
+  .scrim { position: fixed; inset: 0 auto 0 0; width: 480px; pointer-events: none; background: linear-gradient(90deg, rgba(8, 9, 14, .72) 0, rgba(8, 9, 14, .5) 57%, transparent 92%); }
+  .scrim::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 9, 14, .94) 0, rgba(8, 9, 14, .9) 68%, rgba(8, 9, 14, .5) 84%, transparent); opacity: 0; transition: opacity var(--dur-stage) var(--ease-glide); }
+  .lv-floor .scrim::after, .lv-room .scrim::after { opacity: 1; }
+  .panel { position: fixed; left: 32px; top: 28px; bottom: 28px; width: 296px; display: flex; flex-direction: column; }
+  .mark { display: flex; align-items: baseline; gap: 10px; font-size: 13px; font-weight: 600; letter-spacing: .01em; color: var(--ink-2); }
+  .mark em { font-style: normal; font-weight: 500; color: var(--ink-3); font-size: 12px; }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 22px; margin: 22px 0 2px -6px; font-size: 13px; }
+  .crumbs button { padding: 2px 6px; border-radius: 6px; color: var(--ink-2); font-weight: 500; transition: color var(--dur-quick) var(--ease-glide), background var(--dur-quick) var(--ease-glide); }
+  .crumbs button:hover { color: var(--ink); background: var(--raise); }
+  .crumbs span { color: var(--ink-3); font-size: 12px; }
+  .crumbs [hidden] { display: none; }
+  .head h1 { margin: 0; font-size: 34px; line-height: 1.08; font-weight: 600; letter-spacing: -.02em; }
+  .head p { margin: 7px 0 0; color: var(--ink-2); font-size: 14px; }
+  .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 14px -8px 0; scrollbar-width: none; } /* its height is set to a whole number of rows */
+  .more { align-self: flex-start; margin: 2px 0 0; padding: 4px 0; font-size: 12.5px; color: var(--ink-2); } .more:hover { color: var(--ink); } .more[hidden] { display: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .floor { display: flex; align-items: baseline; justify-content: space-between; width: 100%; padding: 12px 8px 5px; font-size: 13px; font-weight: 600; color: var(--ink-2); border-radius: var(--r-s); transition: color var(--dur-quick) var(--ease-glide); }
+  button.floor:hover { color: var(--ink); }
+  .floor span { font-weight: 500; color: var(--ink-3); font-size: 12px; }
+  .rooms { list-style: none; margin: 0; padding: 0; }
+  .room { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; width: 100%; padding: 7px 8px; border-radius: var(--r-s); transition: background var(--dur-quick) var(--ease-glide); }
+  button.room:hover, .room[aria-current] { background: var(--raise); }
+  .room b { font-weight: 500; font-size: 15px; }
+  .room span { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px 1px color-mix(in srgb, var(--c) 70%, transparent); }
+  .piece { grid-template-columns: 1fr auto; }
+  .piece small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 500; }
+  .piece .new { color: var(--lamp); } .piece .mine { color: var(--ink-2); }
+
+  .ask { margin: auto -6px 0; padding-top: 12px; }
+  .composer { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; padding: 6px 6px 6px 14px; border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: border-color var(--dur-quick) var(--ease-glide), background var(--dur-quick) var(--ease-glide); }
+  .composer:focus-within { border-color: rgba(244, 234, 217, .5); background: rgba(244, 234, 217, .15); }
+  .composer textarea { resize: none; border: 0; outline: 0; background: none; min-height: 40px; padding: 10px 0; font-size: 15.5px; line-height: 1.3; }
+  .composer textarea::placeholder { color: var(--ink-2); }
+  .send { width: 40px; height: 40px; border-radius: 11px; background: var(--ink); color: #15161f; display: grid; place-items: center; transition: transform var(--dur-instant) var(--ease-glide), filter var(--dur-quick) var(--ease-glide); }
+  .send:hover { filter: brightness(1.08); } .send:active { transform: scale(.94); }
+  .send svg { width: 18px; height: 18px; }
+  .note { margin: 8px 0 0; padding: 0 8px; font-size: 13px; line-height: 1.35; color: var(--ink-2); } .note:empty { display: none; }
+  .tries { list-style: none; margin: 8px 0 0; padding: 0; }
+  .tries button { display: block; width: 100%; padding: 4px 8px; border-radius: var(--r-s); color: var(--ink-2); font-size: 13.5px; line-height: 1.35; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); }
+  .tries button:hover { background: var(--raise); color: var(--ink); }
+  .tries button::before { content: "“"; color: var(--ink-3); } .tries button::after { content: "”"; color: var(--ink-3); }
+  .foot { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .foot p { margin: 0; font-size: 13px; color: var(--ink-2); }
+  .foot p b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .foot small { display: block; color: var(--ink-3); font-size: 12px; }
+  .own { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-left: -6px; padding: 5px 6px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--ink); transition: background var(--dur-quick) var(--ease-glide); }
+  .own:hover { background: var(--raise); }
+  .own svg { width: 16px; height: 16px; color: var(--ink-2); transition: transform var(--dur-quick) var(--ease-glide); } .own:hover svg { transform: translateX(3px); }
+  .chips { display: none; }
+  @media (min-width: 721px) and (max-height: 820px) { .tries li:nth-child(n+2) { display: none; } } /* a short window keeps one example, so the list keeps its rows */
+  .send[aria-disabled="true"] { opacity: .45; cursor: default; }
+  .skip .composer, .skip .tries { display: none; } .skip .note { margin-top: 0; }
+  .plain .scroll, .plain .more, .plain .chips, .plain .turn { display: none !important; } /* no 3D: the still picture, the words, and the ways on */
+  .poster { position: fixed; left: 350px; top: 0; width: calc(100% - 350px); height: 100%; object-fit: contain; display: none; -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent); mask-image: radial-gradient(closest-side, #000 78%, transparent); } .plain .poster { display: block; } .plain canvas { display: none; }
+  .head p a { color: var(--ink); } .again { display: inline-block; margin-top: 10px; padding: 7px 14px; border-radius: var(--r-pill); background: var(--raise-2); color: var(--ink); font-size: 14px; font-weight: 600; }
+  /* the first time only: how to begin, under the house */
+  .turn { position: fixed; left: 350px; right: 150px; bottom: 16px; margin: 0; text-align: center; font-size: 13px; color: var(--ink-2); pointer-events: none; opacity: 0; transition: opacity var(--dur-base) var(--ease-glide); } .turn.on { opacity: 1; }
+
+  @media (max-width: 720px) {
+    .scrim { display: none; }
+    .panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--sheet); border-top: 1px solid var(--line); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+    .mark { display: none; }
+    .crumbs { margin: 0 0 2px -6px; min-height: 0; }
+    .head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .head h1 { font-size: 22px; letter-spacing: -.01em; } .head p { margin: 0; font-size: 12.5px; text-align: right; }
+    .scroll, #more { display: none !important; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; margin: 4px -16px -6px; padding: 6px 16px; scrollbar-width: none; }
+    .chips:empty { display: none; } .chips + .chips { margin-top: 2px; }
+    .chip { position: relative; } button.chip::after { content: ""; position: absolute; inset: -6px 0; } /* 32 px pills, 44 px to the touch; the chip rows carry 6 px of padding for it */
+    .chip small { font-size: 12px; font-weight: 500; color: var(--ink-2); } .chip small.new { color: var(--lamp); }
+    .lv-room .tries li:nth-child(n+2) { display: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; display: flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: var(--r-pill); background: var(--raise); font-size: 13px; font-weight: 500; white-space: nowrap; }
+    .chip[aria-current] { background: var(--raise-2); font-weight: 600; }
+    .ask { margin: 12px 0 0; padding-top: 0; }
+    .note { margin-top: 6px; padding: 0 6px; } .tries { margin-top: 6px; } .tries button { padding: 5px 6px; font-size: 13px; }
+    .foot { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 10px; }
+    .foot p { font-size: 12.5px; } .foot small { font-size: 11.5px; } .own { font-size: 13px; margin: 0 -6px 0 0; flex: none; }
+    .tag-floor { display: none; }
+  }
+  @media (max-width: 720px) and (max-height: 700px) { .tries li:nth-child(n+2), .foot small, .lv-room .tries { display: none; } .chips { margin-top: 2px; } .ask { margin-top: 8px; } .foot { margin-top: 6px; padding-top: 8px; } .panel { padding-top: 10px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); } }
+  @media (max-width: 720px) { .poster { left: 0; width: 100%; height: 62%; } .skip .foot { margin-top: 10px; } .turn { left: 0; right: 0; bottom: calc(var(--sheet-h, 45%) + 12px); font-size: 12.5px; } }
+  .bare .panel, .bare .scrim, .bare #tags, .bare .turn { display: none; }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
 </style>
-</head>
-<body>
-<style>
-#app{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto minmax(0,46%)/minmax(0,1fr);grid-template-areas:"top" "stage" "nav" "panel"}
-header{grid-area:top;display:flex;align-items:center;gap:8px;padding:8px max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));background:var(--stage)}
-header select{flex:1;font:700 20px Gabarito,system-ui,sans-serif;background:transparent;border-color:transparent;padding-inline:4px;text-overflow:ellipsis}header button{padding:0 11px;background:transparent;border-color:transparent}
-#stage{grid-area:stage;position:relative;background:var(--stage);overflow:hidden;touch-action:none}
-#gl,#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#views{position:absolute;left:14px;top:4px;display:flex;background:var(--bg);border-radius:12px;padding:3px}#views button{border:0;min-height:44px}
-#status{position:absolute;left:14px;right:14px;bottom:10px;text-align:center;pointer-events:none}#status span{background:var(--bg);border-radius:9px;padding:5px 11px;font-size:14px;display:inline-block}#status .bad{color:var(--bad);font-weight:600}
-#ba{position:absolute;inset:0;pointer-events:none}#ba i{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--bg)}#ba input{position:absolute;left:0;bottom:44px;width:100%;pointer-events:auto;padding:0;background:none;border:0;accent-color:var(--act)}#ba b{position:absolute;top:60px;font-size:14px;background:var(--bg);padding:3px 9px;border-radius:8px}
-nav{grid-area:nav;display:flex;border-top:1px solid var(--line);background:var(--bg)}nav button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;padding:0 4px;background:none}nav button[aria-selected=true]{background:none;color:var(--act);border-bottom-color:var(--act)}
-main{grid-area:panel;overflow-y:auto;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-main section{display:grid;gap:14px;max-width:640px;margin:auto}
-@media(min-width:900px){#app{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 400px;grid-template-areas:"top top" "stage nav" "stage panel"}main{border-left:1px solid var(--line)}nav{border-left:1px solid var(--line)}}
-#plan text{font-family:Figtree,system-ui,sans-serif;fill:var(--ink);text-anchor:middle}#plan .it{cursor:grab}#plan .wl{cursor:pointer}
-</style>
-<div id="app">
-<header><select id="room" aria-label="Floor and room"></select><button id="undo" aria-label="Undo">Undo</button><button id="redo" aria-label="Redo">Redo</button><button id="units" aria-label="Switch between feet and metres">ft</button></header>
-<div id="stage"><canvas id="gl" aria-label="3D view of the room"></canvas><svg id="plan" role="img" aria-label="Floor plan" hidden></svg>
-<div id="ba" hidden><b style="left:14px">Before</b><b style="right:14px">After</b><i id="baline"></i><input id="baslide" type="range" min="0" max="100" value="50" aria-label="Before and after position"></div>
-<div id="views"><button id="v3d" aria-pressed="true">3D</button><button id="vplan" aria-pressed="false">Plan</button></div><div id="status" role="status"></div></div>
-<nav role="tablist"><button role="tab" data-t="scan">Scan</button><button role="tab" data-t="arrange">Arrange</button><button role="tab" data-t="makeover">Makeover</button><button role="tab" data-t="shop">Shop</button></nav>
-<main>
-<section id="t-scan" hidden>
-<div><h2>Start with your room</h2><p class="s" id="srcline"></p></div>
-<button class="go" id="lidar" hidden>Scan with LiDAR</button>
-<label class="file" id="fscan">Open a LiDAR scan file<input type="file" id="scanfile" accept=".json,application/json"></label>
-<label class="file">Use photos or a video<input type="file" id="media" accept="image/*,video/*" multiple></label>
-<button id="live">Film with this camera</button>
-<div id="cam" hidden><video id="vid" playsinline muted style="width:100%;border-radius:10px;background:#000"></video><div class="row" style="margin-top:8px"><button class="go x" id="camdone">Use this footage</button><button id="camstop">Cancel</button></div></div>
-<p class="s" id="scannote">Photos and video give a rough plan, estimated by Claude. For exact sizes, scan with the iPhone app, which reads LiDAR.</p>
-<div id="fixscale" hidden><h3>Set the real size</h3><p class="s" style="margin:4px 0 8px">Measure one wall and enter it here. The whole room scales to match.</p><div class="row"><select id="wallpick" aria-label="Wall" class="x" style="width:auto"></select><input id="walllen" class="x" style="width:auto" inputmode="decimal" aria-label="Measured length"><button id="wallset">Set</button></div></div>
-<div class="row"><button id="sample">Sample house</button><button id="save">Save house file</button><label class="file">Load catalog<input type="file" id="catfile" accept=".json,application/json"></label></div>
-</section>
-<section id="t-arrange" hidden><div id="sel"></div><div><h3>Walls</h3><div class="row" id="walls" style="margin-top:8px"></div></div><div><h3>Floor</h3><div class="row" id="floors" style="margin-top:8px"></div></div></section>
-<section id="t-makeover" hidden>
-<div><h2>What should this room do for you?</h2></div>
-<textarea id="ask" rows="2" maxlength="600" aria-label="Your request"></textarea>
-<div class="row" id="ideas"></div>
-<div class="row"><label for="budget">Budget for new pieces, $</label><input id="budget" inputmode="numeric" style="width:120px" value="1500"></div>
-<button class="go" id="run">Design my room</button><p class="s" id="lockline"></p><div id="prog" role="status"></div><div id="opts" style="display:grid;gap:12px"></div>
-</section>
-<section id="t-shop" hidden><div id="shop"></div></section>
-</main></div>
-<style>
-.sw{width:44px;padding:0;border-radius:50%}.sw[aria-pressed=true]{outline:3px solid var(--act);outline-offset:2px}
-.card{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px}.card.on{border:2px solid var(--act);background:var(--tint)}.card ul{margin:0;padding-left:18px;font-size:15px}
-.li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.li>i{width:36px;height:36px;border-radius:8px}.li small{display:block}
-.tot{display:flex;justify-content:space-between;align-items:baseline;font:700 28px Gabarito,sans-serif;padding:8px 0}.err{color:var(--bad);font-weight:600}
-</style>
-<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js"}}</script>
+
+<canvas id="c" aria-label="The sample house in 3D: two floors, lit from inside"></canvas>
+<img class="poster" id="poster" alt="The sample house at night: two floors, lit from inside">
+<div id="tags"></div>
+<p class="turn" id="turn">Drag to turn. Tap a room to go in.</p>
+
+<div class="scrim"></div>
+<aside class="panel" aria-label="House makeover">
+  <div class="mark">House makeover <em>Sample showroom</em></div>
+  <nav class="crumbs" aria-label="Back to">
+    <button data-level="house" hidden>Sample house</button>
+    <span data-sep="floor" hidden>›</span><button data-level="floor" hidden></button>
+  </nav>
+  <div class="head"><h1 id="title">Sample house</h1><p id="sub"></p></div>
+  <div class="scroll" id="list"></div>
+  <button class="more" id="more" hidden></button>
+  <div class="chips" id="chips"></div>
+  <div class="chips" id="pieces"></div>
+  <div class="ask" id="askbox">
+    <div class="composer">
+      <textarea id="ask" rows="1" maxlength="600" placeholder="Ask for a change" aria-label="Ask for a change"></textarea>
+      <button class="send" id="send" aria-label="Send" aria-disabled="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg></button>
+    </div>
+    <p class="note" id="note"></p>
+    <ul class="tries" id="tries"></ul>
+  </div>
+  <div class="foot">
+    <p><b id="total"></b> <span id="count"></span><small>Sample catalog, prices are made up</small></p>
+    <button class="own" id="own">Start from your own scan <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
+  </div>
+</aside>
+
 <script src="core.js"></script>
-<script type="module" src="app.js"></script>
-</body></html>
+<script type="module" src="home.js"></script>
+</html>

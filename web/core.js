@@ -326,6 +326,36 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     return good.map(c => ({ ...c, tags: Array.isArray(c.tags) ? c.tags.map(String) : [] }));
   }
   const asItem = (c, p) => ({ id: uid('n'), type: c.type, name: c.name, sku: c.sku, price: c.price, w: c.w, d: c.d, h: c.h, color: c.color || '#b9aea4', x: 1, z: 1, rot: 0, locked: false, ...p });
+  // ---------- the showroom ----------
+  // Dresses a loaded house with web/showroom.json: wall colours, catalog pieces, pieces the house already has, and fittings.
+  // Fittings (lights and screens that belong to the house) sit in room.fittings, outside room.items: never priced, never checked, never moved.
+  const LAMPSIZE = { pendant: [.3, .3, 1.78], hood: [.75, .5, 1.66], mirror: [1, .1, 1.95], 'table lamp': [.28, .28, .36], 'bedside lamp': [.24, .24, .32], laptop: [.32, .22, .21] };
+  function furnish(house, data, catalog, all) {
+    const RAD = Math.PI / 180, bySku = Object.fromEntries(catalog.map(c => [c.sku, c])), at = (p, k, r) => ({ ...p, id: `${r.id}-${k}`, rot: num(p.rot, 0) * RAD });
+    const floors = all || !data.floors ? house.floors : data.floors.map(k => house.floors[k]).filter(Boolean);
+    floors.forEach(f => f.rooms.forEach(r => {
+      const d = (data.rooms || {})[r.name] || {}; r.wall = (data.walls || {})[r.name] || r.wall;
+      Object.entries((data.move || {})[r.name] || {}).forEach(([name, p]) => { const i = r.items.find(i => i.name === name); if (i) Object.assign(i, { x: p.x, z: p.z, rot: num(p.rot, 0) * RAD }); });
+      (d.catalog || []).forEach(({ sku, ...p }, k) => { if (bySku[sku]) r.items.push(asItem(bySku[sku], at(p, 'c' + k, r))); });
+      (d.yours || []).forEach((p, k) => r.items.push({ price: 0, locked: false, ...at(p, 'y' + k, r) }));
+      r.fittings = (d.fittings || []).map((p, k) => { const [w, dd, h] = LAMPSIZE[p.kind]; return { w, d: dd, h, power: 1, ...at(p, 'f' + k, r) }; });
+    }));
+    return lightUp({ ...house, floors });
+  }
+  // No room is left without a light you can see: one with no lamp, screen or fitting gets a small ceiling light at its centre.
+  function lightUp(house) {
+    roomsOf(house).forEach(r => {
+      r.fittings = r.fittings || []; if (r.fittings.length || r.items.some(i => i.type === 'lamp' || i.type === 'tv')) return;
+      const b = bounds([r]), [w, d, h] = LAMPSIZE.pendant; r.fittings.push({ id: r.id + '-light', kind: 'pendant', name: 'Ceiling light', x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, rot: 0, w, d, h, power: Math.abs(area(r.poly)) < 8 ? .8 : 1 });
+    });
+    return house;
+  }
+  // The room a request talks about: the first room name in the sentence that a makeover can take on, else the living room.
+  function roomInText(house, text) {
+    const t = ' ' + String(text).toLowerCase().replace(/[’']/g, '') + ' ', rooms = roomsOf(house).filter(furnishable); let best = null;
+    rooms.forEach(r => { const n = r.name.toLowerCase().replace(/[’']/g, ''); [n, ...(/kid/.test(n) ? ['kid'] : /^main bed/.test(n) ? ['bedroom'] : [])].forEach(k => { const at = t.search(new RegExp('\\b' + k.replace(/[^a-z0-9 ]/g, '.'))); if (at >= 0 && (!best || at < best.at)) best = { at, r }; }); });
+    return best ? best.r : rooms.find(r => /living/i.test(r.name)) || rooms[0] || null;
+  }
   const words = s => String(s).toLowerCase().match(/[a-z]+/g) || [];
   const SYN = { movie: ['cosy', 'dark', 'lounge'], film: ['cosy', 'dark', 'lounge'], tv: ['lounge'], cosy: ['cosy', 'warm'], cozy: ['cosy', 'warm'], warm: ['warm', 'cosy'], work: ['work', 'compact'], office: ['work'], study: ['work'], host: ['social', 'dining'], dinner: ['dining', 'social'], friends: ['social', 'lounge'], small: ['compact'], space: ['compact', 'light'], open: ['compact', 'light'], bright: ['light'], airy: ['light'], light: ['light'], minimal: ['light', 'compact'], modern: ['modern'], scandi: ['light', 'natural'], natural: ['natural'], dark: ['dark'], read: ['cosy', 'reading'], reading: ['cosy', 'reading'], plants: ['natural'] };
   const wants = req => new Set(words(req).flatMap(w => [w, ...(SYN[w] || [])]));
@@ -512,5 +542,5 @@ Reply with JSON only, in this shape:
     if (good.length) return back(good);
     const e = new Error('No layout passed the fit check.'); e.unfit = true; throw e;
   }
-  return { TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
+  return { TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg };
 });

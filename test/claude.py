@@ -10,7 +10,7 @@ try:
     g = b.new_page(viewport={'width': 390, 'height': 844}); errs = []; g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'warning' and 'Model' in m.text else None)
     g.add_init_script(FAKE); g.route('**/fonts.g*/**', lambda r: r.abort())
     g.route('**/three@0.160.0/**', lambda r: r.fulfill(path=NM + '/three' + r.request.url.split('three@0.160.0')[1], content_type='text/javascript'))
-    g.goto('http://localhost:8798/'); g.wait_for_timeout(2000)
+    g.goto('http://localhost:8798/workbench.html'); g.wait_for_timeout(2000)
     glb = g.evaluate("""async()=>{const T=await import('three'),{GLTFExporter}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js');const m=new T.Mesh(new T.ConeGeometry(50,90,24),new T.MeshStandardMaterial({color:'#e0208a'}));const a=await new GLTFExporter().parseAsync(m,{binary:true});return [...new Uint8Array(a)]}""")
     hits = []; g.route('**/models/x.glb', lambda r: (hits.append(1), r.fulfill(body=bytes(glb), content_type='model/gltf-binary')))
     g.click('[data-t=scan]'); g.set_input_files('#media', OUT + '/1.png'); g.wait_for_selector('#fixscale:not([hidden])'); print(g.inner_text('#scannote'))

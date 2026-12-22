@@ -71,7 +71,7 @@ TYPES.forEach((t) => assert(count[t] >= (MANY.includes(t) ? 3 : 1), `only ${coun
 const files = readdirSync(join(WEB, 'models'), { recursive: true }).map(String).filter((f) => statSync(join(WEB, 'models', f)).isFile()), glbs = files.filter((f) => f.endsWith('.glb')), mb = files.reduce((s, f) => s + statSync(join(WEB, 'models', f)).size, 0) / 1e6
 assert.deepEqual(glbs.filter((f) => ![...items, ...all].some((i) => i.model === 'models/' + f)), [], 'models nobody lists'); assert(mb < 15, `${mb.toFixed(1)} MB of models`)
 // three.js is ours to serve, and nothing else in node_modules is
-for (const f of ['index.html', 'view3d.js', 'app.js', 'catalog-sheet.html', 'models/finish.js', 'models/fixtures.js']) assert(!/jsdelivr|unpkg|cdnjs/.test(read('web/' + f)), `${f} loads from a CDN`)
+for (const f of ['index.html', 'workbench.html', 'house.js', 'home.js', 'theme.js', 'view3d.js', 'app.js', 'catalog-sheet.html', 'models/finish.js', 'models/fixtures.js']) assert(!/jsdelivr|unpkg|cdnjs|googleapis|gstatic/.test(read('web/' + f)), `${f} loads from a CDN`)
 const port = await new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) }), srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { PATH: process.env.PATH, PORT: port }, stdio: 'ignore' })
 try {
   const get = async (p) => (await fetch(`http://localhost:${port}${p}`)).status; for (let k = 0; ; k++) { try { await get('/'); break } catch (e) { if (k > 40) throw e; await new Promise((r) => setTimeout(r, 50)) } }

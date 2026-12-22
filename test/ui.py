@@ -12,7 +12,7 @@ try:
     def page(w, h, scheme='light'):
         c = b.new_context(viewport={'width': w, 'height': h}, color_scheme=scheme, has_touch=w < 700); g = c.new_page()
         g.on('pageerror', lambda e: errs.append(str(e))); g.route('**/three@0.160.0/**', cdn); g.route('**/fonts.g*/**', lambda r: r.abort())
-        g.goto('http://localhost:8799/'); g.wait_for_timeout(2500); return g
+        g.goto('http://localhost:8799/workbench.html'); g.wait_for_timeout(2500); return g
     g = page(390, 844); g.screenshot(path=OUT + '/1.png')
     g.click('#run'); g.wait_for_selector('[data-opt="1"]', timeout=30000); g.wait_for_timeout(1500); g.screenshot(path=OUT + '/2.png')
     g.evaluate("document.querySelector('#baslide').value=0;document.querySelector('#baslide').oninput()"); g.wait_for_timeout(900); g.locator('#stage').screenshot(path=OUT+'/5.png')

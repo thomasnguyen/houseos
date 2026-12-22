@@ -12,3 +12,7 @@
   displays on them are decoration. They are not for sale and never in the catalog or shopping list. Showers have no model yet.
 - **Stairs:** a scan doesn't say which end is up, so we guess: the first step is at the end with more free floor, the banister on
   the side away from the wall. Upstairs, the opening is a railing round painted treads; there is no real hole in the floor.
+- **The showroom's light:** drawn, not measured. Lamps, moon and wall colours are chosen to look good, at one fixed hour of the night. It
+  doesn't tell you how bright a lamp would be in your room.
+- **The film on the TV:** one still frame, drawn in code.
+- **Prices in the showroom:** sample prices from the made-up catalog. The total is a sum of those.

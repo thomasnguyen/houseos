@@ -19,7 +19,12 @@ There is no git ignore file yet. Before the first commit, ignore `.env`, `node_m
 
 - `web/core.js`: all logic, no DOM. Shared by the browser (`window.Core`) and Node.
 - `web/view3d.js`: Three.js cutaway view. three comes from `node_modules` through `server.js`. Draws one room today.
-- `web/app.js`, `web/index.html`: interface. No build step or framework.
+- `web/index.html`, `web/home.js`: the showroom, the first page. It shows the sample house and hands a request or a scan to the workbench by address (`workbench.html?tab=makeover&room=<id>&ask=<text>`); it never starts a makeover itself.
+- `web/house.js`, `web/theme.js`: the showroom's 3D (`DESIGN.md` section 4). It draws only while something moves, then settles and stops. Useful addresses: `/?still`, `/?focus=room:Kitchen`, `/?az=130`, `/?floors=all`, `/?open=1500`, `/?debug` (prints shader errors, which are off otherwise).
+- `web/showroom.json`: the pieces, wall colours and lamps `furnish()` in `core.js` adds to the sample scan.
+- `web/workbench.html`, `web/app.js`: the workbench, which was the first page before. No build step or framework in either.
+- Left undone in the showroom: the side rail at the top of the stairs is closed all the way, so nobody could step off (its last 0.8 m should be open; that is a fix to the `stairs-top` model), and the TV's moving picture was cut because it kept the living room from settling.
+- `.design/variants/direction/A/house-kit.js` has two lines swallowed by a comment, so it never adds the floor slab. `web/house.js` does.
 - `server.js`: static files plus `/api/ask`, `/api/makeover` and `/api/estimate`, which build the prompt on the server and call the AI: the proxy when it's set, or Claude. The only file that reads the keys.
 - `ask.js`: Ask AI for one room. The prompt, applying and checking each change, and up to two retries. No network code, so tests play saved replies.
 - `ios/`: SwiftUI shell around the web app, plus the RoomPlan scanner. The page posts `"scan"` to `webkit.messageHandlers.roomScanner`; the app replies with `window.receiveScan(json)`.

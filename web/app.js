@@ -180,6 +180,14 @@ const cat = await (await fetch('catalog.json')).json(); catalog = C.loadCatalog(
 $('ideas').innerHTML = IDEAS.map(t => `<button data-idea="${t}">${t}</button>`).join('');
 try { const old = JSON.parse(localStorage.getItem(KEY)); if (old && old.house && old.scanned) { S = { ...S, ...old, house: C.normaliseHouse(old.house), scanned: C.normaliseHouse(old.scanned) }; const id = old.room && old.room.id, a = C.findRoom(S.house, id) || { room: C.roomsOf(S.house)[0] }; S.room = a.room; S.original = C.findRoom(S.scanned, a.room.id).room; } } catch {}
 if (!S.room) open(await sample(), 'makeover');
-$('ask').value = S.ask; $('budget').value = S.budget; show();
+// Opened from the showroom: ?tab, ?room and ?ask say where to land. A makeover is never started from the address.
+let hello = null;
+{ const q = new URLSearchParams(location.search), tab = q.get('tab'), ask = q.get('ask'), id = q.get('room');
+  if (tab || ask || id) {
+    if (id && C.findRoom(S.house, id) && C.findRoom(S.scanned, id)) enter(id);
+    if (['scan', 'arrange', 'makeover', 'shop'].includes(tab)) S.tab = tab; if (ask) { S.ask = ask.slice(0, 600); hello = 'run'; }
+    history.replaceState(null, '', location.pathname);
+  } }
+$('ask').value = S.ask; $('budget').value = S.budget; show(); if (hello) $(hello).focus();
 try { view = await makeView($('gl'), { onPick: pickItem, onDrag: drag, onDrop: drop }); show(true); }
 catch (e) { console.error(e); S.view = 'plan'; $('v3d').disabled = true; show(); say("3D isn't available on this device, so here's the plan", true); }

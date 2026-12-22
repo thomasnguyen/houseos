@@ -420,6 +420,26 @@ batches, and the figure quoted is the middle of three such runs.
 | Triangles | none | about 97,500 (150,700 in the finished living room view with GLBs) |
 | Shader programs | none | 44 (76 with the GLBs of the finished living room) |
 
+**The built app** (`web/house.js`, all 31 models in, same method, same Mac, 2026-12-22). The phone line is emulated on
+this desktop GPU and says nothing about a phone.
+
+| Measure | Budget | Measured in the app |
+|---|---|---|
+| Frames drawn when nothing moves | 0 | 0 in one idle second, at every level |
+| Draw calls while orbiting | under 450 | House 209, main floor 120, living room 78, powder room 91. The moon's shadow pass comes on top in the frames where a caster moves |
+| Frame while orbiting, 1440x900 | under 8.3 ms | House 1.0 ms, living room 1.1 |
+| Frame while orbiting, 2880x1800 | under 8.3 ms | House 2.6 ms, main floor 2.7, living room 3.3, powder room 3.2 |
+| Frame while orbiting, 390x844 at ratio 2, emulated | under 8.3 ms | House 1.1 ms |
+| Settle | about 0.6 s | 0.56 to 0.63 s, 35 to 39 frames |
+| First house on screen, local | under 1.5 s | First visit, no shader cached: 1.05 s to a pixel read back. Later visits: about 0.15 s to the first frame (a page mark). A first visit rests at 3.5 s, after the opening |
+| Triangles, whole house | report | 546,371 |
+| Shader programs | none | 38 |
+| Models on disk | under 15 MB | 14 MB |
+
+Two things made a first visit 3.4 s before they were fixed: drawing with a shader that is still being built, which
+stops the page, and building shaders without the right render target bound, which builds a second set that is never
+used. `api.start` in `web/house.js` does both in the right order.
+
 **Lamp cost is per room, by rule.** In round 1 every lit fragment shaded all 18 lamps and the house cost 5.6 ms at
 2880x1800; a critic measured 10.5 ms with the basement, over budget. Now the room-box test comes first and the
 shading for a lamp runs only inside its own room, so a fragment shades one to three lamps however many the house
