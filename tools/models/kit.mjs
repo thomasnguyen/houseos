@@ -77,16 +77,16 @@ export function sweep(path, section, { closed = false, up = null, round = 0 } = 
   for (let i = 0; i < n; i++) { if (!up && i) { const q = new T.Quaternion().setFromUnitVectors(tg[i - 1], tg[i]); ref = U[i - 1].clone().applyQuaternion(q) } const s = tg[i].clone().cross(ref).normalize(); S.push(s); U.push(s.clone().cross(tg[i]).normalize()) }
   if (closed && !up) { let a = Math.atan2(U[0].clone().dot(S[n - 1].clone().applyQuaternion(new T.Quaternion().setFromUnitVectors(tg[n - 1], tg[0]))), U[0].dot(U[n - 1].clone().applyQuaternion(new T.Quaternion().setFromUnitVectors(tg[n - 1], tg[0])))); for (let i = 0; i < n; i++) { const q = new T.Quaternion().setFromAxisAngle(tg[i], -a * i / n); S[i].applyQuaternion(q); U[i].applyQuaternion(q) } }
   const ring = (i, k = 1, off = 0) => { const sec = section(n > 1 ? i / (n - 1) : 0, i), cx = sec.reduce((a, p) => a + p[0], 0) / sec.length, cy = sec.reduce((a, p) => a + p[1], 0) / sec.length, ex = max(...sec.map((p) => abs(p[0] - cx))), ey = max(...sec.map((p) => abs(p[1] - cy))), kx = max(.001, 1 - (1 - k) * min(1, (round || 1) / ex)), ky = max(.001, 1 - (1 - k) * min(1, (round || 1) / ey)); return sec.map(([x, y]) => path[i].clone().addScaledVector(S[i], cx + (x - cx) * (round ? kx : 1)).addScaledVector(U[i], cy + (y - cy) * (round ? ky : 1)).addScaledVector(tg[i], off)) }
-  if (!closed && round) for (let k = 0; k < 4; k++) { const a = k / 4 * PI / 2; rings.push(ring(0, sin(a), -round * cos(a))) }
+  const K = round < .005 ? 2 : 4; if (!closed && round) for (let k = 0; k < K; k++) { const a = k / K * PI / 2; rings.push(ring(0, sin(a), -round * cos(a))) }
   for (let i = 0; i < n; i++) rings.push(ring(i))
-  if (!closed && round) for (let k = 3; k >= 0; k--) { const a = k / 4 * PI / 2; rings.push(ring(n - 1, sin(a), round * cos(a))) }
+  if (!closed && round) for (let k = K - 1; k >= 0; k--) { const a = k / K * PI / 2; rings.push(ring(n - 1, sin(a), round * cos(a))) }
   return loft(rings, closed)
 }
-export function loft(rings, closed = false) {
+export function loft(rings, closed = false, caps = 3) {
   const m = rings[0].length, pos = rings.flat(), idx = [], R = rings.length
   for (let i = 0; i < (closed ? R : R - 1); i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + (j + 1) % m, c = ((i + 1) % R) * m + (j + 1) % m, d = ((i + 1) % R) * m + j; quads(idx, a, b, c, d) }
-  if (!closed) for (const [r, f] of [[0, 1], [R - 1, 0]]) { const c = pos.length, q = V(0, 0, 0); rings[r].forEach((p) => q.add(p)); pos.push(q.multiplyScalar(1 / m)); for (let j = 0; j < m; j++) f ? idx.push(c, r * m + (j + 1) % m, r * m + j) : idx.push(c, r * m + j, r * m + (j + 1) % m) }
-  const g = mesh(pos, idx); return outward(g)
+  if (!closed) for (const [r, f] of [[0, 1], [R - 1, 0]]) { if (!(caps & (f ? 1 : 2))) continue; const c = pos.length, q = V(0, 0, 0); rings[r].forEach((p) => q.add(p)); pos.push(q.multiplyScalar(1 / m)); for (let j = 0; j < m; j++) f ? idx.push(c, r * m + (j + 1) % m, r * m + j) : idx.push(c, r * m + j, r * m + (j + 1) % m) }
+  const g = mesh(pos, idx); return caps === 3 ? outward(g) : g // an open shell has no inside to measure
 }
 // Flip a closed mesh if it came out inside-out.
 function outward(g) { const p = g.attributes.position, x = g.index.array; let v = 0; const a = V(), b = V(), c = V(); for (let i = 0; i < x.length; i += 3) { a.fromBufferAttribute(p, x[i]); b.fromBufferAttribute(p, x[i + 1]); c.fromBufferAttribute(p, x[i + 2]); v += a.dot(b.cross(c)) } if (v < 0) { const y = [...x]; for (let i = 0; i < y.length; i += 3) [y[i], y[i + 1]] = [y[i + 1], y[i]]; g.setIndex(y) } return g }
@@ -105,6 +105,12 @@ export function lathe(prof, { seg = 36, r = .004, wave } = {}) {
 export const superell = (w, d, p = 2.6, n = 56) => ell(w, d, n, p)
 export const rrect = (w, d, r, k = 6, e = 5) => { const o = []; [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].forEach(([x, z, q]) => { for (let i = 0; i <= k; i++) { const a = (q + i / k) * PI / 2; o.push([x * (w / 2 - r) + r * cos(a), z * (d / 2 - r) + r * sin(a)]) } const l = o.at(-1), nx = [[-1, 1], [-1, -1], [1, -1], [1, 1]][q], to = q % 2 ? [l[0], nx[1] * (d / 2 - r)] : [nx[0] * (w / 2 - r), l[1]]; for (let i = 1; i < e; i++) o.push([l[0] + (to[0] - l[0]) * i / e, l[1] + (to[1] - l[1]) * i / e]) }); return o }
 // Flat slab from a top-view outline, edges rounded by r (or shaped: edge = [[inset, y 0..1], ...] from bottom to top).
+// Stacks an outline into a solid: [[inset, y, scale = 1], ...] from the bottom centre round to the top centre. Good for tubs and basins.
+export function rings(outline, spec, caps = 3) { // caps: 1 closes the start, 2 the end
+  const n = outline.length, nr = outline.map((_, i) => { const a = outline[(i + n - 1) % n], b = outline[(i + 1) % n], x = b[1] - a[1], z = -(b[0] - a[0]), l = hypot(x, z) || 1; return [x / l, z / l] })
+  const g = loft(spec.map(([ins, y, k = 1]) => outline.map(([x, z], i) => V((x - nr[i][0] * ins) * k, y, (z - nr[i][1] * ins) * k))), false, caps)
+  if (caps !== 3 && outline.reduce((s, [x, z], i) => { const [a, b] = outline[(i + 1) % n]; return s + x * b - a * z }, 0) > 0) { const y = [...g.index.array]; for (let i = 0; i < y.length; i += 3) [y[i], y[i + 1]] = [y[i + 1], y[i]]; g.setIndex(y) } return g
+}
 export function slab(outline, th, { r = .005, edge, y = 0 } = {}) {
   const n = outline.length, nr = outline.map((_, i) => { const a = outline[(i + n - 1) % n], b = outline[(i + 1) % n], x = b[1] - a[1], z = -(b[0] - a[0]), l = hypot(x, z) || 1; return [x / l, z / l] })
   r = min(r, th / 2); const E = edge ? edge.map(([i, k]) => [i, k * th]) : [0, 1, 2, 3].map((k) => k * PI / 6).map((a) => [r * (1 - sin(a)), r * (1 - cos(a))]).concat([3, 2, 1, 0].map((k) => k * PI / 6).map((a) => [r * (1 - sin(a)), th - r * (1 - cos(a))]))
@@ -114,10 +120,10 @@ export function slab(outline, th, { r = .005, edge, y = 0 } = {}) {
 
 // ---------- cloth ----------
 // Drops a sheet over rounded boxes and lets it settle, then gives it thickness. start(u, v) places it, u and v in 0..1.
-export function drape(w, l, start, solids, { cell = .045, steps = 260, th = .012, puff = 0, floor = .004, seed = 1, stiff = .35, hem = 1, quilt = 0, pin = null, on = null, grip = .75, tuck = null } = {}) {
+export function drape(w, l, start, solids, { cell = .045, steps = 260, th = .012, puff = 0, floor = .004, seed = 1, stiff = .35, hem = 1, quilt = 0, pin = null, on = null, grip = .75, tuck = null, shaped = false } = {}) {
   const nx = ceil(w / cell), nz = ceil(l / cell), N = nx + 1, M = nz + 1, R = rng(seed), P = new Float64Array(N * M * 3), O = new Float64Array(N * M * 3), cons = [], id = (i, j) => j * N + i
   for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const p = start(i / nx, j / nz), k = id(i, j) * 3; P[k] = p.x + (R() - .5) * .002; P[k + 1] = p.y + (R() - .5) * .004; P[k + 2] = p.z + (R() - .5) * .002 } O.set(P)
-  const link = (a, b, r, s) => cons.push([a * 3, b * 3, r, s]), cx = w / nx, cz = l / nz
+  const flatDist = (a, b) => hypot(P[a * 3] - P[b * 3], P[a * 3 + 2] - P[b * 3 + 2]), link = (a, b, r, s) => cons.push([a * 3, b * 3, shaped ? flatDist(a, b) : r, s]), cx = w / nx, cz = l / nz
   for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { if (i < nx) link(id(i, j), id(i + 1, j), cx, 1); if (j < nz) link(id(i, j), id(i, j + 1), cz, 1); if (i < nx && j < nz) { link(id(i, j), id(i + 1, j + 1), hypot(cx, cz), .5); link(id(i + 1, j), id(i, j + 1), hypot(cx, cz), .5) } if (i < nx - 1) link(id(i, j), id(i + 2, j), 2 * cx, stiff); if (j < nz - 1) link(id(i, j), id(i, j + 2), 2 * cz, stiff) }
   const pad = th / 2 + .002, q = [0, 0, 0], held = pin ? Array.from({ length: N * M }, (_, k) => pin((k % N) / nx, Math.floor(k / N) / nz)) : null, PX = P.slice()
   const lift = on && on.top
@@ -155,7 +161,7 @@ export function leaf(l, w, { droop = .3, fold = .25, n = 6, tip = 1.6 } = {}) {
 
 // ---------- piece ----------
 const lin = (c) => { const q = new T.Color(c); return [q.r, q.g, q.b] }
-export const LOOK = { wood: { roughness: .55 }, walnut: { roughness: .5, finish: 'walnut' }, weave: { roughness: .95 }, boucle: { roughness: 1 }, leather: { roughness: .42 }, metal: { roughness: .38, metalness: .35 }, gloss: { roughness: .22 }, paint: { roughness: .6 }, ceramic: { roughness: .45 }, leaf: { roughness: .42, doubleSided: true }, glass: { roughness: .06, opacity: .32 }, paper: { roughness: .95, emissive: '#ffc98a' } }
+export const LOOK = { wood: { roughness: .55 }, walnut: { roughness: .5, finish: 'walnut' }, weave: { roughness: .95 }, boucle: { roughness: 1 }, leather: { roughness: .5 }, metal: { roughness: .38, metalness: .35 }, gloss: { roughness: .22 }, paint: { roughness: .6 }, ceramic: { roughness: .45 }, enamel: { roughness: .3 }, pile: { roughness: 1 }, flatweave: { roughness: 1 }, ash: { roughness: .55 }, leaf: { roughness: .42, doubleSided: true }, glass: { roughness: .06, opacity: .32 }, paper: { roughness: .95, emissive: '#ffc98a' } }
 const UVR = 4
 export class Piece {
   constructor(seed = 1) { this.parts = []; this.mats = {}; this.R = rng(seed * 7919) }
@@ -173,10 +179,11 @@ export class Piece {
     this.parts.push(o); return g
   }
   both(fn) { fn(-1); fn(1) }
+  about() { this.parts.forEach((o) => { for (const a of [o.pos, o.nor]) for (let i = 0; i < a.length; i += 3) { a[i] *= -1; a[i + 2] *= -1 } }); return this }
   // Where the glowing part sits, for whoever adds the light.
   light() { const m = Object.values(this.mats).find((q) => q.light); if (!m) return null; const lo = [9, 9, 9], hi = [-9, -9, -9]; this.parts.filter((o) => o.mat === m.name).forEach((o) => o.pos.forEach((v, i) => { lo[i % 3] = min(lo[i % 3], v); hi[i % 3] = max(hi[i % 3], v) })); const r = (v) => Math.round(v * 1000) / 1000; return { mesh: 'glow', kind: m.light, at: lo.map((v, i) => r((v + hi[i]) / 2)), size: lo.map((v, i) => r(hi[i] - v)) } }
-  // Centre on the floor, round the size to whole centimetres, return it.
-  settle() { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; this.parts.forEach((o) => o.pos.forEach((v, i) => { lo[i % 3] = min(lo[i % 3], v); hi[i % 3] = max(hi[i % 3], v) })); const s = hi.map((v, i) => v - lo[i]), to = s.map((v) => max(.01, Math.round(v * 100) / 100)), off = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]; this.parts.forEach((o) => { o.pos = o.pos.map((v, i) => (v - off[i % 3]) * to[i % 3] / s[i % 3]) }); this.size = to; return to }
+  // Centre on the floor, round the size to whole centimetres (millimetres for rugs), return it.
+  settle() { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; this.parts.forEach((o) => o.pos.forEach((v, i) => { lo[i % 3] = min(lo[i % 3], v); hi[i % 3] = max(hi[i % 3], v) })); const s = hi.map((v, i) => v - lo[i]), to = s.map((v) => (v < .05 ? Math.round(v * 1000) / 1000 : Math.round(v * 100) / 100)), off = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]; this.parts.forEach((o) => { o.pos = o.pos.map((v, i) => (v - off[i % 3]) * to[i % 3] / s[i % 3]) }); this.size = to; return to }
 }
 
 // ---------- baked contact shade (ambient occlusion in vertex colour) ----------
@@ -185,18 +192,24 @@ export function bake(piece, { rays = 56, reach = .45, strength = .82, floor = tr
   const F = Float64Array.from(tri), n = two.length, order = Uint32Array.from({ length: n }, (_, i) => i), cen = new Float64Array(n * 3); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) cen[i * 3 + c] = (F[i * 9 + c] + F[i * 9 + 3 + c] + F[i * 9 + 6 + c]) / 3
   const nodes = []; const build = (a, b) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = a; i < b; i++) for (let k = 0; k < 9; k++) { const v = F[order[i] * 9 + k]; if (v < lo[k % 3]) lo[k % 3] = v; if (v > hi[k % 3]) hi[k % 3] = v } const me = nodes.length, nd = { lo, hi, a, b, l: 0, r: 0 }; nodes.push(nd); if (b - a > 6) { const s = hi.map((v, i) => v - lo[i]), ax = s.indexOf(max(...s)), sub = Array.from(order.subarray(a, b)).sort((p, q) => cen[p * 3 + ax] - cen[q * 3 + ax]); order.set(sub, a); const m = (a + b) >> 1; nd.l = build(a, m); nd.r = build(m, b) } return me }; build(0, n)
   const st = new Int32Array(80); let back = false
-  const cast = (ox, oy, oz, dx, dy, dz) => { let best = reach, sp = 0; back = false; st[sp++] = 0; const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz
+  const cast = (ox, oy, oz, dx, dy, dz, far = reach) => { let best = far, sp = 0; back = false; st[sp++] = 0; const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz
     while (sp) { const q = nodes[st[--sp]]; let t0 = (q.lo[0] - ox) * ix, t1 = (q.hi[0] - ox) * ix, a = min(t0, t1), b = max(t0, t1); t0 = (q.lo[1] - oy) * iy; t1 = (q.hi[1] - oy) * iy; a = max(a, min(t0, t1)); b = min(b, max(t0, t1)); t0 = (q.lo[2] - oz) * iz; t1 = (q.hi[2] - oz) * iz; a = max(a, min(t0, t1)); b = min(b, max(t0, t1)); if (b < max(a, 0) || a > best) continue
       if (q.l) { st[sp++] = q.l; st[sp++] = q.r; continue }
       for (let i = q.a; i < q.b; i++) { const k = order[i] * 9, e1x = F[k + 3] - F[k], e1y = F[k + 4] - F[k + 1], e1z = F[k + 5] - F[k + 2], e2x = F[k + 6] - F[k], e2y = F[k + 7] - F[k + 1], e2z = F[k + 8] - F[k + 2], px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz; if (abs(det) < 1e-14) continue; const inv = 1 / det, tx = ox - F[k], ty = oy - F[k + 1], tz = oz - F[k + 2], u = (tx * px + ty * py + tz * pz) * inv; if (u < 0 || u > 1) continue; const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, v = (dx * qx + dy * qy + dz * qz) * inv; if (v < 0 || u + v > 1) continue; const t = (e2x * qx + e2y * qy + e2z * qz) * inv; if (t > 1e-5 && t < best) { best = t; back = det < 0 && !two[order[i]] } } }
     return best }
   const D = Array.from({ length: rays }, (_, i) => { const u = (i + .5) / rays, a = i * 2.399963, r = Math.sqrt(u); return [r * cos(a), r * sin(a), Math.sqrt(1 - u)] })
-  for (const o of piece.parts) { const c = o.pos.length / 3, ao = new Float32Array(c), dead = new Uint8Array(c), done = new Map()
+  for (const o of piece.parts) { let c = o.pos.length / 3, ao = new Float32Array(c), dead = new Uint8Array(c); const done = new Map()
     if (!o.shade || piece.mats[o.mat].opacity) { ao.fill(1); o.ao = ao; continue }
     for (let i = 0; i < c; i++) { if (done.has(o.id[i])) { ao[i] = ao[done.get(o.id[i])]; dead[i] = dead[done.get(o.id[i])]; continue } done.set(o.id[i], i)
       const nx = o.nor[i * 3], ny = o.nor[i * 3 + 1], nz = o.nor[i * 3 + 2], s = nz >= 0 ? 1 : -1, a = -1 / (s + nz), b = nx * ny * a, ux = 1 + s * nx * nx * a, uy = s * b, uz = -s * nx, vx = b, vy = s + ny * ny * a, vz = -ny, ox = o.pos[i * 3] + nx * .0015, oy = o.pos[i * 3 + 1] + ny * .0015, oz = o.pos[i * 3 + 2] + nz * .0015; let sum = 0, bk = 0
       for (const [x, y, z] of D) { const dx = ux * x + vx * y + nx * z, dy = uy * x + vy * y + ny * z, dz = uz * x + vz * y + nz * z; let t = cast(ox, oy, oz, dx || 1e-9, dy || 1e-9, dz || 1e-9); if (back) bk++; if (floor && dy < 0) t = min(t, max(0, -oy / dy) + .06); sum += min(1, (t / reach) ** .6) }
       ao[i] = sum / rays; dead[i] = bk > rays * .3 ? 1 : 0 }
+    // A triangle no ray can leave (under a cushion, inside a case) can never be seen. Those go, but not their neighbours, so no crease opens up.
+    // Rays through the floor count as leaving: undersides have to stay, they are what throws the shadow.
+    const open = (a, b, c, u, v) => { const w = 1 - u - v, P = [0, 1, 2].map((k) => o.pos[a * 3 + k] * w + o.pos[b * 3 + k] * u + o.pos[c * 3 + k] * v + o.nor[a * 3 + k] * .0015), nx = o.nor[a * 3], ny = o.nor[a * 3 + 1], nz = o.nor[a * 3 + 2], s = nz >= 0 ? 1 : -1, e = -1 / (s + nz), f = nx * ny * e; for (const [x, y, z] of D) if (cast(...P, (1 + s * nx * nx * e) * x + f * y + nx * z || 1e-9, s * f * x + (s + ny * ny * e) * y + ny * z || 1e-9, -s * nx * x - ny * y + nz * z || 1e-9, 20) >= 20) return true; return false }
+    const keep = [], id = o.id, near3 = new Set(), S = [[1 / 3, 1 / 3], [.1, .1], [.8, .1], [.1, .8], [.45, .1], [.1, .45], [.45, .45]]; if (!piece.mats[o.mat].doubleSided) for (let i = 0; i < o.idx.length; i += 3) { const [a, b, q] = [o.idx[i], o.idx[i + 1], o.idx[i + 2]]; if (S.some(([u, v]) => open(a, b, q, u, v))) { near3.add(id[a]); near3.add(id[b]); near3.add(id[q]) } }
+    for (let i = 0; i < o.idx.length; i += 3) { const t = [o.idx[i], o.idx[i + 1], o.idx[i + 2]]; if (piece.mats[o.mat].doubleSided || t.some((j) => near3.has(id[j]))) keep.push(...t) }
+    if (keep.length < o.idx.length) { const to = new Map(), at = (i) => { if (!to.has(i)) to.set(i, to.size); return to.get(i) }; o.idx = keep.map(at); const from = [...to.keys()], pick = (l, n) => from.flatMap((i) => Array.from({ length: n }, (_, k) => l[i * n + k])); o.pos = pick(o.pos, 3); o.nor = pick(o.nor, 3); o.uv = pick(o.uv, 2); const A = from.map((i) => ao[i]), B = from.map((i) => dead[i]); c = from.length; ao = A; dead = B }
     // vertices buried inside another part take their neighbours' shade, so joints don't smear black
     const near = Array.from({ length: c }, () => []); for (let i = 0; i < o.idx.length; i += 3) for (let k = 0; k < 3; k++) near[o.idx[i + k]].push(o.idx[i + (k + 1) % 3], o.idx[i + (k + 2) % 3])
     for (let pass = 0; pass < 6; pass++) { const fix = []; for (let i = 0; i < c; i++) if (dead[i]) { const l = near[i].filter((j) => !dead[j]); if (l.length) fix.push([i, l.reduce((s, j) => s + ao[j], 0) / l.length * .85]) } if (!fix.length) break; fix.forEach(([i, v]) => { ao[i] = v; dead[i] = 0 }) }

@@ -34,7 +34,12 @@ Models are scaled to the listed size and should face +Z.
 The sample catalog is 35 made-up pieces with our own models. See them all at `/catalog-sheet.html` (`?type=sofa,bed` for a
 close-up, `?turn=180` for the backs). Change a shape in `tools/models/pieces.mjs`, then `npm run models` rebuilds the GLBs
 and `catalog.json`. Wood grain and fabric are added by `web/models/finish.js`, from the finish name on each material.
-Furniture found by a scan has no model of its own, so 3D shows the closest catalog shape, stretched to the scanned size.
+The boucle, weave, leather and ash textures come from `tools/make-textures.mjs` (needs ffmpeg).
+
+Furniture found by a scan has no model of its own, so 3D shows the closest shape, stretched to the scanned size. Fixtures
+(fridge, stove, sinks, bath, toilet, washer, stairs and so on) have one model per kind: `web/models/fixtures.json` lists them,
+`web/models/fixtures.js` picks one, `tools/models/fixtures.mjs` draws them, `/catalog-sheet.html?set=fixtures` shows them.
+They are not products.
 
 Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shelf, sideboard, bed, lamp, rug, tv, plant.
 
@@ -44,8 +49,8 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | --- | --- |
 | `web/core.js` | Room file, scan conversion, fit check, planner, Claude prompts |
 | `web/view3d.js` | Cutaway 3D view |
-| `web/models/` | Furniture models, textures and their sources |
-| `tools/make-models.mjs` | Builds the furniture models and the catalog |
+| `web/models/` | Furniture and fixture models, textures and their sources |
+| `tools/make-models.mjs` | Builds the furniture and fixture models and the catalog |
 | `web/app.js`, `web/index.html` | Interface |
 | `server.js` | Serves the app, calls Claude |
 | `ios/` | LiDAR scanner |
