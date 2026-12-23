@@ -217,7 +217,7 @@ fault), a 140-character reason (two lines on a desktop, five on a phone, nothing
 
 **Not verified:** a real answer in the showroom; a real phone; a real phone keyboard (the line and dock rise above it when `visualViewport` is made to shrink, which is all headless Chrome can show); Safari, Firefox, a screen reader.
 
-**Tools.** `tools/play-ask.mjs` (new, 49 runs, about 2 minutes, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
+**Tools.** `tools/play-ask.mjs` (57 runs with briefs 15 and 16, about 2 minutes, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
 44 px to a finger, money by level, nothing running at rest.
 `tools/ask-stub.mjs` answers a page's requests from `test/ask-replies.json` through today's `ask.js`; everything shown from it is a saved reply. `tools/film.mjs` films the frames the browser itself shows: screenshots taken while
 things move lost half of the line on a phone's page, which no frame on the screen did. `shoot.mjs` knows `ask`, `send`, `answered`, `touch`, `blocked`. `five-runs.mjs` asks in the room now and undoes it; with AI off it asks what the planner can do, and once what it can't.
@@ -256,8 +256,8 @@ So the film is not free of late frames at 2880x1800: up to 13 in 1,080. At rest,
 | Loaded by then | 5,678 KB in 26 requests | the same |
 
 A still visit (less motion, saving data, no WebGL): 6 requests, 649 to 691 KB at 1440x900, 461 to 464 KB at 390x844, no three.js.
-Largest files: `house.pack` 3,764 KB (the 31 models are 7.7 MB loose), clips 262 to 492 KB each, fetched only in view. All of `web/landing/` with the page: 8.6 MB.
-The showroom's own first visit, with the front door in place: 1,101 ms, later 177 ms (brief 14 measured 1,137 and 185).
+Largest files: `house.pack` 3,764 KB (the 31 models are 7.7 MB loose), clips 255 to 507 KB each, fetched only in view. All of `web/landing/` with the page: 8.6 MB.
+The showroom's own first visit, with the front door in place: 1,104 ms, later 195 ms (brief 14 measured 1,137 and 185).
 
 **Different from the spec, and why**
 
@@ -269,7 +269,7 @@ The spec says to port the page and film as they are; the task asked for the film
 - **The lamps** overshoot a little and settle, with more time between them. The film is 13.7 s because of this.
 - **The models come as one compressed file** with a ring of progress round the play button. That is the 9.2 s to 5.7 s above. It also means the page fetches something the showroom does not, so the
   showroom's own model files are fetched afterwards, at rest, and only with a mouse. On a phone the showroom loads its models itself.
-- **"Ask for a change"**, not "ask the lamp", in the opening words and step 3: brief 16 is changing that lamp.
+- **"Ask for a change"**, not "ask the lamp", in the opening words and step 3: it is the button's own word since brief 16.
 - **Neither optional picture is used** (the hand, the LiDAR dot), by the orchestrator's ruling, and the page does not look for them. The share picture does use Astra's `share-plate.jpg`, with our house over it.
 - With less motion a step shows its clip's last frame, not its first. Under 1024 px a stronger shade lies under the film's controls. Sizes no longer break over two lines. The two facts are equal columns.
 - `bench` times single frames, not batches of 40: a batch hides a slow frame.
@@ -277,9 +277,14 @@ The spec says to port the page and film as they are; the task asked for the film
 **Faults in the staged page, fixed here:** scrolling out and back quickly, or resizing quickly, left the house blank or unfinished; a comment had swallowed the line that sets the film's first frame;
 the tablet's scan picture was cropped, so its numbers pointed at the wrong things.
 
-**Not finished: the three recordings.** They are the designer's and show the old paper lamp and its line "Tap the lamp to ask for a change". Once brief 16 is in this branch:
-`node tools/make-landing.mjs clips`, then `node tools/make-landing.mjs stills,share,strip,pages`, and look at them. The recorder was tried on today's showroom into another folder: six clips in 69 s, 249 to 514 KB.
-It presses `#orb`; if brief 16 renames that, change it in the tool.
+**The three recordings** were made again after brief 16 and show the pendant and "Ask". When the showroom's look changes: `node tools/make-landing.mjs clips` (70 s, `CLIPS=/tmp/x` to try it elsewhere), then
+`strip,pages`, and look at them. If the house itself changes, `stills,share` too. The film was timed before brief 16 was merged; that merge touched neither `house.js` nor the film.
+
+**A fault in the showroom, fixed here (`web/lamp.js`).** Under 1024 px, with the list or the things that fit open, a tap on Ask lit the dock and showed nothing. The same tap did nothing while a request was out.
+Now Ask closes that sheet and shows the line; a picked piece stays picked, and an answer that came in under the list is shown, not thrown away. Eight new runs in `tools/play-ask.mjs` (`--only "Ask over"`) play it at
+390 and 768; all eight fail on the old code.
+
+**If the played tools time out, look at whether the Mac is asleep.** On battery with the screen off it wakes for under a minute at a time, and `caffeinate -d` does not wake it. `caffeinate -diu -t 2400` beside them does.
 
 **Not checked:** a real phone, Safari, Firefox, a screen reader, a link-preview service. `og:image` is relative; most services want the full address, so write it into `index.html` and `landing.html` when publishing.
 Phones on their side and windows wider than 1920 px were not drawn or checked.

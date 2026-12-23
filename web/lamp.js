@@ -94,8 +94,9 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   }
   const name = (a) => (a.piece ? `Ask for a change to the ${C.inWords(a.piece.name)}` : a.room ? `Ask for a change in ${the(a.room)}` : 'Ask for a change');
   function label() { orb.setAttribute('aria-label', state === 'working' ? 'Ask: working. Show what was asked' : waiting ? `Ask: the ${low(waiting.room)} is ready` : name(at().house ? aim() : {})); }
+  const uncover = () => { const over = dock.sheetOpen && dock.kind !== 'answer'; if (over) dock.toggle(false); return over; }; // under 1024 the list and the things that fit lie where the line opens: one sheet at a time, and the one asked for last
   function open() {
-    if (state !== 'rest' || start.busy || !view() || view().held) return; if (waiting) return ready(); health(); mode('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
+    if (state !== 'rest' || start.busy || !view() || view().held) return; uncover(); if (waiting) return ready(); health(); mode('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
   }
   function close(back) { if (state === 'rest' || state === 'working' || state === 'landing') return; if (state === 'answered') return dismiss(back); mode('rest'); chosen = null; if (back) rest(); draw(true); } // the words stay for the next time
   const rest = () => { orb.classList.add('soft'); orb.focus({ preventScroll: true }); }; // the focus comes back to the lamp, and shows once the keyboard is used
@@ -203,7 +204,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   };
 
   // ---------- keys and presses ----------
-  orb.addEventListener('click', () => { if (state === 'rest') open(); else if (state === 'working') (stopEl.contains(document.activeElement) ? stopEl : say).focus({ preventScroll: true }); else close(true); });
+  orb.addEventListener('click', () => { if (state === 'rest') return open(); const hid = uncover(); if (state === 'working') (stopEl.contains(document.activeElement) ? stopEl : say).focus({ preventScroll: true }); else if (!hid) close(true); });
   say.addEventListener('input', () => { if (state === 'fail') mode('ask'); told = ''; if (!say.value.trim()) chosen = null; render(); grow(); label(); });
   for (const el of [line, card]) el.addEventListener('click', (e) => {
     const b = e.target.closest('button'), d = b?.dataset; if (!b) return; if (d.pickroom) { chosen = C.findRoom(at().house, d.pickroom)?.room || null; say.focus(); render(); label(); } else if (d.eg) { say.value = b.textContent; told = ''; say.focus(); render(); grow(); label(); } else if (d.ans) { if (answer && !hands().busy) does[d.ans](b); }
