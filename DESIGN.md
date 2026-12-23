@@ -72,10 +72,10 @@ glows, and it is never amber-for-new: no price and no count sits on it.
   --glass-solid: rgba(16, 17, 26, .985);   /* a menu over the dock: nothing shows through its words */
   --well: rgba(244, 234, 217, .07);        /* inside glass: a step of the path, a hover or current row */
   --lamp: #ffb456;                         /* NEW from the catalog. Nothing else */
-  --shade: #ffc070;                        /* the lantern's paper, lit: the house's own lamp-shade colour */
-  --shade-glow: rgba(255, 190, 110, .3);   /* what the lantern throws on glass beside it */
+  --shade: #ffc070;                        /* the lamp, lit: the house's own lamp-shade colour */
+  --shade-glow: rgba(255, 190, 110, .3);   /* what the lamp throws on glass beside it */
   --moonlit: #8fb0ff;                      /* the cool rim on its upper left: the moon's side */
-  --seat: rgba(9, 10, 16, .94);            /* the dark ring the lantern rests in */
+  --seat: rgba(9, 10, 16, .94);            /* the dark ring the lamp rests in */
   --no: #ff6b5e;                           /* a piece that cannot go there, an error line */
   /* room light dots: use the room's real light colour */
   --warm: #ffb456; --tv: #ff4f8b; --kids: #4f9bff; --cool: #d6e8ff; --desk: #ff8a2a; --moon: #8fb0ff;

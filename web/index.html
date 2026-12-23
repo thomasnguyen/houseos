@@ -93,28 +93,31 @@
   .away .dock { display: flex; align-items: flex-end; gap: 6px; width: auto; max-width: 100%; } .away .dock > * { flex: none; } .away :is(.orb, .right, .pool) { display: none !important; }
 
 
-  /* ---------- the lamp (docs/design/07-ask.md): a paper lantern in the middle of the dock. At rest nothing of it moves ---------- */
+  /* ---------- the lamp (docs/design/07-ask.md): a pendant lamp over the word Ask (docs/design/16-orb.md), in the middle of the dock. At rest nothing of it moves ---------- */
   /* the pool of light it throws on the dock's own glass: light with a source */
   .pool { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
   .pool::before { content: ""; position: absolute; left: 50%; top: 50%; width: 420px; height: 150px; translate: -50% -50%; background: radial-gradient(closest-side, rgba(255, 190, 110, .2), rgba(255, 190, 110, .06) 58%, transparent); opacity: calc(.4 + .6 * var(--lv)); transition: opacity var(--dur-base) var(--ease-glide); }
 
-  /* the lantern */
+  /* the mark (docs/design/16-orb.md): a pendant lamp, and its light falls on the word it answers to. At rest nothing of it moves */
   .orb { position: relative; z-index: 1; grid-column: 2; flex: none; width: 70px; height: 70px; margin: -22px 14px -8px; border-radius: 50%; pointer-events: auto; transition: transform var(--dur-quick) var(--ease-pop); }
-  .orb::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: var(--seat); box-shadow: 0 0 0 1px var(--edge), 0 8px 18px rgba(2, 3, 8, .55), 0 0 calc(30px * var(--lv)) calc(3px * var(--lv)) var(--shade-glow); transition: box-shadow var(--dur-base) var(--ease-glide); }
+  .orb::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: radial-gradient(120% 90% at 50% 0%, rgba(244, 234, 217, .1), transparent 62%), var(--seat); box-shadow: 0 0 0 1px var(--edge), 0 8px 18px rgba(2, 3, 8, .55), 0 0 calc(30px * var(--lv)) calc(3px * var(--lv)) var(--shade-glow); transition: box-shadow var(--dur-base) var(--ease-glide); }
+  .dock.lit { z-index: 5; } /* one rule outside the mark: lit, the dock stands in front of the line's drop shadow (the line is z-index 4). Without it that shadow falls on the lamp and it looks duller open than at rest */
   .orb:hover { transform: translateY(-1px); } .orb:active { transform: scale(.96); transition-duration: var(--dur-instant); }
   .orb.soft:focus-visible { outline: none; } .orb:focus-visible:not(.soft) { outline: 2px solid var(--ink); outline-offset: 6px; border-radius: 50%; }
-  .os .lantern { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
-  .lantern .paper { filter: brightness(calc(.74 + .28 * var(--lv))) saturate(calc(.9 + .1 * var(--lv))); transition: filter var(--dur-base) var(--ease-glide); }
-  .lantern .bulb { opacity: calc(.42 + .58 * var(--lv)); transition: opacity var(--dur-base) var(--ease-glide); }
-  .lantern .swirl { opacity: 0; transform-origin: 36px 37px; }
+  .os .pendant { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+  .pendant :is(.beam, .halo) { opacity: calc(.6 + .4 * var(--lv)); transition: opacity var(--dur-base) var(--ease-glide); }
+  .pendant .bulb { transition: opacity var(--dur-base) var(--ease-glide); } #pd-shade stop { transition: stop-color var(--dur-base) var(--ease-glide); } /* no CSS filter in here: Safari ignores one on a part of an SVG */
+  .orb .word { position: absolute; left: 0; right: 0; top: 67%; translate: 0 -50%; text-align: center; font: 700 15px/1 var(--font); letter-spacing: .01em; color: var(--ink); text-shadow: 0 0 10px rgba(255, 190, 110, calc(.3 + .4 * var(--lv))); pointer-events: none; transition: color var(--dur-base) var(--ease-glide); }
+  @media (max-width: 1023px) { .orb .word { font-size: 13px; } }
   .orb .ring { position: absolute; inset: -9px; width: auto; height: auto; rotate: -90deg; opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-glide); } .os .orb .ring { width: calc(100% + 18px); height: calc(100% + 18px); }
   .ring circle { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; } .ring .rest { stroke: rgba(244, 234, 217, .16); }
-  /* working: the light goes round inside the paper and breathes with the room. Both have an end (80 s at most) */
-  .orb.working .ring { opacity: 1; }
-  .orb.working .swirl { opacity: .9; animation: lamp-round 2400ms linear 34; }
-  .orb.working .bulb { animation: lamp-breathe 1200ms ease-in-out 68 alternate; }
-  @keyframes lamp-round { to { rotate: 360deg; } } @keyframes lamp-breathe { from { opacity: .5; } to { opacity: 1; } }
-  /* the label a mouse or a keyboard gets: in the dock's own calm glass, to the right of the lantern. Never over the chips */
+  /* working: the light breathes and the ring fills, a second at a time. Both have an end (82 s at most) */
+  .orb.working .ring { opacity: 1; } .orb.working #clock { transition: stroke-dasharray 1s linear; }
+  .orb.working .pendant :is(.beam, .halo) { animation: mark-breathe 1200ms ease-in-out 68 alternate; }
+  @keyframes mark-breathe { from { opacity: .68; } to { opacity: 1; } }
+  /* failed: the light is out until the words change. The sentence in the line says what happened; no red on the mark */
+  .lampline.fail ~ .dock.lit.lit.lit { --lv: 0; } .lampline.fail ~ .dock .pendant :is(.beam, .halo, .bulb) { opacity: .06; } .lampline.fail ~ .dock #pd-shade :nth-child(1) { stop-color: #4a3e31; } .lampline.fail ~ .dock #pd-shade :nth-child(2) { stop-color: #60584b; } .lampline.fail ~ .dock #pd-shade :nth-child(3) { stop-color: #68655e; } /* its own three colours at brightness .42, saturate .5 */ .lampline.fail ~ .dock .orb .word { color: var(--ink-2); text-shadow: none; }
+  /* the label a mouse or a keyboard gets: in the dock's own calm glass, to the right of the mark. Never over the chips */
   .orb .tip { position: absolute; left: calc(100% + 18px); top: 50%; translate: -6px -50%; margin-top: 7px; display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--dur-quick) var(--ease-glide), translate var(--dur-quick) var(--ease-glide); }
   .orb .tip kbd { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: var(--raise-2); color: var(--ink-2); font: 600 11.5px/1 var(--font); }
   @media (hover: hover) { .orb:hover:not([aria-expanded="true"], .working) .tip { opacity: 1; translate: 0 -50%; } } .orb:focus-visible:not(.soft, [aria-expanded="true"], .working) .tip { opacity: 1; translate: 0 -50%; }
