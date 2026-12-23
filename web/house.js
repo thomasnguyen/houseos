@@ -551,6 +551,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
       if (l.kind === 'room') { l.w ??= l.el.offsetWidth; l.h ??= l.el.offsetHeight; for (let k = 0; k < 6; k++) { const hit = placed.find((o) => Math.abs(o.x - l.x) < (o.w + l.w) / 2 + 6 && Math.abs(o.y - l.y) < (o.h + l.h) / 2 + 4); if (!hit) break; l.y = hit.y + (hit.h + l.h) / 2 + 4; } placed.push(l); }
       l.el.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`;
     }
+    api.onDraw?.();
   }
 
   // --- the settle renderer ---

@@ -1,9 +1,12 @@
 // Starts this checkout's server on a free port, takes every picture in tools/shots.json, fails on any page error.
-//   node tools/shoot.mjs --out <dir> [--only name,name]
-// Steps: {click}, {fill:[sel,text]}, {upload:[sel,file]}, {drag:[x1,y1,x2,y2]}, {waitFor}, {wait: ms}, {eval}, {shot: suffix}
+//   node tools/shoot.mjs --out <dir> [--only name,name] [--size 390x844,1440x900]
+// Steps: {click}, {hover}, {key}, {type: text into what has the focus}, {fill:[sel,text]}, {upload:[sel,file]}, {drag:[x1,y1,x2,y2,ms]},
+// {waitFor}, {wait: ms}, {eval}, {shot: suffix}. "under": this step only in a window no wider than this.
+// "sizes" instead of "size": the same shot at each of them, saved as <name>-<size>.png (docs/design/pictures/14-b-* have the same names, as .jpg).
 // "reduced": the visitor asked for less motion.
 // In the showroom, by the name or sku of a piece: {pick: name} taps it, {carry: [name, dx, dz, ms]} drags it that many metres and
 // lets go; {carry: [..., "hold"]} keeps it in the hand.
+// "no3d": a browser that cannot draw the house.
 // "block": a pattern of addresses that fail to load, for pictures of what happens then.
 // "film": seconds → also saves <name>-strip.jpg, frames read left to right, for anything that moves. "play": steps that run while the film does. "clip": [x, y, w, h], the part of the page to film. "every": n → every nth frame, six across, for a move that is over in a moment.
 import { spawn, execFileSync } from 'node:child_process'
@@ -16,7 +19,7 @@ import { chromium } from 'playwright-core'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : undefined }
-const out = resolve(arg('out') ?? '/tmp/house-shots'), only = arg('only')?.split(',')
+const out = resolve(arg('out') ?? '/tmp/house-shots'), only = arg('only')?.split(','), sizes = arg('size')?.split(',')
 mkdirSync(out, { recursive: true })
 const port = await new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) })
 // AI is off here, so pictures never cost money or wait on a network. --ai turns it on for a film of a real request.
@@ -35,18 +38,22 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1 })
     page.on('pageerror', (e) => bad.push(`${s.name}: ${e.message}`))
     if (s.reduced) await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (s.no3d) await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a) } })
     if (s.block) await page.route(new RegExp(s.block), (r) => r.abort()) // a file that never arrives
     try {
       await page.goto(base + s.path, { waitUntil: 'load' })
       await page.waitForTimeout(s.settle ?? 2500)
       const spot = (n, o) => page.evaluate(([n, o]) => { const h = window.__house, r = window.Core.findRoom(h.house, h.focus.room).room; return h.whereIs(r.items.find((i) => i.name === n || i.sku === n).id, ...o) }, [n, o])
-      const run = async (steps) => { for (const t of steps ?? []) {
+      const run = async (steps) => { for (const t of steps ?? []) { if (t.under && width > t.under) continue
         if (t.pick) await page.mouse.click(...await spot(t.pick, [.5]))
         if (t.carry) { const [n, dx, dz, ms, hold] = t.carry, a = await spot(n, [.3]), b = await spot(n, [.3, dx, dz]), k = Math.max(8, Math.round(ms / 16)), t0 = Date.now(); await page.mouse.move(...a); await page.mouse.down(); for (let j = 1; j <= k; j++) { const u = j / k, e = u * u * (3 - 2 * u); await page.mouse.move(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e); await page.waitForTimeout(Math.max(0, t0 + ms * u - Date.now())) } if (!hold) await page.mouse.up() }
         if (t.click) await page.locator(t.click).first().click()
+        if (t.hover) await page.locator(t.hover).first().hover()
+        if (t.key) await page.keyboard.press(t.key)
+        if (t.type) await page.keyboard.type(t.type, { delay: 8 })
         if (t.fill) await page.locator(t.fill[0]).first().fill(t.fill[1])
         if (t.upload) await page.locator(t.upload[0]).first().setInputFiles(join(ROOT, t.upload[1]))
-        if (t.drag) { const [a, b, c, d] = t.drag; await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(c, d, { steps: 12 }); await page.mouse.up() }
+        if (t.drag) { const [a, b, c, d, ms = 190] = t.drag, k = Math.round(ms / 16), t0 = Date.now(); await page.mouse.move(a, b); await page.mouse.down(); for (let j = 1; j <= k; j++) { await page.mouse.move(a + (c - a) * j / k, b + (d - b) * j / k); await page.waitForTimeout(Math.max(0, t0 + ms * j / k - Date.now())) } await page.mouse.up() }
         if (t.waitFor) await page.locator(t.waitFor).first().waitFor({ timeout: 90000 })
         if (t.eval) await page.evaluate(t.eval)
         if (t.shot) await page.screenshot({ path: join(out, `${s.name}-${t.shot}.png`) })
@@ -57,9 +64,10 @@ try {
         const dir = mkdtempSync(join(tmpdir(), 'film-')), end = Date.now() + s.film * 1000
         let n = 0; const playing = run(s.play)
         while (Date.now() < end) await page.screenshot({ path: join(dir, `${String(n++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 80, ...(s.clip ? { clip: { x: s.clip[0], y: s.clip[1], width: s.clip[2], height: s.clip[3] } } : {}) })
-        await playing; if (s.clip) console.log(`${s.name}: ${n} frames in ${s.film} s`); const pick = s.every ?? Math.max(1, Math.floor(n / 12)), cols = s.every ? 6 : 3, rows = s.every ? Math.ceil(n / pick / cols) : 4
-        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, '%04d.jpg'), '-vf', `select=not(mod(n\\,${pick})),scale=${s.every ? 340 : 640}:-1,tile=${cols}x${rows}`, '-frames:v', '1', join(out, `${s.name}-strip.jpg`)])
+        await playing; if (s.clip) console.log(`${s.name}: ${n} frames in ${s.film} s`); const pick = s.every ?? Math.max(1, Math.floor(n / 12)), cols = s.every || width < 600 ? 6 : 3, rows = s.every ? Math.ceil(n / pick / cols) : width < 600 ? 2 : 4
+        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, '%04d.jpg'), '-vf', `select=not(mod(n\\,${pick})),scale=${s.every || width < 600 ? 340 : 640}:-1,tile=${cols}x${rows}`, '-frames:v', '1', join(out, `${s.name}-strip.jpg`)])
       }
+      if (!JSON.stringify([s.steps ?? [], s.play ?? []]).match(/hover|carry/)) await page.mouse.move(width / 2, 2) // nothing under the pointer in a still
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (wide > 1) bad.push(`${s.name}: page scrolls sideways by ${wide}px`)
       await page.screenshot({ path: join(out, `${s.name}.png`) })
@@ -68,7 +76,7 @@ try {
     await page.close()
   }
   // stills three at a time; films one by one, so nothing else steals their frames
-  const all = JSON.parse(readFileSync(join(ROOT, 'tools/shots.json'), 'utf8')).filter((s) => !only || only.includes(s.name))
+  const all = JSON.parse(readFileSync(join(ROOT, 'tools/shots.json'), 'utf8')).filter((s) => !only || only.includes(s.name)).flatMap((s) => (s.sizes ? s.sizes.map((size) => ({ ...s, size, name: `${s.name}-${size}` })) : s)).filter((s) => !sizes || sizes.includes(s.size))
   const stills = all.filter((s) => !s.film)
   await Promise.all([0, 1, 2].map(async () => { while (stills.length) await take(stills.shift()) }))
   for (const s of all.filter((s) => s.film)) await take(s)

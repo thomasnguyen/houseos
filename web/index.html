@@ -2,15 +2,17 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>House makeover</title>
+<title>HouseOS</title>
 <link rel="icon" href="data:,">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
-<link rel="modulepreload" href="house.js"><link rel="modulepreload" href="/vendor/three/build/three.module.min.js"><link rel="modulepreload" href="/vendor/three/examples/jsm/loaders/GLTFLoader.js">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%230d0e16'/%3E%3Cpath d='M4.4 9.4 10 4.6l5.6 4.8v5.4a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1z' fill='none' stroke='%23f4ead9' stroke-width='1.5' stroke-linejoin='round'/%3E%3Crect x='7.2' y='11.8' width='5.6' height='1.7' rx='.85' fill='%23ffb456'/%3E%3C/svg%3E">
+<link rel="modulepreload" href="dock.js"><link rel="modulepreload" href="house.js"><link rel="modulepreload" href="/vendor/three/build/three.module.min.js"><link rel="modulepreload" href="/vendor/three/examples/jsm/loaders/GLTFLoader.js">
 <style>
   :root {
-    --night: #08090e; --ink: #f4ead9; --ink-2: rgba(244, 234, 217, .66); --ink-3: rgba(244, 234, 217, .52);
+    --night: #08090e; --ink: #f4ead9; --ink-2: rgba(244, 234, 217, .66); --ink-3: rgba(244, 234, 217, .62);
     --raise: rgba(244, 234, 217, .06); --raise-2: rgba(244, 234, 217, .1); --line: rgba(244, 234, 217, .1);
-    --surface: rgba(244, 234, 217, .11); --sheet: rgba(11, 12, 19, .86); --lamp: #ffb456; --no: #ff6b5e;
+    --surface: rgba(244, 234, 217, .11); --lamp: #ffb456; --no: #ff6b5e;
+    --glass: rgba(13, 14, 22, .72); --glass-2: rgba(13, 14, 22, .92); --glass-chip: rgba(13, 14, 22, .84); --glass-quiet: rgba(13, 14, 22, .74); --glass-solid: rgba(16, 17, 26, .985); --well: rgba(244, 234, 217, .07); --edge: rgba(244, 234, 217, .1); /* glass over the house: the dock and the slot, the bar, a chip, a chip of another floor, a menu; inside glass; its hairline. Only the dock, the slot, the pill and the tags in the house blur what is behind them: every more blur made frames late */
     --font: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
     --r-s: 10px; --r-m: 16px; --r-l: 22px; --r-pill: 99px;
     --ease-glide: cubic-bezier(0.16, 1, 0.3, 1); --ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1.18); --ease-snap: cubic-bezier(0.34, 1.56, 0.64, 1); --ease-travel: cubic-bezier(0.45, 0, 0.15, 1);
@@ -25,213 +27,256 @@
 
   /* tags that live in the scene */
   #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-  .tag { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-glide); white-space: nowrap; }
-  .tag.on { opacity: 1; pointer-events: auto; }
-  .tag-floor { display: flex; align-items: baseline; gap: 8px; margin: -11px 0 0 18px; padding: 2px 0; font-size: 13px; letter-spacing: .01em; }
-  .tag-floor::before { content: ""; position: absolute; left: -16px; top: 50%; width: 10px; height: 1px; background: var(--ink-3); }
-  .tag-floor b { font-weight: 600; color: var(--ink); }
-  .tag-floor i { font-style: normal; color: var(--ink-3); font-size: 12px; }
+  .tag { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-glide), visibility var(--dur-base); white-space: nowrap; }
+  .tag.on { opacity: 1; pointer-events: auto; } .tag:not(.on) { visibility: hidden; } /* and out of the keyboard's way */
   .tag-room { margin: -12px 0 0 0; translate: -50% 0; padding: 3px 9px; border-radius: var(--r-pill); background: rgba(12, 13, 20, .62); font-size: 12px; font-weight: 600; color: var(--ink); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .tag-room:hover { background: rgba(12, 13, 20, .86); }
+  .dot { flex: none; border-radius: 50%; background: var(--c); }
 
-  /* the one panel: a rail of text on the night, no card. Only the composer has a surface. */
-  /* the ground under the rail's words. At floor and room level the house comes close, so the ground is nearly solid there. */
-  .scrim { position: fixed; inset: 0 auto 0 0; width: 480px; pointer-events: none; background: linear-gradient(90deg, rgba(8, 9, 14, .72) 0, rgba(8, 9, 14, .5) 57%, transparent 92%); }
-  .scrim::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 9, 14, .94) 0, rgba(8, 9, 14, .9) 68%, rgba(8, 9, 14, .5) 84%, transparent); opacity: 0; transition: opacity var(--dur-stage) var(--ease-glide); }
-  .lv-floor .scrim::after, .lv-room .scrim::after { opacity: 1; }
-  .panel { position: fixed; left: 32px; top: 28px; bottom: 28px; width: 296px; display: flex; flex-direction: column; }
-  .mark { display: flex; align-items: baseline; gap: 10px; font-size: 13px; font-weight: 600; letter-spacing: .01em; color: var(--ink-2); }
-  .mark em { font-style: normal; font-weight: 500; color: var(--ink-3); font-size: 12px; }
-  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 22px; margin: 22px 0 2px -6px; font-size: 13px; }
-  .crumbs button { padding: 2px 6px; border-radius: 6px; color: var(--ink-2); font-weight: 500; transition: color var(--dur-quick) var(--ease-glide), background var(--dur-quick) var(--ease-glide); }
-  .crumbs button:hover { color: var(--ink); background: var(--raise); }
-  .crumbs span { color: var(--ink-3); font-size: 12px; }
-  .crumbs [hidden] { display: none; }
-  .head h1 { margin: 0; font-size: 34px; line-height: 1.08; font-weight: 600; letter-spacing: -.02em; }
-  .head p { margin: 7px 0 0; color: var(--ink-2); font-size: 14px; }
-  .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 14px -8px 0; scrollbar-width: none; } /* its height is set to a whole number of rows */
-  .more { align-self: flex-start; margin: 2px 0 0; padding: 4px 0; font-size: 12.5px; color: var(--ink-2); } .more:hover { color: var(--ink); } .more[hidden] { display: none; }
-  .scroll::-webkit-scrollbar { display: none; }
-  .floor { display: flex; align-items: baseline; justify-content: space-between; width: 100%; padding: 12px 8px 5px; font-size: 13px; font-weight: 600; color: var(--ink-2); border-radius: var(--r-s); transition: color var(--dur-quick) var(--ease-glide); }
-  button.floor:hover { color: var(--ink); }
-  .floor span { font-weight: 500; color: var(--ink-3); font-size: 12px; }
-  .rooms { list-style: none; margin: 0; padding: 0; }
-  .room { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; width: 100%; padding: 7px 8px; border-radius: var(--r-s); transition: background var(--dur-quick) var(--ease-glide); }
-  button.room:hover, .room[aria-current] { background: var(--raise); }
-  .room b { font-weight: 500; font-size: 15px; }
-  .room span { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px 1px color-mix(in srgb, var(--c) 70%, transparent); }
-  .piece { grid-template-columns: 1fr auto; }
-  .piece small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 500; }
-  .piece .new { color: var(--lamp); } .piece .mine { color: var(--ink-2); }
+  /* ---------- HouseOS: five things over the house (docs/design/14-ui.md). Back to front: the bar on a piece, the chips and the dock, the slot, menus, the mark. ---------- */
+  .tag-floor { display: none; } /* the rows of chips name the floors */
+  .tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .os { position: fixed; z-index: 1; inset: 0; pointer-events: none; font-size: 13px; line-height: 1.35; }
+  .os svg { width: 18px; height: 18px; flex: none; }
+  .os .new { color: var(--lamp); font-style: normal; font-variant-numeric: tabular-nums; }
+  .os [hidden] { display: none !important; }
+  .os ul { list-style: none; margin: 0; padding: 0; }
+  body:not(.ready) .os > :not(.mark, .wait) { visibility: hidden; } /* everything but the name waits for the house; home.js fades it in */
+  .glass { pointer-events: auto; background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(1.35); backdrop-filter: blur(26px) saturate(1.35); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 rgba(244, 234, 217, .06), 0 24px 60px -16px rgba(2, 3, 8, .75), 0 2px 8px rgba(2, 3, 8, .3); }
+  .btn { pointer-events: auto; position: relative; height: 34px; padding: 0 14px; border-radius: var(--r-pill); background: var(--raise-2); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background var(--dur-quick) var(--ease-glide), transform var(--dur-instant) var(--ease-glide); }
+  .btn:hover { background: rgba(244, 234, 217, .16); } .btn:active { transform: scale(.97); } .btn.main { background: var(--ink); color: #15161f; }
+  .x { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: var(--ink-3); flex: none; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); } .os .x svg { width: 15px; height: 15px; } .x:hover { background: var(--raise-2); color: var(--ink); }
 
-  .ask { margin: auto -6px 0; padding-top: 12px; }
-  .composer { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; padding: 6px 6px 6px 14px; border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: border-color var(--dur-quick) var(--ease-glide), background var(--dur-quick) var(--ease-glide); }
-  .composer:focus-within { border-color: rgba(244, 234, 217, .5); background: rgba(244, 234, 217, .15); }
-  .composer textarea { resize: none; border: 0; outline: 0; background: none; min-height: 40px; padding: 10px 0; font-size: 15.5px; line-height: 1.3; }
-  .composer textarea::placeholder { color: var(--ink-2); }
-  .send { width: 40px; height: 40px; border-radius: 11px; background: var(--ink); color: #15161f; display: grid; place-items: center; transition: transform var(--dur-instant) var(--ease-glide), filter var(--dur-quick) var(--ease-glide); }
-  .send:hover { filter: brightness(1.08); } .send:active { transform: scale(.94); }
-  .send svg { width: 18px; height: 18px; }
-  .note { margin: 8px 0 0; padding: 0 8px; font-size: 13px; line-height: 1.35; color: var(--ink-2); } .note:empty { display: none; }
-  .tries { list-style: none; margin: 8px 0 0; padding: 0; }
-  .tries button { display: block; width: 100%; padding: 4px 8px; border-radius: var(--r-s); color: var(--ink-2); font-size: 13.5px; line-height: 1.35; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); }
-  .tries button:hover { background: var(--raise); color: var(--ink); }
-  .tries button::before { content: "“"; color: var(--ink-3); } .tries button::after { content: "”"; color: var(--ink-3); }
-  .foot { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .foot p { margin: 0; font-size: 13px; color: var(--ink-2); }
-  .foot p b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .foot small { display: block; color: var(--ink-3); font-size: 12px; } .foot small .short { display: none; }
-  .foot[hidden], .ask[hidden] { display: none; } /* a failed load leaves the message and Reload, nothing else */
-  .own[hidden] { display: none; } .own { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-left: -6px; padding: 5px 6px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--ink); transition: background var(--dur-quick) var(--ease-glide); }
-  .own:hover { background: var(--raise); }
-  .own svg { width: 16px; height: 16px; color: var(--ink-2); transition: transform var(--dur-quick) var(--ease-glide); } .own:hover svg { transform: translateX(3px); }
-  .chips { display: none; }
-  @media (min-width: 721px) and (max-height: 820px) { .tries li:nth-child(n+2) { display: none; } } /* a short window keeps one example, so the list keeps its rows */
-  .send[aria-disabled="true"] { opacity: .45; cursor: default; }
-  .skip .composer, .skip .tries { display: none; } .skip .note { margin-top: 0; }
-  .plain .scroll, .plain .more, .plain .chips, .plain .turn { display: none !important; } /* no 3D: the still picture, the words, and the ways on */
-  .poster { position: fixed; left: 350px; top: 0; width: calc(100% - 350px); height: 100%; object-fit: contain; display: none; -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent); mask-image: radial-gradient(closest-side, #000 78%, transparent); } .plain .poster { display: block; } .plain canvas { display: none; }
-  .head p a { color: var(--ink); } .again { display: inline-block; margin-top: 10px; padding: 7px 14px; border-radius: var(--r-pill); background: var(--raise-2); color: var(--ink); font-size: 14px; font-weight: 600; }
-  /* the first time only: how to begin, under the house */
-  .turn { position: fixed; left: 350px; right: 150px; bottom: 16px; margin: 0; text-align: center; font-size: 13px; color: var(--ink-2); pointer-events: none; opacity: 0; transition: opacity var(--dur-base) var(--ease-glide); } .turn.on { opacity: 1; }
+  .mark { position: absolute; z-index: 3; left: 22px; top: 18px; pointer-events: auto; display: flex; align-items: center; gap: 8px; font-size: 15px; letter-spacing: -.01em; } .os .mark svg { width: 20px; height: 20px; }
+  .mark b { font-weight: 650; } .mark i { font-style: normal; font-weight: 400; color: rgba(244, 234, 217, .78); }
+  .mark::before { content: ""; position: absolute; z-index: -1; inset: -16px -26px; background: radial-gradient(closest-side, rgba(8, 9, 14, .8) 40%, transparent); pointer-events: none; } /* the night's own colour: seen only when a lit room comes up behind the name */
+  .wait { position: absolute; left: 0; right: 0; bottom: 44px; margin: 0; text-align: center; color: var(--ink-2); }
+  .sums { display: none; }
 
-  /* one piece: undo and redo, its two buttons, and the things that fit where it stands (docs/design/05-arrange.md) */
-  .hist { margin-left: auto; display: flex; gap: 2px; align-self: center; } .hist[hidden], .acts[hidden], .fits[hidden], .nofit[hidden] { display: none; }
-  .hist button { position: relative; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-2); transition: color var(--dur-quick) var(--ease-glide), background var(--dur-quick) var(--ease-glide), opacity var(--dur-quick) var(--ease-glide); }
-  .hist button:hover { color: var(--ink); background: var(--raise); } .hist button[aria-disabled="true"] { opacity: .3; background: none; cursor: default; } .hist svg { width: 16px; height: 16px; } .mark .hist { margin: -6px -6px -6px auto; }
-  .lv-piece .head h1 { font-size: 26px; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .head p .new { color: var(--lamp); font-weight: 600; } .head p.no { color: var(--no); }
-  .acts { display: flex; gap: 8px; margin: 14px 0 16px; }
-  .pill { position: relative; flex: none; height: 32px; padding: 0 14px; border-radius: var(--r-pill); background: var(--raise); font-size: 13px; line-height: 32px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background var(--dur-quick) var(--ease-glide), transform var(--dur-instant) var(--ease-glide), opacity var(--dur-quick) var(--ease-glide); }
-  .pill:hover, .pill[aria-pressed="true"] { background: var(--raise-2); } .pill:active, .card:active { transform: scale(.97); } .pill svg { width: 14px; height: 14px; } .pill.main { background: var(--ink); color: #15161f; } .pill[aria-disabled="true"] { opacity: .45; cursor: default; }
-  .fits { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 12px 0 6px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); } .fits span { font-weight: 500; color: var(--ink-3); font-size: 12px; }
-  .lv-piece .scroll { margin: 0 -6px; } .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 4px; } .cards li { min-width: 0; }
-  .card { display: block; position: relative; width: 100%; padding: 6px; border-radius: 14px; transition: background var(--dur-quick) var(--ease-glide), transform var(--dur-instant) var(--ease-glide), opacity var(--dur-quick) var(--ease-glide); }
-  @media (hover: hover) { .card:hover { background: var(--raise); } } .card[aria-current] { background: var(--raise-2); cursor: default; } .card[aria-disabled="true"] { opacity: .45; cursor: default; }
-  .card .pic { display: block; aspect-ratio: 4 / 3; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--c) 35%, #0d0f18); } .card img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .card b { display: block; margin-top: 7px; font-size: 13px; line-height: 1.25; font-weight: 600; }
-  .card .line { margin-top: 2px; display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; } .card .new { color: var(--lamp); font-weight: 600; } .card .mine { color: var(--ink-2); }
-  .card i { position: absolute; left: 12px; top: 12px; padding: 2px 8px; border-radius: var(--r-pill); background: rgba(12, 13, 20, .62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font: 600 11.5px/1.5 var(--font); }
-  .nofit { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-3); } .nofit.only { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
-  .lv-piece .tries { display: none; }
-  #total { display: inline-block; position: relative; overflow: hidden; vertical-align: bottom; } #total span { display: block; } #total .out { position: absolute; left: 0; top: 0; }
-  .foot .diff { color: var(--lamp); font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 2px; }
+  /* ---------- the bottom: the rooms, then the dock ---------- */
+  .bottom { position: absolute; z-index: 2; left: 0; right: 0; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px; }
+  .dock { position: relative; box-sizing: border-box; display: flex; align-items: flex-end; gap: 6px; min-height: 64px; max-width: 100%; padding: 7px 8px; border-radius: 24px; } .dock > * { flex: none; }
+  .well { display: flex; align-items: center; height: 48px; border-radius: 16px; }
 
-  @media (max-width: 720px) {
-    .scrim { display: none; }
-    .panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--sheet); border-top: 1px solid var(--line); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-    .mark { display: none; }
-    .crumbs { margin: 0 0 2px -6px; min-height: 0; }
-    .head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-    .head h1 { font-size: 22px; letter-spacing: -.01em; } .head p { margin: 0; font-size: 12.5px; text-align: right; }
-    .scroll, #more { display: none !important; }
-    .chips { display: flex; gap: 6px; overflow-x: auto; margin: 4px -16px -6px; padding: 6px 16px; scrollbar-width: none; }
-    .chips:empty { display: none; } .chips + .chips { margin-top: 2px; }
-    .chip { position: relative; } button.chip::after { content: ""; position: absolute; inset: -6px 0; } /* 32 px pills, 44 px to the touch; the chip rows carry 6 px of padding for it */
-    .chip small { font-size: 12px; font-weight: 500; color: var(--ink-2); } .chip small.new { color: var(--lamp); }
-    .lv-room .tries li:nth-child(n+2), .typed .tries li:nth-child(n+2) { display: none; } /* with words in the composer the line under it may need two rows */
-    .chips::-webkit-scrollbar { display: none; }
-    .chip { flex: none; display: flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: var(--r-pill); background: var(--raise); font-size: 13px; font-weight: 500; white-space: nowrap; }
-    .chip[aria-current] { background: var(--raise-2); font-weight: 600; }
-    .ask { margin: 12px 0 0; padding-top: 0; }
-    .note { margin-top: 6px; padding: 0 6px; } .tries { margin-top: 6px; } .tries button { padding: 5px 6px; font-size: 13px; }
-    .foot { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 10px; }
-    .crumbs .hist { gap: 12px; margin-right: 6px; } .crumbs .hist button { width: 32px; height: 32px; margin: -4px 0; } .crumbs .hist button::after { content: ""; position: absolute; inset: -6px; } .crumbs > button { position: relative; } .crumbs > button::after { content: ""; position: absolute; inset: -11px -6px; } /* 44 px to the touch */ .lv-piece .crumbs [data-level="house"], .lv-piece .crumbs [data-sep="floor"] { display: none; }
-    .lv-piece .ask, .lv-piece #chips, .lv-piece #pieces, .lv-piece .nofit:not(.only), .lv-piece .fits:not(.said), .trying #count { display: none; }
-    .lv-piece .head h1 { flex: 1 1 auto; min-width: 0; font-size: 20px; line-height: 1.25; -webkit-line-clamp: 2; } .lv-piece .head p { flex: none; } .lv-piece .head p.long { flex: 0 1 auto; max-width: 66%; }
-    .acts { margin: 4px -16px 0; padding: 6px 16px; overflow-x: auto; scrollbar-width: none; } .acts::-webkit-scrollbar { display: none; } .pill::after { content: ""; position: absolute; inset: -6px 0; } .fits { padding: 6px 0 4px; border: 0; }
-    .lv-piece .scroll { display: block !important; flex: none; margin: 0 -16px; overflow-x: auto; overflow-y: hidden; } .lv-piece .scroll:empty { display: none !important; } .cards { display: flex; gap: 2px; width: max-content; padding: 0 10px; } .cards li { flex: none; width: 132px; } .card b { line-height: 1.2; margin-top: 6px; } .card .tint { display: none; } .card .pic { aspect-ratio: 3 / 2; } .lv-piece .foot p { white-space: nowrap; }
-    .held .acts, .held .scroll, .held .fits, .held .nofit { display: none !important; }
-    .foot p { font-size: 12.5px; } .foot small { font-size: 11.5px; } .own { font-size: 13px; margin: 0 -6px 0 0; flex: none; }
-    .tag-floor { display: none; }
+  /* where you are: the floor stack, then house, floor, room, piece. Every step but the last is a button, and looks like one */
+  .nav { gap: 6px; width: 548px; padding: 0 10px 0 6px; } /* one width at every level: the composer never moves */
+  .stack { --step: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 46px; height: 48px; }
+  .slab { position: relative; display: block; width: 40px; height: var(--step); border-radius: 6px; transition: transform var(--dur-base) var(--ease-glide); }
+  .stack .slab svg { position: absolute; left: 0; top: calc((var(--step) - 19px) / 2); width: 40px; height: 19px; overflow: visible; pointer-events: none; } /* drawn over its neighbours, pressed only on its own step */
+  .slab path { fill: rgba(244, 234, 217, .05); stroke: rgba(244, 234, 217, .42); stroke-width: 1.2; stroke-linejoin: round; transition: fill var(--dur-base) var(--ease-glide), stroke var(--dur-base) var(--ease-glide); }
+  .all .slab path { fill: rgba(244, 234, 217, .3); stroke: rgba(244, 234, 217, .8); }
+  .slab.lit path { fill: var(--ink); stroke: var(--ink); filter: drop-shadow(0 0 5px rgba(244, 234, 217, .5)); }
+  button.slab:not(.lit):hover path { fill: rgba(244, 234, 217, .22); stroke: var(--ink); }
+  .stack:not(.all) .slab:first-child:not(.lit) { transform: translateY(-2px); } .stack:not(.all) .slab:last-child:not(.lit) { transform: translateY(2px); }
+  .stack .slab.ghost path { fill: none; stroke: rgba(244, 234, 217, .34); stroke-dasharray: 2.5 3; }
+  .path { min-width: 0; overflow: clip; overflow-clip-margin: 5px; } .path ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 5px; font-size: 14px; white-space: nowrap; } .path li { display: contents; }
+  .path .sep { color: var(--ink-3); font-size: 13px; }
+  .lnk { display: inline-flex; align-items: center; flex: none; min-width: 0; height: 32px; border-radius: 11px; background: var(--well); }
+  .to { position: relative; display: flex; align-items: center; min-width: 0; max-width: 220px; height: 32px; padding: 0 11px; border-radius: 11px; color: rgba(244, 234, 217, .86); transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); }
+  .to:hover, .which:hover { background: rgba(244, 234, 217, .13); color: var(--ink); } .to:active { background: rgba(244, 234, 217, .18); }
+  .to svg { display: none; } .path .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .here { position: relative; display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; height: 32px; padding: 0 5px; font-weight: 650; } .here.lnk { flex: none; padding: 0 0 0 11px; gap: 8px; }
+  .which { position: relative; display: grid; place-items: center; width: 26px; height: 32px; border-radius: 0 11px 11px 0; border-left: 1px solid var(--line); color: var(--ink-2); transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); } .os .which svg { width: 16px; height: 16px; } .which[aria-expanded="true"] { background: rgba(244, 234, 217, .16); color: var(--ink); }
+  .first .to { border-radius: 11px 0 0 11px; }
+  .fold .first .to { padding: 0 7px; } .fold .first .to .t { display: none; } .fold .first .to svg { display: block; } /* the house is its glyph when the path needs the room */
+  .meta { flex: none; margin-left: 5px; padding-left: 12px; border-left: 1px solid var(--line); color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; } .nometa .meta, .nofloor .fl { display: none; } .meta.live { min-width: 162px; color: var(--ink-2); }
+  .tagged { margin-left: 8px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--raise-2); color: var(--ink-2); font-size: 11.5px; font-weight: 600; line-height: 1.5; }
+
+  /* the composer: the one filled surface in the dock. It grows upward to three lines and the dock with it */
+  .ask { position: relative; width: 330px; height: auto; min-height: 48px; align-items: flex-end; gap: 6px; padding: 0 5px 0 16px; background: var(--surface); transition: background var(--dur-quick) var(--ease-glide); } .ask:focus-within { background: rgba(244, 234, 217, .15); }
+  .ask textarea { flex: 1; min-width: 0; box-sizing: content-box; height: 20px; margin: 0; padding: 14px 0; border: 0; outline: 0; background: none; resize: none; overflow: hidden; scrollbar-width: none; font: 500 15px/20px var(--font); } .ask textarea:placeholder-shown { white-space: nowrap; } .ask textarea::placeholder { color: var(--ink-2); opacity: 1; }
+  .send { position: relative; display: grid; place-items: center; flex: none; width: 38px; height: 38px; margin-bottom: 5px; border-radius: 12px; background: var(--ink); color: #14151d; transition: opacity var(--dur-quick) var(--ease-glide), transform var(--dur-quick) var(--ease-pop); }
+  .send[aria-disabled="true"] { opacity: .34; cursor: default; } .send:not([aria-disabled="true"]):hover { transform: scale(1.05); } .send:not([aria-disabled="true"]):active { transform: scale(.94); transition-duration: var(--dur-instant); }
+  .hist { display: flex; padding: 2px; } .hist button { display: grid; place-items: center; width: 38px; height: 44px; border-radius: 12px; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-base) var(--ease-glide); } .hist button:hover { background: var(--raise-2); } .hist button[aria-disabled="true"] { background: none; color: rgba(244, 234, 217, .3); cursor: default; }
+  .total { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; min-width: 212px; height: 48px; padding: 0 9px 0 16px; border-radius: 16px; transition: background var(--dur-quick) var(--ease-glide); }
+  .total::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--line); } .total:hover, .total[aria-expanded="true"] { background: var(--well); }
+  .total .sum { grid-column: 1; display: flex; align-items: baseline; gap: 7px; align-self: end; font-size: 17px; line-height: 1.15; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .total .sum b { font-weight: 650; } .total .diff { font-size: 12.5px; }
+  .total .none { grid-column: 1; align-self: end; font-size: 13.5px; font-weight: 600; line-height: 1.35; } .total small { grid-column: 1; align-self: start; margin-top: 1px; font-size: 11.5px; line-height: 1.35; color: var(--ink-3); white-space: nowrap; }
+  .tog { grid-column: 2; grid-row: 1 / 3; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; color: var(--ink-2); transition: background var(--dur-quick) var(--ease-glide); } .total[aria-expanded="true"] .tog { background: var(--raise-2); color: var(--ink); }
+  .none { display: none; } .nobuy .none { display: block; } .nobuy .sum { display: none; }
+  .roll { display: inline-block; position: relative; overflow: hidden; vertical-align: bottom; } .roll span { display: block; } .roll .out { position: absolute; left: 0; top: 0; }
+  .skip { display: none; margin: 0 6px 8px 8px; } .building .skip { display: block; }
+  .away .nav { width: auto; } .away :is(.ask, .hist, .total) { display: none; }
+
+  /* every room, one row per floor, stacked as the house is. The floor in view has full chips; the others stay quiet, one click away */
+  .chips { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; transition: opacity var(--dur-quick) var(--ease-glide); } .asking .chips { opacity: .3; } .away .chips { visibility: hidden; }
+  .row { display: flex; align-items: center; gap: 6px; max-width: 100%; } .row::after { content: ""; flex: none; width: 100px; } /* the name's twin, so the chips stay centred */
+  .fname { pointer-events: auto; position: relative; flex: none; width: 100px; height: 34px; padding-right: 2px; text-align: right; font-size: 12.5px; line-height: 1.2; font-weight: 600; color: rgba(244, 234, 217, .78); transition: color var(--dur-quick) var(--ease-glide); } .fname:hover, .row.cur .fname { color: var(--ink); }
+  .fname { display: flex; align-items: center; justify-content: flex-end; } .fname span { padding: 3px 8px; border-radius: 9px; background: var(--glass-quiet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } /* a long name takes a second line */
+  .run { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .chip { pointer-events: auto; position: relative; display: flex; align-items: center; gap: 8px; flex: none; height: 34px; padding: 0 13px 0 11px; border-radius: var(--r-pill); border: 1px solid transparent; background: var(--glass-quiet); color: rgba(244, 234, 217, .78); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background var(--dur-base) var(--ease-glide), color var(--dur-base) var(--ease-glide), border-color var(--dur-base) var(--ease-glide), transform var(--dur-quick) var(--ease-pop); }
+  .chip .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .long .chip { max-width: calc(100% - 4px); }
+  .chip .dot { width: 7px; height: 7px; opacity: .6; box-shadow: none; transition: box-shadow var(--dur-base) var(--ease-glide), opacity var(--dur-base) var(--ease-glide); } .chip em { margin-left: -1px; font-size: 11.5px; }
+  .cur .chip { background: var(--glass-chip); border-color: var(--edge); color: rgba(244, 234, 217, .9); } .cur .chip .dot { opacity: .85; }
+  .chip:hover { background: var(--glass-chip); border-color: rgba(244, 234, 217, .24); color: var(--ink); transform: translateY(-1px); } .chip:hover .dot { opacity: 1; box-shadow: 0 0 10px 1px var(--c); } .chip:active { transform: scale(.97); transition-duration: var(--dur-instant); }
+  .chip[aria-current] { background: color-mix(in srgb, var(--c) 26%, rgba(13, 14, 22, .76)); border-color: color-mix(in srgb, var(--c) 50%, var(--edge)); color: var(--ink); } .chip[aria-current] .dot { opacity: 1; box-shadow: 0 0 10px 2px var(--c); }
+  .long .run { flex: 1; pointer-events: auto; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; margin: -5px 0; padding: 5px 22px 5px 10px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%); } .run::-webkit-scrollbar { display: none; }
+  .said { margin: 0 0 -2px; max-width: 100%; text-align: center; } .said span { display: inline-block; padding: 4px 12px; border-radius: 14px; background: rgba(12, 13, 20, .62); color: var(--ink); }
+
+  /* ---------- the slot: one card at a time, top right. Under 1024 it is a sheet over the dock ---------- */
+  .slot { position: fixed; z-index: 3; right: 16px; top: 16px; width: 300px; max-height: calc(100% - 32px - var(--B, 164px)); display: flex; flex-direction: column; padding: 6px; border-radius: 22px; overflow: hidden; }
+  .slot section { display: flex; flex-direction: column; min-height: 0; } .slot header { flex: none; display: flex; align-items: baseline; gap: 8px; padding: 10px 6px 10px 12px; }
+  .slot header b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; } .slot header span { flex: none; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; } .slot header .x { align-self: center; margin: -4px 0 -4px auto; }
+  .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; } .body::-webkit-scrollbar { display: none; } .slot :focus-visible { outline-offset: -2px; }
+  .slot li button { width: 100%; border-radius: 14px; transition: background var(--dur-quick) var(--ease-glide); } .slot li button:hover, .slot li button[aria-current] { background: var(--well); }
+  .slot .empty { margin: 0; padding: 4px 12px 14px; color: var(--ink-2); line-height: 1.45; }
+  .byroom button { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 12px; font-size: 13.5px; } .byroom .dot { flex: none; width: 7px; height: 7px; box-shadow: 0 0 8px var(--c); } .byroom b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .byroom small { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; } .byroom .new { min-width: 40px; text-align: right; }
+  .flname { display: block; padding: 8px 12px 3px; font-size: 12px; font-weight: 600; color: var(--ink-3); transition: color var(--dur-quick) var(--ease-glide); } .flname:hover { color: var(--ink); } .fl + .fl { margin-top: 4px; padding-top: 2px; border-top: 1px solid var(--line); } .fl.far b { opacity: .62; }
+  .pieces button { display: flex; align-items: center; gap: 11px; padding: 6px 12px 6px 6px; } .thumb { position: relative; flex: none; width: 46px; height: 46px; border-radius: 10px; background: var(--well); } .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+  .thumb i { position: absolute; right: -5px; top: -5px; display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: var(--r-pill); background: var(--ink); color: #15161f; font-style: normal; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pieces .n { flex: 1; min-width: 0; display: flex; flex-direction: column; } .pieces .n b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; } .pieces small { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; } .pieces .new { font-size: 13.5px; }
+  .sub { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; padding: 12px 12px 8px; border-top: 1px solid var(--line); } .sub b { font-weight: 600; } .sub span { color: var(--ink-3); font-size: 12px; } .body > .sub:first-child { margin-top: 0; }
+  .yours { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 10px 10px; } .yours button { position: relative; max-width: 100%; height: 28px; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r-pill); background: var(--well); color: var(--ink-2); font-size: 12.5px; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); } .yours button:hover, .yours button[aria-current] { background: rgba(244, 234, 217, .16); color: var(--ink); } .yours small { margin-left: 5px; font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .else { display: flex; justify-content: space-between; align-items: center; width: calc(100% - 12px); margin: 0 6px 4px; padding: 9px 6px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 12.5px; transition: color var(--dur-quick) var(--ease-glide); } .else:hover { color: var(--ink); }
+  .slot footer { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 3px; margin-top: 4px; padding: 12px 12px 10px; border-radius: 16px; background: var(--well); font-size: 13.5px; } .slot footer b { font-size: 17px; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .slot footer small { grid-column: 1 / 3; color: var(--ink-3); font-size: 11.5px; line-height: 1.4; }
+
+  /* the things that fit where the picked piece stands. arrange.js keeps one card a piece */
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; } .cards li { min-width: 0; }
+  .slot li .card { display: block; padding: 5px 5px 8px; border-radius: 16px; transition: background var(--dur-quick) var(--ease-glide), transform var(--dur-instant) var(--ease-glide), opacity var(--dur-quick) var(--ease-glide); } .card:active { transform: scale(.97); } .slot li .card[aria-current] { background: var(--raise-2); box-shadow: inset 0 0 0 1px rgba(244, 234, 217, .22); cursor: default; } .card[aria-disabled="true"] { opacity: .4; cursor: default; }
+  .card .pic { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--c) 16%, rgba(244, 234, 217, .06)); } .card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .card i { position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: var(--r-pill); background: rgba(12, 13, 20, .7); font-style: normal; font-size: 11.5px; font-weight: 600; } .trying .card i { color: var(--lamp); }
+  .card b { display: block; margin: 7px 4px 2px; font-size: 13px; font-weight: 600; line-height: 1.25; text-wrap: balance; } .card .tint { color: var(--ink-2); font-weight: 500; }
+  .card .line { display: flex; justify-content: space-between; gap: 6px; margin: 0 4px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; } .card .new { font-weight: 600; } .card .mine { color: var(--ink-2); }
+  .nofit { margin: 0; padding: 10px 10px 8px; color: var(--ink-2); font-size: 12.5px; line-height: 1.4; } .nofit.only { padding: 4px 12px 14px; font-size: 13px; line-height: 1.45; }
+
+  /* your own scan: the three ways in, and what went wrong with a file */
+  .slot header.big { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 14px 8px 8px 14px; } .slot header.big .x { grid-row: 1; grid-column: 2; margin: 0; } .slot header.big b { font-size: 22px; line-height: 1.15; letter-spacing: -.015em; } .slot header.big span { font-size: 13.5px; color: var(--ink-2); }
+  .ways li + li { border-top: 1px solid var(--line); } .ways button { display: flex; align-items: center; gap: 10px; padding: 11px 12px 12px 14px; } .ways button > span { flex: 1; display: flex; flex-direction: column; gap: 2px; } .ways b { font-size: 14.5px; font-weight: 600; } .ways small { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); } .os .ways svg, .os .menu button > svg { width: 16px; height: 16px; color: var(--ink-3); transition: transform var(--dur-quick) var(--ease-glide); } .ways button:hover svg { transform: translateX(3px); }
+  .ways em { padding: 2px 8px; border-radius: var(--r-pill); background: var(--raise-2); color: var(--ink-2); font-style: normal; font-size: 11.5px; font-weight: 600; } .ways p { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12.5px; }
+  .oops { padding: 6px 14px 12px; } .oops p { margin: 0; font-size: 14px; line-height: 1.4; } .oops b { display: block; color: var(--no); font-size: 14.5px; font-weight: 600; } .oops small { display: block; margin-top: 6px; font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; } .two { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px -10px 0 0; } .two .btn { padding: 0 13px; }
+
+  /* ---------- on a picked piece: the bar that rides it. The light under the piece stays the only mark on the piece ---------- */
+  .atop { position: absolute; z-index: 1; inset: 0; }
+  .bar { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 2px; height: 48px; padding: 5px; border-radius: 17px; background: var(--glass-2); -webkit-backdrop-filter: none; backdrop-filter: none; white-space: nowrap; transform-origin: var(--tip, 50%) 100%; } .bar.under { transform-origin: var(--tip, 50%) 0; }
+  .bar::after { content: ""; position: absolute; left: var(--tip, 50%); bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: rgba(15, 16, 24, .94); border: solid rgba(244, 234, 217, .12); border-width: 0 1px 1px 0; rotate: 45deg; border-radius: 0 0 3px 0; } .bar.under::after { bottom: auto; top: -5px; border-width: 1px 0 0 1px; border-radius: 3px 0 0 0; }
+  .who { display: flex; flex-direction: column; justify-content: center; padding: 0 12px 0 11px; line-height: 1.2; } .who b { max-width: 240px; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; font-weight: 650; } .who small { max-width: 360px; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; } .bar .no { color: var(--no); }
+  .rule { flex: none; width: 1px; height: 22px; margin: 0 4px; background: var(--line); } .acts { display: contents; } .acts:empty + .rule { display: none; }
+  .act { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 12px 0 10px; border-radius: 12px; font-size: 13.5px; font-weight: 600; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); } .os .act svg { width: 17px; height: 17px; } .act:hover { background: var(--raise-2); }
+  .act[aria-pressed="true"], .act[aria-expanded="true"] { background: rgba(244, 234, 217, .13); } .act[aria-disabled="true"] { background: none; color: rgba(244, 234, 217, .34); cursor: default; } .act.plain-act { padding: 0 13px; } .act.main { padding: 0 14px; background: var(--ink); color: #14151d; } .act.done { width: 34px; padding: 0; justify-content: center; color: var(--ink-2); }
+  .bubble { display: none; } .held .bar { height: 44px; } .held :is(.act, .rule) { display: none; }
+
+  /* ---------- small cards over the dock: which house, and what to ask ---------- */
+  .menu, .asks { position: absolute; z-index: 5; padding: 6px; border-radius: 20px; background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; transform-origin: 30% 100%; animation: rise var(--dur-base) var(--ease-glide); } @keyframes rise { from { opacity: 0; scale: .92; } }
+  .menu { left: 0; bottom: calc(100% + 10px); width: 316px; } .menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px 10px 8px; border-radius: 14px; } .menu button:hover { background: var(--well); } .menu button > span { flex: 1; min-width: 0; display: flex; flex-direction: column; } .menu b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; } .menu small { font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+  #floors { max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px); overflow-y: auto; scrollbar-width: none; } #floors small { font-variant-numeric: tabular-nums; }
+  .menu .tick { flex: none; width: 18px; height: 18px; color: var(--ink); visibility: hidden; } .os .menu .tick { width: 18px; height: 18px; color: var(--ink); } [aria-checked="true"] .tick { visibility: visible; }
+  .asks { left: 0; right: 0; bottom: calc(100% + 18px); } .asks button { width: 100%; padding: 8px 12px; border-radius: 13px; font-size: 13.5px; } .asks button:hover, .asks button:focus-visible { background: var(--well); } .asks p { margin: 0; padding: 8px 12px; color: var(--ink-2); font-size: 12.5px; line-height: 1.4; } .asks p:empty { display: none; } .asks ul:not(:empty) + p { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+  /* no 3D, or nothing loaded: the still picture, the name, one card */
+  .poster { position: fixed; display: none; left: 24px; top: 46px; width: calc(100% - 356px); height: calc(100% - 92px); object-fit: contain; -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent); mask-image: radial-gradient(closest-side, #000 78%, transparent); }
+  .plain .poster { display: block; } .plain :is(canvas, .dock, .chips, .said, .sums, .atop, #tags) { display: none; } .plain-card { padding: 12px 12px 14px; font-size: 14px; line-height: 1.45; } .plain-card p { margin: 0 0 12px; } .plain-card .btn { display: inline-flex; align-self: flex-start; align-items: center; text-decoration: none; }
+  .bare :is(.os, #tags, .tags) { display: none; } .away :is(#tags, .tags) { visibility: hidden; }
+
+  /* ---------- widths ---------- */
+  @media (max-width: 1280px) { .nav { width: 470px; } .meta:not(.live) { display: none; } .ask { width: 264px; } .total { min-width: 200px; } }
+  @media (max-width: 1100px) { .ask { width: 220px; } .total { min-width: 150px; } .total .n { display: none; } .slot { width: 288px; } .first .to { padding: 0 7px; } .first .to .t { display: none; } .first .to svg { display: block; } }
+  @media (max-width: 599px), (max-width: 1023px) and (min-height: 561px) { /* two rows: where you are, then what you do. The slot is a sheet over the dock and the chips make room for it */
+    .dock { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 6px 4px; width: 100%; padding: 7px; }
+    .nav { grid-area: 1 / 1 / 2 / -1; width: auto; min-width: 0; height: 44px; } .ask { grid-area: 2 / 1; width: auto; min-width: 0; } .hist { grid-area: 2 / 2; } .total { grid-area: 2 / 3; }
+    .away .nav { grid-area: 1 / 1; } .skip { grid-area: 1 / 2 / 2 / -1; align-self: center; margin: 0 4px; }
+    .path { flex: 1; } .meta:not(.live) { display: inline; margin-left: auto; border-left: 0; padding-right: 8px; } .row::after { width: 70px; } .fname { width: auto; min-width: 70px; max-width: 110px; }
+    .slot { --foot: 140px; }
+    .sheet-on :is(.chips, .said) { display: none; } .slot { position: relative; inset: auto; align-self: stretch; width: auto; max-height: min(40vh, 320px, max(42vh - var(--foot), 180px)); } .away .slot { max-height: min(40vh, 320px); } /* with the dock at most 42 percent of the window. The three ways in on the start step need more */ .slot.leaving { position: absolute; left: 16px; right: 16px; }
+    .cards { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; } .cards::-webkit-scrollbar { display: none; } .cards li { flex: none; width: 138px; } #fitcard header { padding: 8px 6px 6px 10px; } .nofit { padding: 6px 10px 4px; }
+    .poster { left: 0; width: 100%; height: 62%; }
   }
-  @media (max-width: 720px) and (max-height: 700px) { .cards li { width: 112px; } .card .line { flex-wrap: wrap; gap: 0 6px; } .card .size { flex: 0 0 100%; } .card b { font-size: 12.5px; } .lv-piece .head h1 { font-size: 18px; } .lv-piece #another { display: none; } .acts { margin-top: 0; padding: 4px 16px; } .tries li:nth-child(n+2), #count, .foot small .long, .lv-room .tries, .typed .tries { display: none; } .foot small .short { display: inline; } .foot small { display: inline; margin-left: 5px; } .chips { margin-top: 2px; } .ask { margin-top: 8px; } .foot { margin-top: 6px; padding-top: 8px; } .panel { padding-top: 10px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); } }
-  @media (max-width: 720px) { .poster { left: 0; width: 100%; height: 62%; } .skip .foot { margin-top: 10px; } .turn { left: 0; right: 0; bottom: calc(var(--sheet-h, 45%) + 12px); font-size: 12.5px; } }
-  .bare .panel, .bare .scrim, .bare #tags, .bare .turn { display: none; }
-  @media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; animation-duration: 1ms !important; } /* 0, not 1 ms: with 1 ms every size is still on its way when the rail measures its rows */ }
-
-  /* the one choice, the start step and the build (docs/design/06-generate.md) */
-  .tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; } .bare .tags { display: none; }
-  @media (min-width: 721px) { .few .ask { margin-top: 20px; } } /* a scan of a room or two: the composer follows the list, not the foot of the window */
-  #pick span { display: inline-block; padding: 4px 12px; border-radius: var(--r-pill); background: rgba(12, 13, 20, .62); color: var(--ink); } @media (max-width: 380px) { .lv-house .chips { gap: 4px; } .lv-house .chip { gap: 5px; padding: 7px 10px; font-size: 12.5px; } } /* three floors in one row at 360 */
-  .which { display: none; } .lv-house .which { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; flex: none; margin-top: 16px; padding: 3px; border-radius: var(--r-pill); background: var(--raise); } .which[hidden], .plain .told { display: none !important; }
-  .which button { position: relative; min-width: 0; height: 32px; padding: 0 8px; border-radius: var(--r-pill); font-size: 13.5px; font-weight: 500; line-height: 32px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); }
-  .which button:hover { color: var(--ink); } .which button[aria-current] { background: var(--raise-2); color: var(--ink); font-weight: 600; cursor: default; } .which svg { flex: none; width: 14px; height: 14px; }
-  .told { flex: none; margin: 12px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); } .told[hidden] { display: none; }
-  .ways, .oops, .skip-row { display: none; } .step .ways:not([hidden]), .step .oops:not([hidden]), .building .skip-row { display: block; }
-  .ways { margin: 18px -8px 0; } .ways ul { list-style: none; margin: 0; padding: 0; } .ways li + li { border-top: 1px solid var(--line); }
-  .ways button { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; padding: 11px 8px; border-radius: var(--r-s); transition: background var(--dur-quick) var(--ease-glide); } .ways button:hover { background: var(--raise); }
-  .ways b { font-size: 15px; font-weight: 600; } .ways span { grid-column: 1; font-size: 13px; line-height: 1.35; color: var(--ink-2); } .ways p { margin: 10px 8px 0; font-size: 12.5px; color: var(--ink-3); }
-  .ways i, .staged .head h1::after { content: "Sample"; font: 600 11.5px/1.5 var(--font); letter-spacing: 0; padding: 1px 8px; border-radius: var(--r-pill); background: var(--raise-2); color: var(--ink-2); } .ways i { grid-row: 1; grid-column: 2; align-self: center; } .staged .head h1::after { display: inline-block; margin-left: 10px; vertical-align: middle; }
-  .oops { margin-top: 18px; } .oops p { margin: 0; font-size: 15px; line-height: 1.4; } .oops b { display: block; color: var(--no); font-weight: 600; } .oops small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--ink-3); overflow-wrap: anywhere; }
-  .two { display: flex; gap: 8px; margin-top: 14px; } .skip-row { margin-top: 14px; }
-  .pick { position: relative; height: 32px; padding: 0 14px; border-radius: var(--r-pill); background: var(--raise); font-size: 13px; line-height: 32px; font-weight: 600; white-space: nowrap; transition: background var(--dur-quick) var(--ease-glide), transform var(--dur-instant) var(--ease-glide); } .pick:hover { background: var(--raise-2); } .pick:active { transform: scale(.97); } .pick.main { background: var(--ink); color: #15161f; }
-  .step #list, .step #more, .step .chips, .step #askbox, .step .foot, .step #hist, .building #list, .building #more, .building .chips, .building #askbox, .building .foot, .building #hist, .building .which { display: none !important; }
-  .step #tags, .step .tags, .building #tags, .building .tags { visibility: hidden; } .step .turn, .building .turn { opacity: 0 !important; }
-  #sub { font-variant-numeric: tabular-nums; } .own-house .head h1 { overflow-wrap: anywhere; } /* a name from a file may be one long word */
-  #nothing { display: none; } .nobuy #nothing { display: inline; } .nobuy #total, .nobuy #count, .nobuy .foot small { display: none !important; } .nobuy #nothing { font-size: 13px; }
-  @media (max-width: 720px) {
-    .lv-house .which { order: -1; margin: 0 0 10px; } .which button::after, .pick::after { content: ""; position: absolute; inset: -6px 0; }
-    .lv-house .tries li:nth-child(n+3) { display: none; } /* two examples, so the sheet stays under 46 percent */
-    .told { margin-top: 6px; font-size: 12.5px; } .ways { margin-top: 8px; } .ways button { padding: 9px 8px; } .ways span { font-size: 12.5px; } .ways p { display: none; } .oops { margin-top: 8px; } .oops small { margin-top: 4px; }
-    .building .head { display: block; padding-right: 70px; } .building .head h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .building .head p { margin-top: 4px; text-align: left; } .building .skip-row { position: absolute; right: 16px; top: 14px; margin: 0; }
+  @media (max-width: 599px), (max-width: 720px) and (min-height: 561px) {
+    .slot { --foot: 128px; } #new-foot { display: none; } /* the pill at the top says the same sum, and "Sample prices" */
+    .mark { left: 14px; top: 14px; font-size: 14.5px; }
+    .sums { position: absolute; z-index: 2; right: 10px; top: 8px; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: var(--r-pill); font-variant-numeric: tabular-nums; } .sums .sum { display: flex; align-items: center; gap: 7px; } .sums b { font-size: 14px; font-weight: 650; } .sums small { font-size: 11.5px; color: var(--ink-2); } .sums .diff { font-size: 12px; } .sums .diff:empty { display: none; } .sums[aria-expanded="true"] { background: rgba(40, 41, 50, .8); } .nobuy .sums .sum { display: none; } .nobuy .sums .none { display: inline; }
+    .bottom { bottom: calc(8px + env(safe-area-inset-bottom)); align-items: stretch; gap: 8px; padding: 0 8px; } .dock { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 2px; border-radius: 22px; } .total { display: none; } .slot.leaving { left: 8px; right: 8px; }
+    .nav { gap: 3px; padding: 0 0 0 2px; } .ask { position: static; min-height: 46px; } .ask textarea { padding: 13px 0; } .send { margin-bottom: 4px; } .hist { padding: 0; } .hist button { width: 40px; height: 46px; }
+    .stack { width: 38px; height: 44px; --step: 10px; } .slab, .stack .slab svg { width: 34px; } .stack .slab svg { height: 16px; top: calc((var(--step) - 16px) / 2); }
+    .path ol { gap: 3px; font-size: 13.5px; } .path .sep { font-size: 12px; } .lnk, .to, .here, .which { height: 34px; } .to { max-width: 180px; padding: 0 8px; } .here { padding: 0 3px; } .here.lnk { padding-left: 10px; } .meta:not(.live), .path .mid { display: none; } .meta.live { min-width: 0; } /* three steps at most: the house, then the last two */
+    .chips { display: grid; grid-template-columns: fit-content(110px) minmax(0, 1fr); gap: 8px 4px; } .row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; } .row::after { display: none; } .run { padding-left: 8px; } .long .run { margin: -4px 0; padding: 4px 22px 4px 10px; } .chip, .fname { height: 36px; } .fname { padding: 0; text-align: left; justify-content: flex-start; } /* one column for the names, as wide as the longest */
+    .ways button { padding: 9px 10px 10px 12px; } .ways p { display: none; } .slot header.big { padding: 12px 12px 6px; } .slot header.big b { font-size: 20px; }
+    .bar { height: 52px; padding: 4px; border-radius: 18px; } .bar:not(.fixed) :is(.who, .who + .rule), .fixed .bubble { display: none; } .act { min-width: 44px; height: 44px; } .act.done { width: 44px; }
+    .bubble { display: block; position: absolute; left: var(--bx, 50%); bottom: calc(100% + 8px); translate: -50% 0; width: max-content; max-width: 86vw; padding: 5px 12px; border-radius: 14px; background: rgba(12, 13, 20, .86); font-size: 12.5px; white-space: normal; text-align: center; } .bubble:empty { display: none; } .bar.under .bubble { bottom: auto; top: calc(100% + 8px); }
+    .held .bar { height: auto; padding: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; } .held .bar::after { display: none; } .held .bubble { position: static; translate: none; }
+    .menu, .asks { left: -1px; right: -1px; width: auto; bottom: calc(100% + 10px); }
   }
+  @media (max-width: 599px) and (max-height: 800px) { .slot li .card .pic { aspect-ratio: 2 / 1; } } /* a short phone: the cards still show whole */
+  @media (max-width: 370px) { .dock:not(.many) .stack { display: none; } .nav { padding-left: 4px; } .path ol { font-size: 13px; } .to { padding: 0 6px; } .fname { min-width: 64px; font-size: 12px; } .chip { gap: 7px; padding: 0 11px 0 9px; } .act { gap: 6px; padding: 0 10px 0 8px; } .act.plain-act { padding: 0 10px; } }
+  @media (min-width: 600px) and (max-width: 1023px) and (max-height: 560px) { .dock { width: 100%; } .nav { flex: 1; width: auto; min-width: 0; } .away .nav { flex: none; } .ask { width: 200px; } .total { min-width: 130px; } .path .mid { display: none; } }
+  @media (min-width: 600px) and (max-width: 720px) and (max-height: 560px) { .dock:not(.many) .stack, .tog, #fitn, body:not(.held) .bar:not(.fixed, :has(#line:not([class=""]))) :is(.who, .who + .rule) { display: none; } .ask { width: 186px; } .slot { width: 264px; right: 8px; } .total { display: block; min-width: 0; padding: 5px 12px; } .total small { display: block; } .nav { padding-left: 2px; } .path ol { font-size: 13.5px; } .to { padding: 0 8px; } } /* a phone on its side is wide: the dock stays one row and the slot stays at the right, the house gets the height */
+  @media (max-height: 560px) { /* a phone on its side: one row, the floor in view; at house level the floors themselves */
+    .chips:not(.whole) .row:not(.cur) { display: none; } .chips.whole { display: flex; flex-direction: row; justify-content: center; } .whole .run, .whole .row::after { display: none; } .whole .fname { width: auto; padding: 0 13px; border-radius: var(--r-pill); background: var(--glass-chip); border: 1px solid var(--edge); justify-content: center; text-align: center; } .whole .fname span { padding: 0; background: none; }
+    .slot { top: 8px; max-height: calc(100% - 16px - var(--B, 164px)); } .said { font-size: 12px; }
+  }
+  /* 44 px to a finger, whatever is drawn */
+  @media (pointer: coarse), (max-width: 720px) { :is(.chip, .fname, .sums)::after { content: ""; position: absolute; inset: -4px 0; } :is(.chip, .sums)::after { inset: -5px -1px; } .which { width: 36px; } .mark::after { content: ""; position: absolute; inset: -13px -10px; } :is(.to, .which, .btn)::after { content: ""; position: absolute; inset: -5px 0; } .which::after { right: -8px; } .send::after { content: ""; position: absolute; inset: -4px; } .x::after { content: ""; position: absolute; inset: -8px; } .yours button { overflow: visible; } .yours button::after { content: ""; position: absolute; inset: -2.5px; } }
+  @media (prefers-reduced-transparency: reduce) { :root { --glass: rgba(13, 14, 22, .92); --glass-2: var(--glass); --glass-chip: var(--glass); --glass-quiet: var(--glass); } .glass { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass: rgba(13, 14, 22, .92); --glass-2: var(--glass); --glass-chip: var(--glass); --glass-quiet: var(--glass); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 </style>
 
 <canvas id="c" aria-label="The sample house in 3D: two floors, lit from inside"></canvas>
 <img class="poster" id="poster" alt="The sample house at night: two floors, lit from inside">
-<div id="tags"></div>
-<p class="turn" id="turn">Drag to turn. Tap a floor to open it.</p>
-<p class="turn" id="pick"><span>Tap a piece to move or swap it</span></p>
-
-<div class="scrim"></div>
-<aside class="panel" aria-label="House makeover">
-  <div class="mark">House makeover <em>Sample showroom</em>
-    <div class="hist" id="hist" hidden>
-      <button data-act="undo" aria-label="Undo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5 3.5 8.5 7 12M4 8.5h7.5a4.5 4.5 0 0 1 0 9H8"/></svg></button>
-      <button data-act="redo" aria-label="Redo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5l3.5 3.5L13 12M16 8.5H8.5a4.5 4.5 0 0 0 0 9H12"/></svg></button>
+<div class="os" id="os">
+  <button class="mark" id="mark" data-level="house"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b></b></button>
+  <p class="wait" id="wait" role="status" hidden>Opening the showroom</p>
+  <button class="sums glass" id="sums" data-do="slot" aria-controls="slot"><span class="sum"><b class="roll"></b><em class="new diff"></em></span><small><span class="none">No new pieces · </span>Sample prices</small></button>
+  <div class="atop" id="on" hidden>
+    <div class="bar glass" id="bar" role="toolbar" aria-label="This piece">
+      <span class="who"><b id="piece"></b><small id="line" aria-live="polite"></small></span><i class="rule"></i>
+      <span class="acts" id="acts"></span><i class="rule"></i>
+      <button class="act done" data-act="room" aria-label="Done with this piece" title="Done  Esc"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button>
+      <span class="bubble" id="bubble" aria-live="polite"></span>
     </div>
   </div>
-  <nav class="crumbs" aria-label="Back to">
-    <button data-level="house" hidden>Sample house</button>
-    <span data-sep="floor" hidden>›</span><button data-level="floor" hidden></button>
-    <span id="toroom-sep" hidden>›</span><button id="toroom" data-act="room" hidden></button>
-  </nav>
-  <div class="head"><h1 id="title">Sample house</h1><p id="sub"></p></div>
-  <p class="told" id="told" hidden></p>
-  <div class="which" id="which" role="group" aria-label="Which house"><button data-start="sample-house">Sample house</button><button data-start="mine"><span>Your own scan</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></div>
-  <div class="ways" id="ways">
-    <ul>
-      <li><button data-start="file"><b>Open a scan file</b><span>A .json file from the House makeover scanner or Apple RoomPlan.</span></button></li>
-      <li><button data-start="scan"><b>Use the sample scan</b><span id="scan-line">The sample house as it was measured, nothing added.</span></button></li>
-      <li><button data-start="phone"><b>Scan with your phone</b><i>Sample</i><span>Tonight this plays a recorded scan, not your phone.</span></button></li>
-    </ul>
-    <p>Or drop a file anywhere on this page.</p>
-  </div>
-  <div class="oops" id="oops" role="alert" hidden><p><b></b><span></span><small></small></p><div class="two"><button class="pick main" id="other" data-start="file">Try another file</button><button class="pick" data-start="scan">Use the sample scan</button></div></div>
-  <div class="skip-row"><button class="pick" data-start="skip">Skip</button></div>
-  <input type="file" id="file" accept=".json,application/json" hidden>
-  <div class="acts" id="acts" hidden></div>
-  <div class="fits" id="fits" hidden></div>
-  <div class="scroll" id="list"></div>
-  <button class="more" id="more" hidden></button>
-  <p class="nofit" id="nofit" hidden></p>
-  <div class="chips" id="chips"></div>
-  <div class="chips" id="pieces"></div>
-  <div class="ask" id="askbox">
-    <div class="composer">
-      <textarea id="ask" rows="1" maxlength="600" placeholder="Ask for a change" aria-label="Ask for a change"></textarea>
-      <button class="send" id="send" aria-label="Send" aria-disabled="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg></button>
+  <div class="bottom" id="bottom">
+    <aside class="slot glass" id="slot" aria-label="What is new, and what fits" hidden>
+      <section data-kind="start" id="startcard" hidden>
+        <header class="big"><b id="start-title">Your house</b><button class="x" id="start-x"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button><span id="start-sub"></span></header>
+        <div class="body">
+          <div class="ways" id="ways">
+            <ul>
+              <li><button data-start="file"><span><b>Open a scan file</b><small id="file-line"></small></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></li>
+              <li><button data-start="scan"><span><b>Use the sample scan</b><small id="scan-line">The sample house as it was measured, nothing added.</small></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></li>
+              <li><button data-start="phone"><span><b>Scan with your phone</b><small>Tonight this plays a recorded scan, not your phone.</small></span><em>Sample</em></button></li>
+            </ul>
+            <p>Or drop a file anywhere on this page.</p>
+          </div>
+          <div class="oops" id="oops" role="alert" hidden><p><b></b><span></span><small></small></p><div class="two"><button class="btn main" id="other" data-start="file">Try another file</button><button class="btn" data-start="scan">Use the sample scan</button></div></div>
+        </div>
+      </section>
+      <section data-kind="fit" id="fitcard" hidden>
+        <header><b id="fits"></b><span id="fitn"></span><button class="x" data-do="slot" aria-label="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></header>
+        <div class="body"><div id="list"></div><p class="nofit" id="nofit" hidden></p></div>
+      </section>
+      <section data-kind="list" id="newcard" hidden>
+        <header><b id="new-title"></b><span id="new-count"></span><button class="x" data-do="slot" aria-label="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></header>
+        <div class="body" id="news"></div>
+        <footer id="new-foot"><span>Whole house</span><b></b><small>Sample catalog, prices are made up</small></footer>
+      </section>
+      <section data-kind="plain" class="plain-card" id="plain" hidden></section>
+    </aside>
+    <p class="said" id="said" hidden><span></span></p>
+    <div class="chips" id="chips" role="group" aria-label="Rooms"></div>
+    <div class="dock glass" id="dock" role="toolbar">
+      <div class="well nav">
+        <div class="stack" id="stack" role="group" aria-label="Floors"></div>
+        <nav class="path" id="path" aria-label="Where you are"></nav>
+      </div>
+      <div class="menu glass" id="menu" role="menu" aria-label="Which house" hidden>
+        <button role="menuitemradio" data-start="sample-house" tabindex="-1"><svg class="tick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 8.5 14.5 15.5 6"/></svg><span><b>Sample house</b><small id="sample-line"></small></span></button>
+        <button role="menuitemradio" data-start="mine" tabindex="-1"><svg class="tick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 8.5 14.5 15.5 6"/></svg><span><b id="mine-name"></b><small id="mine-line"></small></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
+        <button role="menuitem" data-start="another" id="another" tabindex="-1" hidden><svg class="tick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 8.5 14.5 15.5 6"/></svg><span><b>Open another scan</b><small>A scan file, the sample scan, or your phone</small></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
+      </div>
+      <div class="menu glass" id="floors" role="menu" aria-label="Which floor" hidden></div>
+      <div class="well ask" id="askbox">
+        <textarea id="ask" rows="1" maxlength="600" placeholder="Ask for a change" aria-label="Ask for a change" autocomplete="off" spellcheck="false"></textarea>
+        <div class="asks glass" id="asks" hidden><ul id="tries"></ul><p id="note"></p></div>
+        <button class="send" id="send" aria-label="Send" aria-disabled="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg></button>
+      </div>
+      <div class="hist" id="hist"><button data-act="undo" aria-label="Undo" title="Undo  ⌘Z" aria-disabled="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5 3.5 8.5 7 12M4 8.5h7.5a4.5 4.5 0 0 1 0 9H8"/></svg></button><button data-act="redo" aria-label="Redo" title="Redo  ⇧⌘Z" aria-disabled="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5l3.5 3.5L13 12M16 8.5H8.5a4.5 4.5 0 0 0 0 9H12"/></svg></button></div>
+      <button class="total" id="totals" data-do="slot" aria-controls="slot"><span class="sum"><b class="roll" id="total"></b><em class="new diff" id="diff"></em></span><span class="none">No new pieces yet</span><small><span class="n" id="count"></span>Sample prices</small><span class="tog"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg></span></button>
+      <button class="btn skip" data-start="skip">Skip</button>
     </div>
-    <p class="note" id="note"></p>
-    <ul class="tries" id="tries"></ul>
   </div>
-  <div class="foot">
-    <p><b id="total"></b> <span class="diff" id="diff"></span> <span id="count"></span><span id="nothing">No catalog pieces yet</span><small><span class="long">Sample catalog, prices are made up</span><span class="short">Sample prices</span></small></p>
-    <button class="own" id="another" data-start="another" hidden>Open another scan <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
-  </div>
-</aside>
+</div>
+<div id="tags"></div> <!-- after the interface, so the name is the first stop of the Tab key; it lies under it -->
+<input type="file" id="file" accept=".json,application/json" hidden>
 
 <script src="core.js"></script>
 <script type="module" src="home.js"></script>

@@ -35,8 +35,10 @@ piece that is new from the catalog. Room dots carry that room's real light colou
 
 ### Bans
 - No lollipop pins, no selection outlines in a UI colour, no orange and blue status dots floating over furniture.
-- No card around the desktop panel. No glass card with a glowing edge, no gradient buttons, no sparkle icons, no chat
-  bubbles. The composer is the only thing on the desktop with a surface.
+- No rail and no panel: nothing is docked to a side of the window. What floats over the house (the dock, the room
+  chips, the one card in the slot, the bar on a piece, a menu) is night glass (`--glass`): dark, blurred, a 1 px
+  cream hairline, never a glowing or coloured edge. Never more than the bar and one card over the house at once. No
+  gradient buttons, no sparkle icons, no chat bubbles. Inside the dock the composer is the only filled surface.
 - No pure black (`#000`) and no pure white anywhere. No neon outline on the house. No light without a source.
 - No daylight state, no theme switch. The panel does not get a light mode.
 - No amber on anything that is not new from the catalog. The send button is cream, not amber.
@@ -51,13 +53,17 @@ piece that is new from the catalog. Room dots carry that room's real light colou
   --night: #08090e;                        /* page background behind the canvas */
   --ink: #f4ead9;                          /* text, and the send button's fill */
   --ink-2: rgba(244, 234, 217, .66);       /* secondary text */
-  --ink-3: rgba(244, 234, 217, .52);       /* captions, units, quotes. Never for a word over the scene's lit parts */
+  --ink-3: rgba(244, 234, 217, .62);       /* captions, units, quotes. Never for a word over the scene's lit parts */
   /* keyboard focus: outline 2px solid var(--ink), offset 2px. Never --lamp: amber means new from the catalog */
   --raise: rgba(244, 234, 217, .06);       /* hover and current row */
-  --raise-2: rgba(244, 234, 217, .10);     /* phone chips, current */
+  --raise-2: rgba(244, 234, 217, .10);     /* pill buttons on glass; hover of a dock button */
   --line: rgba(244, 234, 217, .10);        /* the only rule colour */
   --surface: rgba(244, 234, 217, .11);     /* composer fill; .15 when focused */
-  --sheet: rgba(11, 12, 19, .86);          /* phone bottom sheet, with blur(18px) */
+  --glass: rgba(13, 14, 22, .72);          /* the dock and the slot's card, over blur(26px) saturate(1.35) */
+  --glass-2: rgba(13, 14, 22, .92);        /* the bar on a piece: it sits on lit floor. No blur */
+  --glass-chip: rgba(13, 14, 22, .84);     /* a room chip. No blur: it made frames late. A chip of another floor, and the plate behind a floor's name: .74 */
+  --glass-solid: rgba(16, 17, 26, .985);   /* a menu over the dock: nothing shows through its words */
+  --well: rgba(244, 234, 217, .07);        /* inside glass: a step of the path, a hover or current row */
   --lamp: #ffb456;                         /* NEW from the catalog. Nothing else */
   --no: #ff6b5e;                           /* a piece that cannot go there, an error line */
   /* room light dots: use the room's real light colour */
@@ -75,112 +81,40 @@ piece that is new from the catalog. Room dots carry that room's real light colou
 }
 ```
 
+**Glass.** `background: var(--glass); backdrop-filter: blur(26px) saturate(1.35); border: 1px solid
+rgba(244,234,217,.1); box-shadow: inset 0 1px 0 rgba(244,234,217,.06), 0 24px 60px -16px rgba(2,3,8,.75), 0 2px 8px
+rgba(2,3,8,.3)`. Where `backdrop-filter` is not supported, or the visitor asks for reduced transparency, the fill is
+`rgba(13,14,22,.92)` and there is no blur.
+
 **Type.** One family, Avenir Next, which ships on macOS and iOS; no font files. Rank by size and weight only.
 
 | Use | Size / line | Weight | Other |
 |---|---|---|---|
-| Title (house, floor or room name) | 34 / 1.08 desktop, 22 phone | 600 | tracking -0.02em (phone -0.01em) |
-| Body, room and piece names | 15 / 1.4 | 500 | |
-| Composer text | 15.5 / 1.3 | 500 | placeholder in `--ink-2` |
-| Sub line, total, example prompts | 14, 13 and 13.5 | 500 | |
-| Floor heading, wordmark, back links | 13 | 600 (links 500) | sentence case, no tracked capitals |
-| Captions, units, counts | 12 (never under 11.5) | 500 | `tabular-nums` on numbers |
+| Card title on the start step ("Your house") | 22 / 1.15 (phone 20) | 650 | tracking -0.015em |
+| The total | 17 / 1.15 | 650 | `tabular-nums`, tracking -0.01em |
+| Composer text | 15 / 20 px | 500 | placeholder in `--ink-2` |
+| The mark | 15 (phone 14.5) | 650 and 400 | tracking -0.01em |
+| The path; a way in on the start step | 14 and 14.5 | 500; the last step 650 | |
+| Slot title, piece name on the bar, rows, bar buttons | 14 and 13.5 | 650 and 600 | |
+| Room chips, pill buttons, body of a card | 13 | 600 (body 500) | |
+| Floor names, meta line, sizes, counts, notes | 12.5 and 12 | 600 and 500 | `tabular-nums` on numbers |
+| Captions: "Sample prices", the count on a chip, a tag | 11.5 (never under) | 500 and 600 | |
 
-**Spacing.** 4 px base. Desktop rail: 32 px from the left, 28 px top and bottom, 296 px wide. Rows 7 px by 8 px
-padding with a 22 px dot column. Phone sheet padding 14 px by 16 px.
+**Spacing.** 4 px base. The dock: 16 px from the bottom, 64 px high, padding 7 by 8, radius 24, wells 48 px high
+with radius 16, 6 px between wells. Chips: 34 px high (36 on the phone), 6 px apart, rows 6 px apart (8 on the
+phone), 10 px above the dock. The slot: 16 px from the top and right, 300 px wide, radius 22, 6 px padding. The bar:
+48 px high (52 on the phone), radius 17, 16 px above the piece.
 
 **Words.** Sentence case. "Ask for a change", "Start from your own scan", "yours" (in `--ink-2`) for scanned pieces,
-a price for catalog pieces, "Sample catalog, prices are made up" wherever a price shows. Money `$2,279`. Sizes `2.10 × 0.92 m`,
+a price for catalog pieces, "Sample prices" beside the total, always, and "Sample catalog, prices are made up" at the foot of every list of
+prices. New pieces are counted as "16 new pieces" (it was "catalog pieces"). Money `$2,279`. Sizes `2.10 × 0.92 m`,
 areas `23.8 m²`. No exclamation marks.
 
 ## 3. Layout
 
-**Desktop (1440x900 is the design size).** The canvas is full-bleed. Over it:
-- A scrim, left edge, 480 px wide: `linear-gradient(90deg, rgba(8,9,14,.72) 0, rgba(8,9,14,.5) 57%, transparent 92%)`.
-  At floor and room level the house comes close to the rail, so a second layer fades in over it in 500 ms (glide):
-  `linear-gradient(90deg, rgba(8,9,14,.94) 0, rgba(8,9,14,.9) 68%, rgba(8,9,14,.5) 84%, transparent)`. The rail's
-  words then always sit on near-solid night; no lit wall, window or lamp shows through them.
-- The rail (no background, no border), top to bottom: wordmark "House makeover" with the quiet tag "Sample showroom";
-  back links (hidden at house level; "Sample house" at floor level; "Sample house › Main floor" at room level), 22 px
-  above the title; title; sub line; the list (floors with rooms, or the room's pieces); the composer; three example
-  prompts in curly quotes; a hairline; total and sample note; "Start from your own scan" with an arrow that moves
-  3 px on hover.
-- **The list ends on a whole row.** If every row fits, the list is as tall as its rows. If not, it is cut after the
-  last row that fits whole with 26 px to spare, and a quiet line "5 more ↓" (12.5 px, `--ink-2`) under it scrolls the
-  list one screenful. No row is ever cut through, and nothing fades out mid-row.
-- Composer: a grid of `1fr auto`, 16 px radius, fill `--surface`, 1 px border `rgba(244,234,217,.1)` (`.5` when
-  focused), blur 14 px, padding 6 px with 14 px on the left. Send button 40 px square, 11 px radius, fill `--ink`,
-  arrow `#15161f`, press scale .94 in 120 ms. While the AI works the same button reads "Stop" (auto width, 14 px
-  side padding, 14/600).
-- **A short window keeps the list.** Under 820 px of height only the first example prompt shows, so the list of
-  rooms keeps its rows. The list never ends on a floor heading with no room under it: a heading that would be the
-  last whole row is left for "N more ↓".
-- **The line under the composer** (13 px, `--ink-2`, 8 px under the composer, above the examples) is the one place
-  for a short answer about a request. In a room a makeover leaves alone (`Core.furnishable(room)` is false: halls,
-  bathrooms, landings, laundry) it reads "Makeovers skip this room. You can still swap a piece." and there is one
-  example, "Swap one piece for something smaller". Picture: `A-powder-room-1440x900.png`.
-- Example prompts follow the level: at house level the first is "Make this house cosier for movie nights, under
-  $5,000"; in a room it is "Make this room cosier, under $1,500" (the living room: "Cosier for movie nights, under
-  $1,500"). A house budget and a room budget are different sums on purpose.
-- Floor tags in the scene: name 13/600 plus "4 rooms" 12 in `--ink-3`, with a 10 px hairline leader. Each sits
-  beside the floor's corner that is furthest right on screen (recomputed when the house is turned), 0.3 m out from
-  the plan, so a tag never lands on a room. Shown at house level only.
-- Room tags at floor level: pill, 12/600, fill `rgba(12,13,20,.62)`, blur 6 px, centred over the room at 1.5 m.
-- The camera frames the house inside the free rectangle: the panel covers 350 px on the left; on the right keep
-  150 px clear at house level (room for the floor tags) and 10 px otherwise; 8 px at the top. Shift the projection
-  (`setViewOffset`), do not move the canvas. See "Camera".
-
-**While it thinks** (`?state=thinking`, pictures `A-thinking-*`). The request stays in the composer in `--ink-2`,
-read-only; "Stop" replaces send. The list and the prompts give way to three lines, 14.5 px, 10 px apart, each with a
-7 px dot: done lines in `--ink-2` with a filled dot, the current line in `--ink` 600 with a lit dot, lines to come in
-`--ink-3` with a hollow dot. The lines say true things: "Read the room: 23.8 m², 11 pieces", "Choosing from 35
-catalog pieces", "Checking that everything fits". The room's lamps sit between 35 and 50 percent (section 5).
-
-**The finished room** (`?state=finished`, pictures `A-finished-*`). Sub line "4 changes · $1,240 of $1,500" with the
-spent sum in `--lamp`. One row per change: the catalog name 15/600, its price right-aligned in `--lamp` 14/600 with
-`tabular-nums`, and under both one sentence in `--ink-2` 13 saying what it replaces and why. Then one row of pill
-buttons (fill `--raise`, 13/600): "Before · After" (the shown side in `--ink` 600, the other in `--ink-3`), "Undo
-all", "Shopping list". The composer placeholder becomes "Ask for another change". The total in the foot counts the
-new pieces.
-
-**Phone (390x844; checked down to 360x640).** Canvas full-bleed; the house sits in the area above the sheet. The
-panel is a bottom sheet: full width, radius 22 px on the top corners, fill `--sheet`, 1 px top border `--line`.
-- **Height.** The sheet is as tall as its content and never passes 46 percent of the screen height. It does not
-  drag taller and it has no handle: at 46 percent the house is still the picture. Inside it only two things scroll,
-  both sideways or in whole rows: the chip rows, and the change lines of a finished room.
-- **Rows, top to bottom:** back links (only below house level); title left with the sub line right; chip row;
-  second chip row (room level only); composer; one prompt line; then the total on the left and "Start from your own
-  scan" on the right.
-- **The title row has two homes and no more.** Left: the title. Right: the sub line. Nothing else ever goes at
-  its right end. Undo and Redo sit at the right end of the back-link row above it (that row shows for them even at
-  house level; on the desktop they sit at the right end of the wordmark row). "Skip" sits at the right end of the caption row during the build. "Option 1 · Option 2" is the
-  first row of the middle, above the change rows, as on the desktop. The 3D · Plan switch is not in the sheet.
-- **Touch.** Every pill is 32 px tall and 44 px to the touch: the chip rows and the button row carry 6 px of
-  padding above and below, and each pill's hit area (`::after`, inset -6 px 0) fills it. Rows of pills are 8 px
-  apart, so two hit areas never overlap.
-- **Chip row.** Sideways-scrolling pills (7 by 12 px padding, fill `--raise`, 13/500; the current one `--raise-2`
-  and 600, scrolled to the middle of the row). House level: the floors ("Upstairs · 4 rooms"). Floor and room
-  level: that floor's rooms, each with its light dot.
-- **Pieces at room level** are a second chip row 6 px under the first: "Sofa yours", "Wool rug, berry $230" (the
-  price in `--lamp`). This is the phone's piece list; there is no vertical list on the phone.
-- **Prompts.** Three full lines at house and floor level, one at room level.
-- **While it thinks:** both chip rows give way to the three lines (13.5 px, 7 px apart); the composer shows the
-  request with "Stop".
-- **Finished room:** both chip rows give way to the change rows (name 14, sentence 12.5). The rows get whatever
-  height is left under the 46 percent cap, cut after a whole row. What is hidden is counted on a pill that reads
-  "2 more", first in the button row, which scrolls the rows. The button row is one line: "2 more", "Before · After",
-  "Undo all", "Shopping list". On a phone too narrow to hold it (360 px) it scrolls sideways like the chip rows,
-  and the count is first so it can never be the one scrolled out of sight.
-- **Short phones** (under 700 px high): only the first prompt at house and floor level, none at room level. The
-  total reads "$1,355 Sample prices" on one line: the piece count goes, the sample label never does. Measured sheet heights in the app
-  at 360x640: house 41 percent, floor 45, room 40, a room makeovers skip 34. At 390x844: 43, 45, 39 and 31.
-- **3D · Plan.** Not built in the variant and not part of briefs 04 or 05. When the plan view is re-homed (brief 08), the
-  switch is a two-way pill at the top right of the scene, 12 px in, at floor and room level, on desktop and phone.
-- No floor tags in the scene on the phone. Room tags at floor level never overlap: taken top to bottom, a tag that
-  would touch one already placed steps down until it is clear (4 px of air). The camera's free rectangle is the screen above the sheet less 4 px,
-  with 8 px at the top.
-- The scan screens, the failure line and the other states that live only in the flow are laid out for the phone in
-  `docs/design/flow.md`, screen by screen.
+The layout is `docs/design/14-ui.md`: the dock, the room chips, the slot and the bar on a piece, at 1440, 1024, 768, 390
+and 360 wide. The camera's free rectangle is its section 9. What the slot shows while the AI thinks, and once a room is
+finished, is its section 7g.
 
 ## 4. The model
 
@@ -497,7 +431,7 @@ rest: measured (camera distance, house to floor) 7 percent at 150 ms, 45 at 300,
 
 | Moment | What moves | Duration and curve |
 |---|---|---|
-| Hover a room in the list | the other rooms' lights to 40 percent | 220, glide; back on leave |
+| Rest on a room's chip, or its row in the slot | the other rooms' lights to 40 percent | 220, glide; back on leave |
 | Go into a floor | camera travels; floors above rise 11 m (each higher one 12 percent more) and leave the frame; strings fade out in the first 120 | 900, travel. Then the lifted floors stop being drawn |
 | Go into a room | camera travels (travel); other rooms' lights to 8 percent and the night to 60 percent (glide, so the room is picked out early in the move) | 900 |
 | Back | the same in reverse; lids come down (travel); at house level the strings fade in over the last 220 | 900 |
@@ -510,9 +444,30 @@ rest: measured (camera distance, house to floor) 7 percent at 150 ms, 45 at 300,
 | A piece is new | the light under it is amber while it is being tried, and eases to cream when it is kept | 360, glide |
 | First open | rooms light one after another, top floor first, 90 apart, each 600 glide, starting 200 after the first frame. Built: `lightsOn` in the kit, `?open` in the variant, `A-opening-strip.jpg`. A travel that starts meanwhile takes the lamp levels over; hover does nothing until it ends | about 1,500, once per visit |
 | Ask, waiting | the other rooms are already at 8 percent; the room's own lamps fall to 35 percent (500, glide) then breathe between 35 and 50 percent, 2,400 a cycle, until the answer or the 45 s limit | ends with the answer |
-| Ask, changes land | in this order: the rest is already dim; one piece lands every 700 (a swap as above) with its line appearing in the list (360, pop, 40 stagger); **the lamp comes on last**: the room's lamps, and any new lamp, rise to 100 only after the last piece has landed | 600, glide, for the lamps |
+| Ask, changes land | in this order: the rest is already dim; one piece lands every 700 (a swap as above) with its line appearing in the answer card (360, pop, 40 stagger); **the lamp comes on last**: the room's lamps, and any new lamp, rise to 100 only after the last piece has landed | 600, glide, for the lamps |
 | Ask, done | camera eases back to the room view if it was moved; the house settles | 600 |
 | Total changes | old number slides up and out, new one in | 220, glide |
+
+The interface over the house (brief 14; transforms and opacity only, no width or height is animated, nothing loops):
+
+| Moment | What moves | Duration and curve |
+|---|---|---|
+| First paint | the whole interface fades in once the house is ready | 360, glide |
+| A piece is picked | the bar: opacity 0 to 1, scale .92 to 1, from its caret | 360, pop. Only on a new pick, not when its words change |
+| The piece or the camera moves | the bar follows by `transform`, in the house's own frames | none: it is where the piece is |
+| The piece is let go | the bar is gone | at once; the light under the piece going out is the motion |
+| The slot opens | opacity 0 to 1, 14 px from the right (a sheet: 12 px from below); the camera eases to the new frame | 360, glide; the camera 220 |
+| The slot closes | opacity to 0, 8 px to the right (a sheet: down), then `hidden` | 160, glide |
+| The slot changes card while open | the card dips to 40 percent and back; nothing slides | 160, glide |
+| Catalog cards change places | today's slide (`slideCards()`) | 220, glide |
+| Going somewhere | the lit chip, the slabs and the path change at the **start** of the travel; chip fill and border, slab fill and stroke ease | 220, glide |
+| Hover a chip | up 1 px, dot glows; the house answers with `hint()` | 160, pop; lamps 220 |
+| Press a chip or a pill button | scale .97 | 120, glide |
+| A menu or the examples open | opacity 0 to 1, scale .92 to 1, from the bottom edge (`transform-origin: 30% 100%`) | 220, glide; closes at once |
+| The examples are open | the chips fall to 30 percent | 160, glide |
+| The total changes | today's `roll()`: old number up and out, new one in | 220, glide |
+| A try is kept | the amber difference fades | 220, glide |
+| Send | hover scale 1.05; press .94 | 160, pop; 120 |
 
 **One travel is three things on one clock** (`go()` in the kit): the *turn* (azimuth and elevation), the *move*
 (distance, target, the slide that centres the frame) and the *state* (floor lifts, lamp levels, the night, strings,
@@ -567,7 +522,7 @@ dimmed room and the text steps. The build sequence is replaced by a 220 ms fade 
 - Check the travel against `docs/design/pictures/A-travel-strip.jpg`: frames read left to right, of house → floor →
   room → back → back, filmed from the variant with `node .design/variants/direction/kit/film.mjs <url> <out.jpg>`.
   The opening is `A-opening-strip.jpg` (the variant with `?open`): dark house, lights from the top floor down, rest.
-  The floor above lifts out like a lid, the other rooms' lamps drop early, the title in the rail changes at the
+  The floor above lifts out like a lid, the other rooms' lamps drop early, the path in the dock changes at the
   start. `A-moving-vs-settled.jpg` shows one view while turning and at rest: the pools must match.
 - Replay the stranded-floor case: go into a floor, press Escape, drag 60 ms later. Both floors must end down.
 - Measure frame time with `__kit.bench()` (batches that end in a pixel read), never with `gl.finish()`.
@@ -610,9 +565,9 @@ and in the pictures.
 
 The full spec is `docs/design/06-generate.md`, with pictures `docs/design/pictures/06-*`. What binds later screens:
 
-- **One choice, never a gate.** At house level a two-way switch, "Sample house | Your own scan →", sits under the sub
-  line (phone: first row of the sheet). Track `--raise`, 3 px padding, halves 32 px, the current half `--raise-2` in
-  `--ink` 600. It is also the way back and forth once a scan is open. Nothing covers the showroom.
+- **One choice, never a gate.** The path's first step carries a small switch (⇅). It opens a menu over the dock:
+  "Sample house", "Your own scan" (or the opened scan's name), and "Open another scan" once one is open. It is also
+  the way back and forth. Nothing covers the showroom: the start step is one card in the slot.
 - **The house in view is the house.** Every count, the total, the composer and the hand-over act on it.
 - **A scan is never dressed.** Its pieces are its own, all "yours". Its light is its own lamps, plus the ceiling light
   in every room without a lamp (a TV alone does not count).
@@ -624,3 +579,13 @@ The full spec is `docs/design/06-generate.md`, with pictures `docs/design/pictur
 - **A refusal is a sentence and two ways on**: the first sentence in `--no`, "Try another file" and "Use the sample
   scan" under it, the sample house untouched.
 - **Staged things say so**: the phone scan carries the tag "Sample" for as long as it plays.
+
+## 9. HouseOS (brief 14)
+
+The product is called **HouseOS** (one string, `Core.NAME`). There is no rail. The interface is five floating
+things, specified in `docs/design/14-ui.md` with pictures `docs/design/pictures/14-b-*` and the variant
+`.design/variants/14-b/`: the mark (top left), the dock (bottom centre: floor stack, path, composer, undo and redo,
+the total), the room chips (one row per floor above the dock), the slot (top right, one card at a time; a sheet
+over the dock under 1024 px) and the bar on a picked piece. Where that file and sections 3, 5 and 8 above disagree
+about where a control lives, it wins. The bar follows the piece only in frames the house is already drawing, so
+the house still draws nothing at rest. Floor tags are no longer drawn in the scene; room tags at floor level stay.
