@@ -125,14 +125,24 @@ no longer sends anyone to the workbench with a request.
 - **Every step passes `check()` before anything is drawn, in two places.** `ask.js` tries each change on the room as the ones before it left it, and turns down a change that does not fit, in words, while the
   rest goes on. The page checks again after every step (`takeAnswer`). One step that fails there, or steps out of order, refuses the **whole answer**: "The AI's answer could not be used." and nothing moves.
 - **Sums.** "This request" is the room's new pieces after minus before, so a sofa swapped twice counts once, one that comes and goes counts for nothing, and the rows add up to it. It can be below zero.
-- **Two of the same.** `check()` refuses a rug that lies more than 10 cm over another rug (dragging by hand too), and an *added* piece that overlaps or stands within 10 cm of the same catalog piece. A swap is not an
-  addition, and what already stood that way in a scan is left alone. All other arranging rules are as on main: the 700 random steps in `npm test` give the same counts there (292 moved, 95 turned, 114 swapped, 717 refused, 18 sent back).
-  The saved "movie nights" answer now lands its sofa ($980) and lists the rug and the lamp under "Not done". When something is turned down, our sentence stands in place of the model's, as before, so no refused piece is claimed.
+- **Rugs, and pieces that overlap already.** `check()` refuses a rug that lies more than 10 cm over another rug (dragging by hand too). In a room where two pieces overlap already, any of them may move, turn or be
+  swapped to a state where they overlap no more than they did; deeper is refused. A turn finds the nearest such place within 0.5 m, a swap within 0.4 m, and when there is none it says so. A rug stopped by a rug, or a piece that overlapped
+  before you took it, says why at any distance, and when you let go it returns to exactly where it was. All other arranging rules are as on main: the 700 random steps in `npm test` give the same counts there (292 moved, 95 turned,
+  114 swapped, 717 refused, 18 sent back). A drag that moves nothing now repeats its reason when you let go.
+- **Two of the same, only in an AI answer.** `ask.js` leaves out an added piece when the same catalog piece is there already and more than a third of the smaller one's short side lies inside it: a rug on the same rug, a lamp in a lamp. Side by side is
+  fine, a few centimetres apart too. The saved "movie nights" answer lands its sofa ($980) and its lamp ($70, 0.43 m from one like it, so the room has three) and lists the rug under "Not done".
+- **When the reply on the card is not the AI's own.** `ask.js` always takes the signs < and > out of the AI's reply, leaves out sentences that speak of money, and cuts it at 320 characters. **As soon as the server turns down one of its changes** (locked, does not fit, over the
+  amount, not a piece we have), the whole reply is replaced by ours: "2 changes were made, but not everything could be done." or "Nothing has changed.", then the first reason. The AI wrote its reply before anything was checked, so it would tell of
+  a rug that is not there. Ours is not written as "I", and the card does not say whose words they are. What the AI itself says it cannot do replaces nothing. The reasons beside each change, and under "Not done" for what the AI says it cannot do, are the AI's, with sentences
+  about money left out; with nothing left, a plain sentence of ours stands there.
 - **The AI's instructions changed.** When catalog pieces stand in the room, one line follows the money line, for example: "Already in the room from the catalog: 2 of LP-112 (Paper shade floor lamp); RG-121 (Wool rug, berry). Don't add
   one of these again unless the person asks for another." Nothing else in the prompt changed. **It has not been tried with the real AI.** The rooms in the saved conversations hold no catalog pieces, so their prompts are the same as before.
-- **The built-in planner** (`planAnswer`, what the public link runs with AI off) does only what the words name: swap, add or remove a kind of piece, smaller, bigger or cheaper, within an amount. One word it does not know and it changes
-  nothing and says what it can do ("Turn the sofa to face the window", "cosier"). Reasons are sizes and prices. A piece you own has no price, so "cheaper" is refused for it. The card starts with who did it. The examples shown with AI off
-  come from `planTries`, which tries each one in that room first. The workbench's makeover still uses the older `basicPlan`, which also no longer stands a lamp against an identical one.
+- **The built-in planner** (`planAnswer`, what the public link runs with AI off) does only what the words name: swap, add or remove a kind of piece, smaller, bigger or cheaper, within an amount. It needs a verb it knows: swap, replace,
+  exchange, change, switch (one thing *for* another); remove, get rid of, take out, take away, throw out; add, put, place; get, buy, want, need, would like (*a* piece, not *the* piece). Without a verb it takes "a new rug", "another lamp", "more plants", "a smaller sofa" and "something
+  smaller than this sofa". Anything else, "I like the sofa" and "put the sofa there" among them, changes nothing and gets one sentence about what it can do.
+  It calls a piece the cheapest, smallest or biggest only when that is so of its whole kind in the catalog; otherwise it gives size and price. "There is no free spot for a sofa" is said only after every sofa was tried at 5 cm steps
+  in four directions and along the walls, which can hold the page for about half a second (0.7 s at most in the rooms tried). A piece you own has no price, so "cheaper" is refused for it, unless you give an amount: then that is the limit. A rug it adds lies clear of other rugs.
+  The card starts with who did it. The examples shown with AI off come from `planTries`, which tries each one in that room first. The workbench's makeover still uses the older `basicPlan`: the same 45 plans as main's.
 - `/api/health` also gives `backup` (does a second model stand by?), so the line says "A slow answer is handed to a faster backup model." only where that is true.
 
 **Lines touched in `web/house.js`** (79 added, 14 removed; `git diff` shows them): `styleOf` (a wall colour on its way to a new one); `resize`, `frame`, `refit` and `resting` do not count the
@@ -157,7 +167,7 @@ new differ in number. With `?bare` and no request, six views (house, floor, two 
 | Changes landing, house frames that each wait for the GPU (reads slow: main's own orbit is 8.9 ms this way) | median 5.60, 95th 11.50 ms, 23.4% over 8.3 ms (main's orbit: 79.5%), slowest 68.8 |
 | First / later visit, house on screen: this / main, one after the other | 1125 / 200 against 1115 / 182 ms |
 
-The second round changed nothing in `web/house.js`. Of these rows only the turning, the wait's frame count, the visits and the zeros at rest were measured again after it.
+Rounds two and three changed nothing in `web/house.js`. After the second, only the turning, the wait's frame count, the visits and the zeros at rest were measured again; after the third, only the visits (1125 / 199 ms).
 
 Landing has no fair figure without a screen's clock: Chrome then queues frames faster than the GPU draws them and shows stalls of 400 ms that the 60 Hz clock does not have. No 120 Hz screen was used,
 and no real phone.
@@ -189,7 +199,7 @@ the answers, the times, which model spoke, and whether one undo put the room bac
 - **The planner is not the one in section 7.14**, which laid the whole room out again. Its by-line stands above the request, not under the changes.
 - **The page gives up at 75 s, not 80:** the number the line says and the server's own limit. A quick "timeout" says "did not answer in time". Each failure names its own cause: the server had a problem, the answer could not be read, the
   server can't be reached (only this one speaks of the internet connection), the server got no answer from the AI.
-- **The line holds more than it shows:** it fades where there is more and an arrow goes there. Wheel, drag and the arrow keys do too; from "Which room?" ↑ goes to the rooms.
+- **The line holds more than it shows:** it fades where there is more and an arrow goes there. Wheel, drag and the arrow keys do too; from "Which room?" ↑ goes to the rooms, and Tab goes through them to Send. The field's description says so to a screen reader.
 - **✕ or Escape on the answer card** puts the answer on the line by the lamp, with What changed, Show before and Undo all, at every width. The next Escape closes the line, the one after leaves the room.
 - **Under 1024 px** the hint over the chips names the lamp from the first visit until it is used, at every level.
 - **"Not keeping changes"** shows only where the browser blocks storage. Arrangements are lost on a reload in every browser, as before (`docs/FAKED.md`).
@@ -202,12 +212,12 @@ fault), a 140-character reason (two lines on a desktop, five on a phone, nothing
 
 - **After Undo all, a request that brought a lamp leaves a spare light, its shaders and the new models in memory.** "Do it again" and the next request use them. Taking the light out makes every material build its shaders again, a pause of its
   own, so it stays; a later request makes more lights only when it needs more than are spare.
-- The planner knows only the English words in `core.js`, and puts an added piece by rules of thumb: free, reachable, not between the sofa and the TV.
+- The planner knows only the English words in `core.js`, and puts an added piece by rules of thumb: free, reachable, a small piece not between the sofa and the TV (a second sofa it does put there).
 - Two rooms with the same name: the one in view is meant; from the whole house, the first.
 
 **Not verified:** a real answer in the showroom; a real phone; a real phone keyboard (the line and dock rise above it when `visualViewport` is made to shrink, which is all headless Chrome can show); Safari, Firefox, a screen reader.
 
-**Tools.** `tools/play-ask.mjs` (new, 46 runs, about 100 s, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
+**Tools.** `tools/play-ask.mjs` (new, 47 runs, about 105 s, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
 44 px to a finger, money by level, nothing running at rest.
 `tools/ask-stub.mjs` answers a page's requests from `test/ask-replies.json` through today's `ask.js`; everything shown from it is a saved reply. `tools/film.mjs` films the frames the browser itself shows: screenshots taken while
 things move lost half of the line on a phone's page, which no frame on the screen did. `shoot.mjs` knows `ask`, `send`, `answered`, `touch`, `blocked`. `five-runs.mjs` asks in the room now and undoes it; with AI off it asks what the planner can do, and once what it can't.

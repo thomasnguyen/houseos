@@ -49,11 +49,12 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
   };
   view.onAsk = (to) => { if (hand) follow(C.slide(hand.r, hand.id, to, hand.last)); };
   function follow(s) {
-    const h = hand; h.last = { x: s.x, z: s.z, rot: s.rot }; view.hold(h.last); const key = s.why ? s.why.kind + (s.why.other || '') : ''; if (key === h.key) return; h.key = key;
+    const h = hand; h.last = { x: s.x, z: s.z, rot: s.rot }; h.no = s.why ? s : null; view.hold(h.last); const key = s.why ? s.why.kind + (s.why.other || '') : ''; if (key === h.key) return; h.key = key;
     view.refuse(!!s.why, s.why?.other); if (s.why) say(C.reason(near(), h.r, s.why, s.asked), 'no', 0); else say(null);
   }
   view.onRelease = (how) => {
-    const h = hand; if (!h) return; hand = null; body.classList.remove('held'); say(null); const gain = light(item()).gain, d = Math.hypot(h.last.x - h.start.x, h.last.z - h.start.z), turned = Math.abs(h.last.rot - h.start.rot) > 1e-6; let back = how === 'cancel';
+    const h = hand; if (!h) return; hand = null; body.classList.remove('held'); say(null); const gain = light(item()).gain, d = Math.hypot(h.last.x - h.start.x, h.last.z - h.start.z), turned = Math.abs(h.last.rot - h.start.rot) > 1e-6; let back = how === 'cancel' || !!h.no?.back; // stopped by an overlap: exactly where it was
+    if (h.no && how !== 'cancel' && (back || (d < .02 && !turned))) say(C.reason(near(), h.r, h.no.why, h.no.asked)); // it did not move, and this is why
     if (!back && (d >= .02 || turned)) { const out = C.land(h.r, h.id, h.last); if (out.why) { back = true; say(C.reason(near(), h.r, out.why, { ...item(), ...h.last })); } else commit(h.r, out.room, h.id, h.id); }
     view.drop({ gain, back }); draw(); warm();
   };
@@ -62,7 +63,7 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
   let leaving = false; const diffs = () => [...document.querySelectorAll('.diff')]; // the difference beside the room's sum
   function turn() {
     const i = item(), r = room(); if (!i || busy || !C.movable(i)) return; const l = lockedOne(r, i.id); if (l) return lockedNote(l);
-    if (hand) { const p = C.turnAt(r, i.id, hand.last); if (p) { hand.last = { x: p.x, z: p.z, rot: p.rot }; view.hold(hand.last); } else say(C.reason(near(), r, { kind: 'turn' }, i)); return; }
+    if (hand) { const p = C.turnAt(r, i.id, hand.last); if (p) { hand.no = null; hand.last = { x: p.x, z: p.z, rot: p.rot }; view.hold(hand.last); } else say(C.reason(near(), r, { kind: 'turn' }, i)); return; }
     if (trying) keep(); const out = C.turnPiece(r, i.id); if (out.why) { view.noTurn(i.id); return say(C.reason(near(), r, out.why, i)); }
     say(null); commit(r, out.room, i.id, i.id); view.turn(i.id, light(item()).gain); draw(); warm();
   }

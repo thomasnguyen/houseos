@@ -97,8 +97,8 @@ function place(base, room, was, want, along, max) {
   const gone = new Set([was, ...along].filter(Boolean).map(i => i.id)), others = room.items.filter(i => !gone.has(i.id)), start = snap(room, want); let slow = 0, first = null;
   const wall = TO_WALL.has(start.type) && backed(room, start); if (wall && max > NEAR) max = 2.5; // a piece meant for a wall slides along it, and never ends up standing in the room
   const ok = c => {
-    const set = [c, ...along.map(o => carry(o, was, c))];
-    for (const i of set) { const bad = C.itemIssues(room, i, others.concat(set)); if (bad.length) { first = first || bad; return null; } }
+    const set = [c, ...along.map(o => carry(o, was, c))], from = [was, ...along]; // in a room where pieces overlap already, no deeper than they do is good enough
+    for (const [k, i] of set.entries()) { const bad = C.newIssues(room, i, others.concat(set), from[k]); if (bad.length) { first = first || bad; return null; } }
     const bad = C.check({ ...room, items: others.concat(set) }, { baseline: base }); slow++; if (bad.length) { first = first || bad; return null; }
     return set;
   };
@@ -178,7 +178,8 @@ const middle = room => { const b = C.bounds([room]); return { x: (b.x0 + b.x1) /
 const STUCK = 'I couldn’t turn that into a change to this room. Try naming a piece, a colour or a mood.';
 function wrap(base, best, budget, cap, tries) {
   const { room, changes, refused } = best, n = changes.length, hard = refused.filter(r => r.code !== 'cannot'), before = C.spend(base), after = C.spend(room), bought = after - before; // what the request added, so a piece that came and went again counts for nothing
-  const reply = !n && hard.length ? `Nothing has changed. ${hard[0].why}` : hard.length ? `I made ${n === 1 ? 'one change' : n + ' changes'}, but not everything worked. ${hard[0].why}` : sentence(line(best.reply, 320).split(/(?<=[.!?])\s+/).filter(noMoney).join(' ')) || (n ? `Done: ${n === 1 ? 'one change' : n + ' changes'}.` : refused.length ? `Nothing has changed. ${refused[0].why}` : STUCK);
+  // The model wrote its reply before anything was checked. When we turned one of its changes down, that reply would tell of a piece that is not there: ours takes its place.
+  const reply = !n && hard.length ? `Nothing has changed. ${hard[0].why}` : hard.length ? `${n === 1 ? 'One change was' : n + ' changes were'} made, but not everything could be done. ${hard[0].why}` : sentence(line(best.reply, 320).split(/(?<=[.!?])\s+/).filter(noMoney).join(' ')) || (n ? `Done: ${n === 1 ? 'one change' : n + ' changes'}.` : refused.length ? `Nothing has changed. ${refused[0].why}` : STUCK);
   return { status: !n ? 'none' : refused.length ? 'partly' : 'done', reply, changes, refused, total: { before, after, change: after - before, bought, budget, left: budget == null ? null : budget - after, limit: cap }, room, tries };
 }
 async function ask({ room: raw, request, selected = null, budget = null, catalog, house, send, onTry }) {
