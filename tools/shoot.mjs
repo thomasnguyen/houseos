@@ -6,16 +6,21 @@
 // "reduced": the visitor asked for less motion.
 // In the showroom, by the name or sku of a piece: {pick: name} taps it, {carry: [name, dx, dz, ms]} drags it that many metres and
 // lets go; {carry: [..., "hold"]} keeps it in the hand.
+// "ask": a request to the lamp is answered in the browser's place by tools/ask-stub.mjs: {"name": a saved conversation}, {"error": [status, code, words]}, {"offline": true}, "ms": wait first,
+// "ai": false for a server without AI. {send: words} opens the lamp, types and sends; {answered: true} waits until the answer is in and the house stands still.
+// "touch": the page is held in a hand. "blocked": the browser keeps nothing (no localStorage).
 // "no3d": a browser that cannot draw the house.
 // "block": a pattern of addresses that fail to load, for pictures of what happens then.
 // "film": seconds → also saves <name>-strip.jpg, frames read left to right, for anything that moves. "play": steps that run while the film does. "clip": [x, y, w, h], the part of the page to film. "every": n → every nth frame, six across, for a move that is over in a moment.
 import { spawn, execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { stub } from './ask-stub.mjs'
+import { evenly, film } from './film.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : undefined }
@@ -35,7 +40,9 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] })
   const take = async (s) => {
     const [width, height] = s.size.split('x').map(Number)
-    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1 })
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1, ...(s.touch && width < 1024 ? { hasTouch: true } : {}) })
+    if (s.ask) await stub(page, () => s.ask, { ai: s.ask.ai !== false })
+    if (s.blocked) await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError') } }))
     page.on('pageerror', (e) => bad.push(`${s.name}: ${e.message}`))
     if (s.reduced) await page.emulateMedia({ reducedMotion: 'reduce' })
     if (s.no3d) await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a) } })
@@ -54,13 +61,19 @@ try {
         if (t.fill) await page.locator(t.fill[0]).first().fill(t.fill[1])
         if (t.upload) await page.locator(t.upload[0]).first().setInputFiles(join(ROOT, t.upload[1]))
         if (t.drag) { const [a, b, c, d, ms = 190] = t.drag, k = Math.round(ms / 16), t0 = Date.now(); await page.mouse.move(a, b); await page.mouse.down(); for (let j = 1; j <= k; j++) { await page.mouse.move(a + (c - a) * j / k, b + (d - b) * j / k); await page.waitForTimeout(Math.max(0, t0 + ms * j / k - Date.now())) } await page.mouse.up() }
+        if (t.send) { if (!await page.locator('#say').isVisible()) await page.locator('#orb').click(); await page.locator('#say').fill(t.send); await page.waitForTimeout(150); await page.locator('#go').click() }
+        if (t.answered) { await page.waitForFunction(() => { const on = (e) => !!e && e.checkVisibility({ visibilityProperty: true }); return document.querySelector('#lampline.fail') || on(document.querySelector('.lways')) || (on(document.querySelector('#anscard')) && /^(Changed|Nothing)/.test(document.querySelector('#ans-title').textContent)) }, null, { timeout: 60000 }); await page.waitForTimeout(400); await page.locator("canvas[data-settled='1']").waitFor({ timeout: 30000 }) }
         if (t.waitFor) await page.locator(t.waitFor).first().waitFor({ timeout: 90000 })
         if (t.eval) await page.evaluate(t.eval)
         if (t.shot) await page.screenshot({ path: join(out, `${s.name}-${t.shot}.png`) })
         await page.waitForTimeout(t.wait ?? 500)
       } }
       await run(s.steps)
-      if (s.film) {
+      if (s.film && !s.clip) { // the frames the browser showed, twelve of them, evenly apart
+        const f = await film(page), playing = run(s.play); await page.waitForTimeout(s.film * 1000); await playing; const seen = await f.stop(), dir = mkdtempSync(join(tmpdir(), 'cut-')), cols = width < 600 ? 6 : 3
+        evenly(seen, 12, 0, s.film * 1000).forEach((x, k) => copyFileSync(x.file, join(dir, `${String(k).padStart(2, '0')}.jpg`)))
+        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, '%02d.jpg'), '-vf', `scale=${width < 600 ? 340 : 640}:-1,tile=${cols}x${12 / cols}`, '-frames:v', '1', join(out, `${s.name}-strip.jpg`)])
+      } else if (s.film) {
         const dir = mkdtempSync(join(tmpdir(), 'film-')), end = Date.now() + s.film * 1000
         let n = 0; const playing = run(s.play)
         while (Date.now() < end) await page.screenshot({ path: join(dir, `${String(n++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 80, ...(s.clip ? { clip: { x: s.clip[0], y: s.clip[1], width: s.clip[2], height: s.clip[3] } } : {}) })

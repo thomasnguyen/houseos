@@ -4,18 +4,12 @@
 const C = require('./web/core.js');
 const FLOORS = ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'], TO_WALL = new Set(['sofa', 'shelf', 'sideboard', 'bed', 'tv', 'desk', 'nightstand']);
 const TRIES = 3, MOST = 12, NEAR = 0.25, FAR = 1.2, RAD = Math.PI / 180;
+const limitIn = C.limitIn; // shared with the page: its built-in planner reads the same amounts
 const f2 = v => Math.round(v * 100) / 100, usd = n => '$' + Math.round(n).toLocaleString('en-US'), hex = v => /^#[0-9a-f]{6}$/i.test(v);
 const has = v => v !== null && v !== '' && isFinite(+v) && typeof v !== 'boolean';
 const line = (v, n = 160) => { const s = (typeof v === 'string' ? v : '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, '') + '…' : s; };
 const noMoney = s => (/\$|\bdollars?\b/i.test(s) ? '' : s); // the model's sums can be wrong, so its amounts are never shown
 const sentence = s => (s ? s[0].toUpperCase() + s.slice(1) + (/[.!?…]$/.test(s) ? '' : '.') : '');
-
-// "under $1,500" or "budget of 2k" in the request caps what this request may buy.
-function limitIn(request) {
-  const m = String(request).match(/\b(?:under|below|within|less than|up to|at most|max(?:imum)?(?: of)?|no more than|not more than|budget(?: is| of)?|for|spend)\s+(?:about |around )?(\$?)\s?(\d[\d,]*(?:\.\d+)?)(\s?k\b)?(?!\d|\s*(?:cm|mm|m\b|in\b|inch|ft|feet|%|'|"|people|days|nights|hours|person))/i);
-  if (!m) return null; const v = parseFloat(m[2].replace(/,/g, '')) * (m[3] ? 1000 : 1);
-  return m[1] || m[3] || (v >= 50 && !/^for/i.test(m[0])) ? v : null;
-}
 
 // ---------- prompt ----------
 const RULES = `You help someone change one real room in their home. You answer with a short list of changes, as JSON.
@@ -72,7 +66,8 @@ function facts(room, catalog, selected) {
 function messages({ room, request, selected, budget, cap, catalog, house, previous, problems }) {
   const left = Math.max(0, Math.min(budget == null ? Infinity : budget - C.spend(room), cap == null ? Infinity : cap)), sel = room.items.find(i => i.id === selected);
   const money = left === Infinity ? 'No money limit was given. Stay modest.' : `The new pieces in "changes" may cost ${usd(left)} in total, and not a dollar more.`;
-  const list = [{ role: 'system', content: RULES }, { role: 'user', content: `<request>${line(request, 600)}</request>\n${sel ? `The person has the ${line(sel.name, 60)} (id ${sel.id}) selected. "This" and "it" mean that piece.\n` : ''}${money}\n${house ? `Other rooms in the house: ${line(house, 300)}.\n` : ''}\n<data>${JSON.stringify(facts(room, catalog, selected)).replace(/</g, '')}</data>` }];
+  const here = catalog.map(c => ({ c, n: room.items.filter(i => i.sku === c.sku).length })).filter(x => x.n), have = here.length ? `Already in the room from the catalog: ${here.map(({ c, n }) => `${n > 1 ? n + ' of ' : ''}${c.sku} (${c.name})`).join('; ')}. Don't add one of these again unless the person asks for another.\n` : '';
+  const list = [{ role: 'system', content: RULES }, { role: 'user', content: `<request>${line(request, 600)}</request>\n${sel ? `The person has the ${line(sel.name, 60)} (id ${sel.id}) selected. "This" and "it" mean that piece.\n` : ''}${money}\n${have}${house ? `Other rooms in the house: ${line(house, 300)}.\n` : ''}\n<data>${JSON.stringify(facts(room, catalog, selected)).replace(/</g, '')}</data>` }];
   if (problems) list.push({ role: 'assistant', content: String(previous).slice(0, 6000) || '{}' }, { role: 'user', content: `None of that has been applied yet. These parts were turned down:\n${problems.map(p => '- ' + p).join('\n')}\nSend the whole answer again as JSON, with the changes that were fine kept and these fixed. Pick a smaller piece, a cheaper one or a free spot. If one can't work, leave it out and explain it in "cannot".` });
   return list;
 }
@@ -102,8 +97,8 @@ function place(base, room, was, want, along, max) {
   const gone = new Set([was, ...along].filter(Boolean).map(i => i.id)), others = room.items.filter(i => !gone.has(i.id)), start = snap(room, want); let slow = 0, first = null;
   const wall = TO_WALL.has(start.type) && backed(room, start); if (wall && max > NEAR) max = 2.5; // a piece meant for a wall slides along it, and never ends up standing in the room
   const ok = c => {
-    const set = [c, ...along.map(o => carry(o, was, c))];
-    for (const i of set) { const bad = C.itemIssues(room, i, others.concat(set)); if (bad.length) { first = first || bad; return null; } }
+    const set = [c, ...along.map(o => carry(o, was, c))], from = [was, ...along]; // in a room where pieces overlap already, no deeper than they do is good enough
+    for (const [k, i] of set.entries()) { const bad = C.newIssues(room, i, others.concat(set), from[k]); if (bad.length) { first = first || bad; return null; } }
     const bad = C.check({ ...room, items: others.concat(set) }, { baseline: base }); slow++; if (bad.length) { first = first || bad; return null; }
     return set;
   };
@@ -118,7 +113,7 @@ const same = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < .08 && Math.cos(a.rot 
 const moveKind = (a, b) => (Math.hypot(a.x - b.x, a.z - b.z) < .3 && Math.cos(a.rot - b.rot) < .9995 ? 'turn' : 'move');
 
 function apply(base, answer, { catalog, budget = null, cap = null }) {
-  let room = C.clone(base), step = 0, bought = 0; const changes = [], refused = [], alias = {}, tells = {}; // tells: what the model hears, when that differs from what the person reads
+  let room = C.clone(base), step = 0; const changes = [], refused = [], alias = {}, tells = {}, twins = new Set(); // tells: what the model hears, when that differs from what the person reads. twins: turned down because the same piece is there, which is no reason to ask again
   const list = (Array.isArray(answer.changes) ? answer.changes : []).filter(c => c && typeof c === 'object').slice(0, MOST);
   const own = new Set(list.filter(c => c.do !== 'add').map(c => String(c.id))), at = id => { let k = String(id); while (alias[k]) k = alias[k]; return room.items.find(i => i.id === k); };
   const no = (c, code, why, name, tell) => { if (!refused.some(r => r.why === why)) refused.push({ kind: String(c.do), id: c.id == null ? null : String(c.id), sku: c.sku == null ? null : String(c.sku), name: name || null, code, why }); if (tell) tells[why] = tell; return 'no'; };
@@ -142,8 +137,9 @@ function apply(base, answer, { catalog, budget = null, cap = null }) {
       const pose = it ? { x: it.x, z: it.z, rot: it.rot } : { x: has(c.x) ? +c.x : middle(room).x, z: has(c.z) ? +c.z : middle(room).z, rot: has(c.rot) ? +c.rot * RAD : 0 };
       if (it && TO_WALL.has(it.type)) { const k = (p.d - it.d) / 2; pose.x += Math.sin(it.rot) * k; pose.z += Math.cos(it.rot) * k; } // keep the back where it was
       want = C.asItem(p, pose); if (it) { const r = it.replaces || (it.sku ? null : it.id); if (r) want.replaces = r; }
+      if (!it) { const i = C.twin(room, snap(room, want)); if (i) { const why = `The same ${C.inWords(p.name)} already stands in that spot, so a second one was left out.`; twins.add(why); return no(c, 'fit', why, p.name); } }
       cost = p.price - priceOf(it); const over = C.spend(room) + cost;
-      if (cap != null && bought + p.price > cap) return { code: 'budget', name: p.name, why: `The ${p.name} costs ${usd(p.price)}, and ${usd(cap - bought)} of the ${usd(cap)} you gave is left.` };
+      const bought = room.items.reduce((s, i) => s + (i === it || base.items.some(b => b.id === i.id) ? 0 : priceOf(i)), 0); if (cap != null && bought + p.price > cap) return { code: 'budget', name: p.name, why: `The ${p.name} costs ${usd(p.price)}, and ${usd(cap - bought)} of the ${usd(cap)} you gave is left.` };
       if (budget != null && cost > 0 && over > budget) return { code: 'budget', name: p.name, why: `The ${p.name} costs ${usd(p.price)}, which would put the room ${usd(over - budget)} over the ${usd(budget)} budget.` };
     } else {
       want = { ...it, x: has(c.x) ? +c.x : it.x, z: has(c.z) ? +c.z : it.z, rot: has(c.rot) ? +c.rot * RAD : it.rot };
@@ -153,7 +149,7 @@ function apply(base, answer, { catalog, budget = null, cap = null }) {
     let got = place(base, room, was, want, along, max); if (!got.set && along.length) { const alone = place(base, room, was, want, along = [], max); if (alone.set) got = alone; }
     if (!got.set) return { code: 'fit', name: want.name, why: `${fits(got.bad)}, and there is no free spot close by.` };
     if (it && !['swap', 'add'].includes(c.do) && same(got.set[0], it)) return { code: 'fit', name: want.name, why: `There is no free spot for the ${want.name.toLowerCase()} there.` };
-    commit(c, was, got.set, along, why); if (c.do === 'swap') alias[it.id] = got.set[0].id; if (want.sku && want !== it && ['swap', 'add'].includes(c.do)) bought += want.price;
+    commit(c, was, got.set, along, why); if (c.do === 'swap') alias[it.id] = got.set[0].id;
     return 'ok';
   }
   function commit(c, was, set, along, why, joined) {
@@ -173,7 +169,7 @@ function apply(base, answer, { catalog, budget = null, cap = null }) {
   const trade = left.filter(l => l.r.code === 'fit' && ['move', 'turn'].includes(l.c.do)); if (trade.length > 1 && together(trade.map(l => l.c))) left = left.filter(l => !trade.includes(l));
   pass(FAR); left.forEach(l => no(l.c, l.r.code, sentence(l.r.why), l.r.name));
   (Array.isArray(answer.cannot) ? answer.cannot : []).slice(0, 6).forEach(x => { const what = line(x && x.what, 60), said = line(typeof x === 'string' ? x : x && x.why), why = said && (sentence(noMoney(said)) || 'That would cost more than the money left.'); if (why) refused.push({ kind: 'request', id: null, sku: null, name: what || null, code: 'cannot', why }); });
-  return { room, changes, refused, tells };
+  return { room, changes, refused, tells, twins };
 }
 const priceOf = i => (i && i.sku ? i.price || 0 : 0);
 const middle = room => { const b = C.bounds([room]); return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }; };
@@ -181,8 +177,9 @@ const middle = room => { const b = C.bounds([room]); return { x: (b.x0 + b.x1) /
 // ---------- the whole request ----------
 const STUCK = 'I couldn’t turn that into a change to this room. Try naming a piece, a colour or a mood.';
 function wrap(base, best, budget, cap, tries) {
-  const { room, changes, refused } = best, n = changes.length, hard = refused.filter(r => r.code !== 'cannot'), before = C.spend(base), after = C.spend(room), bought = changes.reduce((s, c) => s + (c.kind === 'swap' || c.kind === 'add' ? c.to.price : 0), 0);
-  const reply = !n && hard.length ? `Nothing has changed. ${hard[0].why}` : hard.length ? `I made ${n === 1 ? 'one change' : n + ' changes'}, but not everything worked. ${hard[0].why}` : sentence(line(best.reply, 320).split(/(?<=[.!?])\s+/).filter(noMoney).join(' ')) || (n ? `Done: ${n === 1 ? 'one change' : n + ' changes'}.` : refused.length ? `Nothing has changed. ${refused[0].why}` : STUCK);
+  const { room, changes, refused } = best, n = changes.length, hard = refused.filter(r => r.code !== 'cannot'), before = C.spend(base), after = C.spend(room), bought = after - before; // what the request added, so a piece that came and went again counts for nothing
+  // The model wrote its reply before anything was checked. When we turned one of its changes down, that reply would tell of a piece that is not there: ours takes its place.
+  const reply = !n && hard.length ? `Nothing has changed. ${hard[0].why}` : hard.length ? `${n === 1 ? 'One change was' : n + ' changes were'} made, but not everything could be done. ${hard[0].why}` : sentence(line(best.reply, 320).split(/(?<=[.!?])\s+/).filter(noMoney).join(' ')) || (n ? `Done: ${n === 1 ? 'one change' : n + ' changes'}.` : refused.length ? `Nothing has changed. ${refused[0].why}` : STUCK);
   return { status: !n ? 'none' : refused.length ? 'partly' : 'done', reply, changes, refused, total: { before, after, change: after - before, bought, budget, left: budget == null ? null : budget - after, limit: cap }, room, tries };
 }
 async function ask({ room: raw, request, selected = null, budget = null, catalog, house, send, onTry }) {
@@ -200,7 +197,7 @@ async function ask({ room: raw, request, selected = null, budget = null, catalog
     const got = { ...apply(base, answer, { catalog: all, budget, cap }), reply: answer.reply };
     if (C.check(got.room, { baseline: base, budget: budget != null && C.spend(base) <= budget ? budget : undefined }).length) { problems = ['The changes did not work together']; previous = text; continue; } // should be impossible
     if (!best || score(got) > score(best) || (score(got) === score(best) && !got.changes.length)) best = got;
-    const fix = got.refused.filter(r => ['fit', 'budget', 'unknown'].includes(r.code)); if (!fix.length) break;
+    const fix = got.refused.filter(r => ['fit', 'budget', 'unknown'].includes(r.code) && !got.twins.has(r.why)); if (!fix.length) break;
     previous = text; problems = [...new Set(fix.map(r => got.tells[r.why] || r.why))];
   }
   if (!best) throw Object.assign(new Error(unread ? 'The AI’s answer couldn’t be read, so nothing has changed. Try again, or say it another way.' : 'The AI couldn’t find a change that fits.'), { status: 502, code: 'bad_answer' });

@@ -15,8 +15,11 @@ gpt-oss-120b got 5 of 5 and Scout 3 of 5. A clean rerun of all 12 would cost at 
   failed 12 (it did nothing, where $200 covers part of it) and Scout failed 6, 9 and 10. The instructions were then made clearer for both,
   and 6, 8, 9, 10 and 12 were rerun ("final"). 8 was rerun once more, because gpt-oss-120b had left the bookshelf on the same wall and said it had
   moved it; the code now catches that. Only the last run of each is shown, so the five rerun rows had a second or third chance.
+- **The labels in the "Instructions" column were put on afterwards.** The replies did not say which version of the instructions
+  produced them when they were saved.
 - The replies are the models' own. Where pieces land, and the verdicts, are worked out by today's code.
-- **Too late for the app.** After 37.5 s, or an error, the server stops waiting for gpt-oss-120b and asks Scout. So the plant in request 5 can't arrive that
+- **Too late for the app.** After 37.5 s the server stops waiting for gpt-oss-120b and asks Scout. It also asks Scout when gpt-oss-120b is busy or answers
+  with an error, but not when the proxy can't be reached or refuses the key: Scout is behind the same address and the same key. So the plant in request 5 can't arrive that
   way in the app. This test ran each model alone, without the hand-over. The hand-over itself has only been tried against a stand-in.
 - Times are for up to six requests at once and swing a lot: gpt-oss-120b took 2 to 42 seconds. One run each is too few to call either faster.
 - **Calls.** The table's 31 can be counted in `test/ask-replies.json`. The builder's count for this page is 49 answers: 3 in a trial, 28 in the first full

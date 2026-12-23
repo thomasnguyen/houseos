@@ -19,7 +19,7 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 
 - `web/core.js`: all logic, no DOM. Shared by the browser (`window.Core`) and Node.
 - `web/view3d.js`: Three.js cutaway view. three comes from `node_modules` through `server.js`. Draws one room today.
-- `web/index.html`, `web/home.js`: the showroom, the first page. It hands a request to the workbench by address (`workbench.html?house=sample|mine&tab=makeover&room=<id>&ask=<text>`); it never starts a makeover itself.
+- `web/index.html`, `web/home.js`: the showroom, the first page. It answers a request itself (section "The lamp").
 - `web/house.js`, `web/theme.js`: the showroom's 3D (`DESIGN.md` section 4). It draws only while something moves, then settles and stops. Useful addresses: `/?still`, `/?focus=room:Kitchen`, `/?az=130`, `/?floors=all`, `/?open=1500`, `/?debug` (prints shader errors, which are off otherwise).
 - `web/dock.js`: what floats over the house (section "HouseOS" below). `web/start.js`: which house is in view (the menu behind the ⌃⌄ in the dock), the start step, dropping a file, refusals, and which house is in view. Each house has its own view and canvas; the one out of sight sleeps (`sleep()`, `wake()` in `house.js`). `readScan()` in `core.js` decides what a file is and writes every message.
 - `web/build.js`: the build sequence, on one clock (`buildTimes()` in `core.js`). Time it with `(await import('./build.js')).benchBuild(window.__house)`; it was about 3 ms a frame at 2880x1800 on 22 December.
@@ -29,7 +29,7 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 - **The wait before the build sequence:** the page makes a second view for the opened house: its own WebGL context, its geometry, and its shaders handed to the browser. That holds the page for one stretch: about 50 ms once the browser has those shaders, about 380 ms the first time. It is mostly shaders. The visitor sees no frozen frame: the lamps go out (340 ms), then the old picture fades into an empty night (220 ms), a fade the browser runs by itself, and only then does the stretch start. The night stays empty for about half a second under "Reading the scan", then the pile of slabs fades in (220 ms). Filmed in headless Chrome on this Mac, 22 December, with no shader cached. A drag or Skip in that stretch is answered up to 0.4 s late. Not checked on a phone, where the night will be longer.
 - **Limits on a scan** (`MOST` in `core.js`): 40 rooms, 12 floors, 600 pieces, 100 m across, 200 of any one thing in a room (walls, corners, doors), 20 MB. Over 20 MB says how big the file is; over the rest says "This scan is too big to draw."
 - **The AI instructions changed:** `makeoverPrompt` now tells the AI that catalog pieces already in the room count towards the budget, what they cost, and how much is left to add. The check afterwards always counted them; the AI wasn't told. The built-in planner counts them too, and when they alone are over the budget it adds nothing and says so. **The new sentence has not been tried with the real AI.**
-- **Storage may be blocked or full.** Every read and write of `localStorage` and `sessionStorage` is guarded: the page works and doesn't remember. An opened scan then lasts until the page closes and can't be handed to the workbench; the page says both.
+- **Storage may be blocked or full.** Every read and write of `localStorage` and `sessionStorage` is guarded: the page works and doesn't remember. An opened scan then lasts until the page closes, and the page says so. It can't be handed to the workbench either; the page does not say that.
 - Each house's view has its own arranger (`view.arranger`), so what is selected and the steps to undo stay with their house. `view.hold` moves a held piece; `view.steer` is the build taking the camera. `node tools/play-arrange.mjs --only built` plays arranging in houses built from a scan.
 - **Arranging a piece** (spec: `docs/design/05-arrange.md`) happens in the showroom, at room level. `core.js` decides (`slide`, `land`, `turnPiece`, `fits`, `swapPiece`, `makeHistory`), `web/arrange.js` holds what is selected, tried and undoable and fills the bar on the piece and the "Things that fit here" card, `web/house.js` draws it (`lift`, `hold`, `drop`, `turn`, `swap`). `node tools/play-arrange.mjs` plays it all at both sizes (about 85 s, or half with `--only sample` or `--only built`); `--bench` adds frame times, `__house.bench({ drag: true })` moves one piece a frame.
 - Since the first round (these differ from the numbers in the 05 spec): in a swap the old piece stays solid until the new one has faded in over it, so the spot is never empty and the footprint light stays on; the shadow under a held piece is drawn by the footprint sheet itself (`up` in its shader); `Core.fits` lists only what `swapPiece` accepts there and counts the rest in `cut`; a piece still loading when the visitor moves on is dropped; the catalog pictures get a plain fill light so their colours are true, and the "yours" card is drawn in the room's own material.
@@ -47,7 +47,7 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 Spec: `docs/design/14-ui.md`; rules: `DESIGN.md` sections 1 to 9. The name is `Core.NAME`; only the two pages' `<title>` repeat it.
 
 **What is there.** No side rail. The house fills the window. Over it: the name (goes to the whole house); the dock (floor stack, path, which
-house, composer, undo and redo, total); every room as a chip, one row a floor; one card at the right (new pieces, things that fit, or the start step),
+house, the lamp, undo and redo, the list); every room as a chip, one row a floor; one card at the right (new pieces, things that fit, or the start step),
 a sheet under 1024 px; and a bar on the picked piece with Turn, Lock, Swap.
 
 - `web/dock.js` draws the dock, chips, new-pieces list and menu, and places the bar. `home.js` calls `paint()` (words) and `lay()` (measuring) from `draw()`;
@@ -87,8 +87,8 @@ At 375x667 they take 46.2%: less would cut the catalog's cards. The start step i
 
 - **No blur on the chips and the bar.** Given up in the spec's order, because frames came late while the picture settled. Their fills are more solid instead
   (chips 84 and 74 percent, bar 92), and a floor's name has a dark plate, not a shadow: a shadow alone could not be read over a lit floor.
-- **With no 3D, a route is gone:** main offered the composer and "Your own scan" there. Now there is only "Open the plan view", as section 7h asks. The name is not a button there.
-- **On a phone the list has no "Whole house" footer**: the pill at the top says the same sum and "Sample prices". On a short phone the catalog's pictures are flatter.
+- **With no 3D, a route is gone:** main offered a text field and "Your own scan" there. Now there is only "Open the plan view", as section 7h asks. The name is not a button there.
+- On a short phone the catalog's pictures are flatter.
 - **More than three floors:** to a finger the stack opens a list of all floors; with a mouse each slab answers only on its own step. The stack never grows taller than three or four slabs did.
   On phones of 370 px and less it shows only for such a house.
 - **Long names:** a floor's name takes two lines beside its chips (column 100 px, not 92). When the last step of the path would be cut, the floor step goes. A step before the last is cut only past 220 px (180 on a phone).
@@ -99,11 +99,8 @@ At 375x667 they take 46.2%: less would cut the catalog's cards. The start step i
 - **Menus are 98.5 percent solid**, not 95: they sit in the dock, which has a blur of its own, so they cannot blur what is behind them.
 - **On a phone** the floors' names share one column as wide as the longest (up to 110 px). A fixed piece shows its name and sentence in the bar, not a lone ✕.
 - **The start step with your own scan in view** goes back to that scan, not to the sample house. A staged phone scan keeps its "Sample" tag in the dock.
-- **A room makeovers skip** keeps its composer: it says "Makeovers skip this room." and Send does nothing.
-- "Already here" counts your pieces and adds "· n added" for lights we put in.
+- "Yours" (it was "Already here") counts your pieces and adds "· n added" for lights we put in.
 - The camera's free rectangle makes the house about 23% smaller in the frame than before this brief. That is what the chosen picture shows.
-
-**Not built:** the ask cards of section 7g (brief 07). Sending still opens the workbench with the words filled in.
 
 **Not checked:** a real phone (all phone figures and pictures are emulated), Safari and Firefox, a screen reader. On a 667 px wide phone on its side a long room name is cut in the path (its chip shows it whole).
 
@@ -111,6 +108,119 @@ At 375x667 they take 46.2%: less would cut the catalog's cards. The start step i
 was moved), one camera move in a build, every floor and room of a five-floor house, the keyboard, the page with no 3D. `play-arrange.mjs` asserts 42% for the catalog again, and its `--bench` gives the shares above.
 `tools/shots.json`: `sizes` takes one shot at several sizes, named like `docs/design/pictures/14-b-*` (those are JPEG now, 7.9 MB); `shoot.mjs --size 390x844` limits them; `no3d` is a browser that cannot draw the house.
 `test/long-house.json` is a made-up house of five floors, one with eleven rooms, with long names.
+
+## The lamp: money made quiet, and Ask AI in the room (brief 07)
+
+Spec: `docs/design/07-ask.md`. It replaces sections 4.5, 4.6 and 7g of `14-ui.md`. Built pictures: `docs/design/pictures/07-b-*`, named like the designer's `07-*`.
+
+**What is there.** (A) No figure at house and floor level, only "List". In a room the dock shows that room's own sum of new pieces with "Sample prices" under it; the house's
+sum is only in the list, which the visitor opens. (B) A paper lantern at the centre of the dock. It opens a line in the place of the room chips. (C) A request is answered in the room:
+its lamps drop and breathe, Stop, the changes land one at a time with their reasons, an answer card with Show before and Undo all, and a sentence for every failure. The showroom
+no longer sends anyone to the workbench with a request.
+
+- `web/lamp.js` (new): the lantern, the line and every state of a request (rest, ask, working, ready, landing, answered, fail).
+- `web/core.js`: `mentions` (which room a sentence is about), `limitIn`, `takeAnswer` (reads the server's answer and trusts none of it), `landChanges`, `sums`, `planAnswer` and `planTries` (the built-in
+  planner and the examples it can do). `holds()` also remembers wall and floor, so one undo restores them.
+- `web/arrange.js`: a room is held still while its request is out; one request is one step of undo.
+- **Every step passes `check()` before anything is drawn, in two places.** `ask.js` tries each change on the room as the ones before it left it, and turns down a change that does not fit, in words, while the
+  rest goes on. The page checks again after every step (`takeAnswer`). One step that fails there, or steps out of order, refuses the **whole answer**: "The AI's answer could not be used." and nothing moves.
+- **Sums.** "This request" is the room's new pieces after minus before, so a sofa swapped twice counts once, one that comes and goes counts for nothing, and the rows add up to it. It can be below zero.
+- **Rugs, and pieces that overlap already.** `check()` refuses a rug that lies more than 10 cm over another rug (dragging by hand too). In a room where two pieces overlap already, any of them may move, turn or be
+  swapped to a state where they overlap no more than they did; deeper is refused. A turn finds the nearest such place within 0.5 m, a swap within 0.4 m, and when there is none it says so. A rug stopped by a rug, or a piece that overlapped
+  before you took it, says why at any distance, and when you let go it returns to exactly where it was. All other arranging rules are as on main: the 700 random steps in `npm test` give the same counts there (292 moved, 95 turned,
+  114 swapped, 717 refused, 18 sent back). A drag that moves nothing now repeats its reason when you let go.
+- **Two of the same, only in an AI answer.** `ask.js` leaves out an added piece when the same catalog piece is there already and more than a third of the smaller one's short side lies inside it: a rug on the same rug, a lamp in a lamp. Side by side is
+  fine, a few centimetres apart too. The saved "movie nights" answer lands its sofa ($980) and its lamp ($70, 0.43 m from one like it, so the room has three) and lists the rug under "Not done".
+- **When the reply on the card is not the AI's own.** `ask.js` always takes the signs < and > out of the AI's reply, leaves out sentences that speak of money, and cuts it at 320 characters. **As soon as the server turns down one of its changes** (locked, does not fit, over the
+  amount, not a piece we have), the whole reply is replaced by ours: "2 changes were made, but not everything could be done." or "Nothing has changed.", then the first reason. The AI wrote its reply before anything was checked, so it would tell of
+  a rug that is not there. Ours is not written as "I", and the card does not say whose words they are. What the AI itself says it cannot do replaces nothing. The reasons beside each change, and under "Not done" for what the AI says it cannot do, are the AI's, with sentences
+  about money left out; with nothing left, a plain sentence of ours stands there.
+- **The AI's instructions changed.** When catalog pieces stand in the room, one line follows the money line, for example: "Already in the room from the catalog: 2 of LP-112 (Paper shade floor lamp); RG-121 (Wool rug, berry). Don't add
+  one of these again unless the person asks for another." Nothing else in the prompt changed. **It has not been tried with the real AI.** The rooms in the saved conversations hold no catalog pieces, so their prompts are the same as before.
+- **The built-in planner** (`planAnswer`, what the public link runs with AI off) does only what the words name: swap, add or remove a kind of piece, smaller, bigger or cheaper, within an amount. It needs a verb it knows: swap, replace,
+  exchange, change, switch (one thing *for* another); remove, get rid of, take out, take away, throw out; add, put, place; get, buy, want, need, would like (*a* piece, not *the* piece). Without a verb it takes "a new rug", "another lamp", "more plants", "a smaller sofa" and "something
+  smaller than this sofa". Anything else, "I like the sofa" and "put the sofa there" among them, changes nothing and gets one sentence about what it can do.
+  It calls a piece the cheapest, smallest or biggest only when that is so of its whole kind in the catalog; otherwise it gives size and price. "There is no free spot for a sofa" is said only after every sofa was tried at 5 cm steps
+  in four directions and along the walls, which can hold the page for about half a second (0.7 s at most in the rooms tried). A piece you own has no price, so "cheaper" is refused for it, unless you give an amount: then that is the limit. A rug it adds lies clear of other rugs.
+  The card starts with who did it. The examples shown with AI off come from `planTries`, which tries each one in that room first. The workbench's makeover still uses the older `basicPlan`: the same 45 plans as main's.
+- `/api/health` also gives `backup` (does a second model stand by?), so the line says "A slow answer is handed to a faster backup model." only where that is true.
+
+**Lines touched in `web/house.js`** (79 added, 14 removed; `git diff` shows them): `styleOf` (a wall colour on its way to a new one); `resize`, `frame`, `refit` and `resting` do not count the
+breathing lamps as movement; `tween` takes `breath`; `stockKey` looks for the piece's own id first; one new block before `PIECE` with what a request needs (`prepare`, `become`, `breathe`, `glow`,
+`calm`, spare lights so a new lamp needs no new shaders while pieces land, floors in another finish); `turn`, `slide` and `swap` can play side by side; `swap` gives and takes lights when old and
+new differ in number. With `?bare` and no request, six views (house, floor, two rooms, turned, phone) are the same as main pixel for pixel.
+
+**Measured on 22 December, this Mac, headless Chrome, 2880x1800**
+
+| What, and by which clock | Figure |
+|---|---|
+| Frames drawn at rest: house and room, line closed, open, closed again, and answered, at 1440x900 and 390x844 | 0; no animation frame asked for, no timer, no animation running |
+| The house alone, a frame while orbiting a room (`bench()`, batches): this / main, by turns | 3.53 and 3.54 / 3.51 and 3.50 ms |
+| Turning the room, whole frames, Chrome with no screen to wait for, 3 s each, three times by turns: main | median 4.0 each time, 95th 7.9, 7.3, 7.5 ms, 3.3, 0.8, 1.2% over 8.3 ms |
+| The same, this branch, line closed | median 4.1, 4.0, 4.0, 95th 7.2, 7.5, 7.7 ms, 0.9, 1.6, 1.6% over 8.3 ms |
+| The same, line open | median 4.1, 4.0, 4.0, 95th 7.3, 7.5, 7.4 ms, 1.6, 0.7, 1.7% over 8.3 ms |
+| **The critic's own figures**, same clock and size, their script: this / main / line open | median 4.9 / 4.9 / 4.1, 95th 10.2 / 10.0 / 8.7 ms, 14.6 / 15.5 / 7.5% over 8.3 ms |
+| While a request works | the house draws every frame (1,030 of 1,030 in 2 s), because its lamps breathe. It stops when the request ends: 0 in the 2 s after Stop |
+| Sofa picked, bar and card open, same clock (`play-arrange --only none --bench`) | median 4.00, 95th 8.30 ms, 4.9% over 8.3 ms |
+| The wait (lamps breathing), whole frames, same clock | median 4.20, 95th 8.40 ms, 5.7% over 8.3 ms of 3,172 |
+| A whole request on a 60 Hz clock, three times, about 590 frames each | one late frame (33 ms) each time, when the answer arrives |
+| Changes landing, house frames that each wait for the GPU (reads slow: main's own orbit is 8.9 ms this way) | median 5.60, 95th 11.50 ms, 23.4% over 8.3 ms (main's orbit: 79.5%), slowest 68.8 |
+| First / later visit, house on screen: this / main, one after the other | 1125 / 200 against 1115 / 182 ms |
+
+Rounds two and three changed nothing in `web/house.js`. After the second, only the turning, the wait's frame count, the visits and the zeros at rest were measured again; after the third, only the visits (1125 / 199 ms).
+
+Landing has no fair figure without a screen's clock: Chrome then queues frames faster than the GPU draws them and shows stalls of 400 ms that the 60 Hz clock does not have. No 120 Hz screen was used,
+and no real phone.
+
+**The two real requests the brief asks for.** Not made: they need the owner's leave. When it is given, from the repo root:
+
+    node tools/film-ask.mjs --real .env.local --out /tmp/film-real
+
+It sends **exactly two requests** to our server (one swap, one change of the whole living room, at 1440x900); a second one from the same page is stopped in the tool. For each, the server asks the models
+at most four times (three answers, and one more if the first model fails), so **eight model calls at the very most, two if all goes well**. It writes a film strip and a picture of each, and `films.json` with
+the answers, the times, which model spoke, and whether one undo put the room back exactly. Its `--real` path was tried against a local stand-in for the proxy: two calls, both films. Without `--real` it plays saved replies, free.
+
+**Chosen where the spec was silent, contradicted itself, or did not work on screen**
+
+- **A room makeovers skip, named alone,** turns Send off even when you stand in another room (the spec's table over its variant).
+- **A press outside that closes the line does only that**; on empty ground it does not also leave the room.
+- **Landing, or "nothing changed", lets go of the piece you had picked.** Stop and a failure give it back.
+- **No ✕ on the answer card while changes land.** Leaving the room then finishes them at once; if the models are not loaded yet, the answer waits and the line says the room is ready.
+- **More than five changes:** each step gets between 760 and 1,000 ms, not a flat 1,000.
+- **Under 1024 px** "Before. Nothing is undone." is in the line, because the sheet covers the hint. "Which room?" puts the rooms on rows of their own under 720 px, and on a phone "Working on the living room…" has
+  its own row: in the drawn place it was three lines and stuck out.
+- **A phone on its side:** the sums scroll with the list. With them fixed under it there was no height left for the changes.
+- **One sentence more:** "A new piece did not load. Check the connection and send it again. Nothing has changed."
+- **Changes without a swap** open with "One at a time, and the lamps come back up last." A room with no movable piece says "Ask the lamp for what you would like in this room."
+- **Rows for a piece taken out, a wall or a floor are not buttons.** There is nothing to go to.
+- **Another house, or the start step, stops the request.** While an answer waits for its room, undo is off for that room only.
+- **The tally pressed while an answer shows** puts the answer away and shows the room's list.
+- **Colours ease over 600 ms.** The spec points to a row for that in `DESIGN.md` which does not exist.
+- **The planner is not the one in section 7.14**, which laid the whole room out again. Its by-line stands above the request, not under the changes.
+- **The page gives up at 75 s, not 80:** the number the line says and the server's own limit. A quick "timeout" says "did not answer in time". Each failure names its own cause: the server had a problem, the answer could not be read, the
+  server can't be reached (only this one speaks of the internet connection), the server got no answer from the AI.
+- **The line holds more than it shows:** it fades where there is more and an arrow goes there. Wheel, drag and the arrow keys do too; from "Which room?" ↑ goes to the rooms, and Tab goes through them to Send. The field's description says so to a screen reader.
+- **✕ or Escape on the answer card** puts the answer on the line by the lamp, with What changed, Show before and Undo all, at every width. The next Escape closes the line, the one after leaves the room.
+- **Under 1024 px** the hint over the chips names the lamp from the first visit until it is used, at every level.
+- **"Not keeping changes"** shows only where the browser blocks storage. Arrangements are lost on a reload in every browser, as before (`docs/FAKED.md`).
+- `DESIGN.md` has the spec's edits and no others (its motion rows split over that table's three columns). Left as they were, though no longer true: section 8 still says "composer" and "hand-over", and section 5 still has rows for "the examples" and "the total".
+
+**Looked at, because the spec had not drawn it:** pieces added, wall and floor colours landing, the planner's answer, lamps breathing in the living room and in the study with its single lamp (a gentle change, it does not read as a
+fault), a 140-character reason (two lines on a desktop, five on a phone, nothing cut), a phone on its side, the start step with the lamp hidden. A piece taken out was seen only inside swaps and undo.
+
+**Known, not fixed**
+
+- **After Undo all, a request that brought a lamp leaves a spare light, its shaders and the new models in memory.** "Do it again" and the next request use them. Taking the light out makes every material build its shaders again, a pause of its
+  own, so it stays; a later request makes more lights only when it needs more than are spare.
+- The planner knows only the English words in `core.js`, and puts an added piece by rules of thumb: free, reachable, a small piece not between the sofa and the TV (a second sofa it does put there).
+- Two rooms with the same name: the one in view is meant; from the whole house, the first.
+
+**Not verified:** a real answer in the showroom; a real phone; a real phone keyboard (the line and dock rise above it when `visualViewport` is made to shrink, which is all headless Chrome can show); Safari, Firefox, a screen reader.
+
+**Tools.** `tools/play-ask.mjs` (new, 47 runs, about 105 s, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
+44 px to a finger, money by level, nothing running at rest.
+`tools/ask-stub.mjs` answers a page's requests from `test/ask-replies.json` through today's `ask.js`; everything shown from it is a saved reply. `tools/film.mjs` films the frames the browser itself shows: screenshots taken while
+things move lost half of the line on a phone's page, which no frame on the screen did. `shoot.mjs` knows `ask`, `send`, `answered`, `touch`, `blocked`. `five-runs.mjs` asks in the room now and undoes it; with AI off it asks what the planner can do, and once what it can't.
 
 ## House file
 
@@ -125,7 +235,7 @@ was moved), one camera move in a build, every floor and room of a five-floor hou
 
 Send `{room, request, selected, budget, house, catalog}`. `room` is a room from the house file, `selected` an item id or null, `budget` the most the
 room's new pieces may cost (or null). `house` (other rooms' names, as text) and `catalog` (only if the person opened their own) are optional. An amount in the sentence,
-like "under $1,500", also caps what that request buys. Allow 80 seconds; most answers take 2 to 30.
+like "under $1,500", also caps what that request buys. The server stops at 75 seconds; most answers take 2 to 30.
 
 ```
 { status: 'done' | 'partly' | 'none',      // partly: something was refused. none: the room is as it was
@@ -137,7 +247,7 @@ like "under $1,500", also caps what that request buys. Allow 80 seconds; most an
               price: 980,                  // difference in dollars, below 0 when a new piece is taken out or swapped for a cheaper one
               from, to }],                 // whole items as in the house file, null for add/remove. For wall and floor, the old and new value
   refused: [{ code: 'locked' | 'fit' | 'budget' | 'unknown' | 'cannot', why: 'one plain sentence', kind, id, sku, name }],
-  total: { before, after, change, bought, budget, left, limit },   // dollars. limit: the amount said in the sentence, or null
+  total: { before, after, change, bought, budget, left, limit },   // dollars. bought is after minus before, like change. limit: the amount said in the sentence, or null
   room,                                    // the room after every change
   tries, seconds }
 ```
@@ -146,13 +256,13 @@ like "under $1,500", also caps what that request buys. Allow 80 seconds; most an
 - For "Undo all", keep the room you sent and put it back. If the person edits while waiting, drop the answer or ask again.
 - Failures are `{error, code}` with a sentence that can be shown: `off` 503, `busy` 503, `timeout` 504, `offline`, `key`, `ai_error` and `bad_answer` 502, `bad_request` 400 (or 413 over 25 MB). Nothing has changed.
 - Escape every string: names and reasons come from a model.
-- `GET /api/health` gives `{claude, ai}`. `ai` is `proxy`, `claude` or null. `claude` is true for either, because the page still looks for it.
+- `GET /api/health` gives `{claude, ai, backup}`. `ai` is `proxy`, `claude` or null. `claude` is true for either, because the page still looks for it.
 - Models: see `docs/ai-results.md`. `/api/estimate` uses Llama 4 Scout, because gpt-oss-120b can't see.
 
-**What brief 07 must handle**
+**What a page that asks must handle** (the showroom does)
 
-- **Waits of up to 75 seconds.** Most answers in the trial took 2 to 30. After 37.5 seconds, or an error, Llama 4 Scout takes over from gpt-oss-120b. It follows
-  requests less well, and the response doesn't say which one answered.
+- **Waits of up to 75 seconds.** Most answers in the trial took 2 to 30. After 37.5 seconds, or when gpt-oss-120b is busy or answers with an error, Llama 4 Scout takes over; not when the proxy
+  can't be reached or refuses the key. It follows requests less well, and the response doesn't say which one answered.
 - **Show `refused` as well as `reply`.** `reply` gives at most the first reason. Everything turned down is only in `refused`, even when `status` is `partly` and the room did change.
 - **Say "the AI", not "Claude".** The proxy's model isn't Claude, and the page's words were changed on 22 December. `/api/health` says who answers, in `ai`.
 - **Photos are dropped on the proxy route.** The page sends them with a makeover, but gpt-oss-120b can't see, so the server leaves them out without saying so. Don't tell people their photos were used.
@@ -166,8 +276,8 @@ like "under $1,500", also caps what that request buys. Allow 80 seconds; most an
 
 ## State of the work
 
-- **Working:** showroom front page (sample house, two floors, nine rooms, real models; hands requests to the workbench, but doesn't show the sample house's makeover when you come back), opening a scan in the showroom with the build sequence, multi-floor scan import, room picker by floor, plan and 3D for one room, editing, room makeover, house-wide shopping list.
-- **Real model calls through the proxy:** `/api/ask` on 12 requests with two models, seven makeovers (six from the page itself), one photo estimate from a screenshot. **Never tried:** Claude itself, and Ask AI from the page, which has no screen for it yet (brief 07).
+- **Working:** showroom front page (sample house, two floors, nine rooms, real models), a request answered in the room (played with saved replies and the built-in planner), opening a scan in the showroom with the build sequence, multi-floor scan import, room picker by floor, plan and 3D for one room, editing, room makeover, house-wide shopping list.
+- **Real model calls through the proxy:** `/api/ask` on 12 requests with two models, seven makeovers (six from the page itself), one photo estimate from a screenshot. **Never tried:** Claude itself, and a real answer in the showroom (`tools/film-ask.mjs --real` is ready for it).
 - **Never compiled or run:** everything in `ios/`.
 - **In `core.js` but not used by the UI yet:** `houseJobs`, `addRoom`, `moveRoom`, `turnRoom`, `rejoin`. All have tests. (`behind` is used by the showroom, to find the walls two rooms share.)
 

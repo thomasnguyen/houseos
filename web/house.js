@@ -345,7 +345,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   // --- build the house ---
   const all = C.roomsOf(house), bb = C.bounds(all), cx = (bb.x0 + bb.x1) / 2, cz = (bb.z0 + bb.z1) / 2, sizeX = bb.x1 - bb.x0, sizeZ = bb.z1 - bb.z0;
   const root = new THREE.Group(); root.position.set(-cx, 0, -cz); stage.add(root);
-  const styleOf = (k) => (r) => ({ wall: r.wall, floor: r.floor, ...(theme.roomStyle?.(r, k) || {}) });
+  const washed = new Map(), styleOf = (k) => (r) => ({ wall: washed.get(r.id) || r.wall, /* washed: a wall colour on its way to a new one */ floor: r.floor, ...(theme.roomStyle?.(r, k) || {}) });
   const lampRoot = new THREE.Group(); root.add(lampRoot);
   const floors = house.floors.map((f, k) => {
     const g = new THREE.Group(), baseY = k * (STOREY + (theme.gap || 0)); g.position.y = baseY; root.add(g);
@@ -586,7 +586,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   function resize() {
     const pr = Math.min(window.devicePixelRatio || 1, 2); W = canvas.clientWidth; H = canvas.clientHeight; renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
     for (const t of [liveRT, sampRT, accRT, heldRT]) t.setSize(Math.round(W * pr), Math.round(H * pr)); showMat.uniforms.px.value.set(1 / (W * pr), 1 / (H * pr)); showMat.uniforms.tilt.value = post.tilt * pr;
-    camera.aspect = W / H; camera.updateProjectionMatrix(); if (!tweens.length) refit(); else stale = true; invalidate();
+    camera.aspect = W / H; camera.updateProjectionMatrix(); if (tweens.every((t) => t.breath)) refit(); else stale = true; invalidate();
   }
   const show = (k) => { stat.drawn++; quad.material = showMat; showMat.uniforms.k.value = k; renderer.setRenderTarget(null); renderer.render(quadScene, quadCam); };
   // keep a copy of the running average each time a whole round lands: that copy is the only settled picture ever shown
@@ -594,7 +594,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   function frame(now) {
     raf = 0; stat.frames++; if (ask) takeAsk();
     let moving = stepTweens(now);
-    if (!moving && stale) { easeToFit(); moving = stepTweens(now); } // the canvas or the panel changed size during a travel: ease to the right frame
+    if (stale && tweens.every((t) => t.breath)) { easeToFit(); moving = stepTweens(now); } // the canvas or the panel changed size during a travel: ease to the right frame
     if (moving || dirty) { // the moving picture: one frame, lamp pools without shadows, hard moon shadow
       dirty = false; acc = 0; held = 0; fadeT0 = null; fadeK = 0; lightsLive(); applyCamera(); syncLamps(true); const t0 = performance.now();
       renderer.setRenderTarget(liveRT); renderer.render(scene, camera); stat.calls = renderer.info.render.calls; stat.tris = renderer.info.render.triangles;
@@ -621,7 +621,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     const on = list.filter((t) => { const u = Math.min(1, (now - (t.t0 ??= now) - (t.delay || 0)) / t.ms); if (u < 0) return true; t.step(t.ease(u)); if (u >= 1) { t.done?.(); return false; } return true; });
     tweens = on.concat(tweens); return true;
   }
-  const tween = (ms, step, { ease = EASE.glide, delay = 0, done, hint = false, wall = false, piece = false, most = 0 } = {}) => { tweens.push({ ms: Math.max(1, ms), step, ease, delay, done, hint, wall, piece, most }); invalidate(); };
+  const tween = (ms, step, { ease = EASE.glide, delay = 0, done, hint = false, wall = false, piece = false, breath = false, most = 0 } = {}) => { tweens.push({ ms: Math.max(1, ms), step, ease, delay, done, hint, wall, piece, breath, most }); invalidate(); };
 
   // --- one piece: the light under it, lifting, landing, swapping (docs/design/05-arrange.md) ---
   // core.js decides where a piece may stand and web/arrange.js asks it; here a piece is only drawn there. Every movement is a
@@ -629,7 +629,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   const built = (list) => new Promise((ok) => { const look = () => (list.every((p) => p.isReady()) ? ok() : setTimeout(look, 10)); look(); });
   const PC = theme.piece, still2 = (ms) => (still ? 1 : ms), rush = () => { for (let k = 0; k < 9; k++) { const l = tweens.filter((t) => t.piece); if (!l.length) return; tweens = tweens.filter((t) => !t.piece); l.forEach((t) => { t.step(t.ease(1)); t.done?.(); }); } };
   const move = (ms, step, o = {}) => tween(still2(ms), step, { ...o, delay: still ? 0 : o.delay, piece: true });
-  let inHand = null, ask = null; const stock = new Map(), stockKey = (i) => i.sku || i.id;
+  let inHand = null, ask = null; const stock = new Map(), stockKey = (i) => (stock.has(i.id) ? i.id : i.sku || i.id);
   const find = (id) => { for (const f of floors) for (const r of f.rooms) for (const p of r.pieces) if (p.userData.item.id === id) return { f, r, p }; return null; };
   // The light: a flat sheet just above the floor. Its colour is added to the picture; `no` turns it into the opposite, a footprint of night with a red rim.
   const lights = [0, 1].map(() => {
@@ -689,6 +689,70 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     p.traverse((o) => { if (o.isMesh && o.material.map) renderer.initTexture(o.material.map); });
     const gs = ghosts(p); gs.forEach((g) => { g.o.material = g.ghost; }); both(); gs.forEach((g) => { g.o.material = g.solid; }); renderer.setRenderTarget(null); return built([...renderer.info.programs]);
   }
+  // --- a whole request (docs/design/07-ask.md): several pieces at once, pieces that come and go, a room's colours, its lamps while it waits ---
+  // become() is handed a room whose data already says how it should look and plays the difference; prepare() is asked first, so
+  // that nothing is fetched and no shader is built while pieces land. `ended`: the last of several to finish puts the room to rest.
+  let joined = false; const hush = () => { if (!joined) rush(); }, ended = (r) => { if (r.many > 1) { r.many--; return; } r.many = 0; rest(r); };
+  const roomOf = (id) => { for (const f of floors) for (const r of f.rooms) if (r.room.id === id) return { f, r }; return null; };
+  // Lights to spare. A new light would mean new shaders for the whole house, so the light of a lamp that goes is kept, unlit, for
+  // the next one that comes; and where there is none, the shaders for one more are built out of sight first.
+  const spares = [], NOBOX = new THREE.Vector4(1, 1, -1, -1), idle = () => ({ box: NOBOX, f: floors[0], src: { cfg: { intensity: 1 } }, aim: null }), beams = (p) => p.userData.sources.reduce((n, s) => n + (s.back ? 2 : 1), 0);
+  function wire(s, f, r) { for (const n of ['point', 'back']) { const l = s[n] && spares.pop(); if (!l) continue; l.color.set(n === 'point' ? s.colour : s.cfg.back.color); l.distance = (n === 'point' ? s.cfg : s.cfg.back).distance; l.userData.lamp = { box: r.box, f, src: s, aim: n === 'point' ? s.aim : null }; s[n] = l; } }
+  function unwire(s) { for (const l of [s.point, s.back]) if (l && l.parent === lampRoot && !spares.includes(l)) { l.intensity = 0; l.userData.lamp = idle(); spares.push(l); } }
+  async function moreLights(n) {
+    n = Math.min(n - spares.length, MAXL - lampRoot.children.length); if (n <= 0) return; const ls = Array.from({ length: n }, () => { const l = new THREE.PointLight('#ffffff', 0, 7.5, 2); l.userData.at = new THREE.Vector3(); l.userData.lamp = idle(); return l; });
+    lampRoot.add(...ls); renderer.setRenderTarget(liveRT); renderer.compile(scene, camera); key.visible = false; spot.visible = true; renderer.setRenderTarget(sampRT); renderer.compile(scene, camera); renderer.setRenderTarget(null); key.visible = true; spot.visible = false; lampRoot.remove(...ls);
+    await built([...renderer.info.programs]); lampRoot.add(...ls); lampList.length = 0; spares.push(...ls); invalidate();
+  }
+  const laid = new Map(), floorKey = (id, finish) => id + '|' + finish; // floors of a room in other finishes
+  function lay(f, r, finish) { // the same floor in another finish: its texture's scale differs, the rest does not
+    const k = floorKey(r.room.id, finish); if (laid.has(k)) return laid.get(k); const st = styleOf(f.k)({ ...r.room, floor: finish }), m = floorMat(st.floor, st.floorTint), g = r.mesh.geometry.clone(), by = (r.mesh.material.userData.size || 1) / (m.userData.size || 1), uv = g.attributes.uv; for (let n = 0; n < uv.count; n++) uv.setXY(n, uv.getX(n) * by, uv.getY(n) * by);
+    const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; Object.assign(mesh.userData, { room: r.room, floor: f.k }); laid.set(k, mesh); return mesh;
+  }
+  const coming = (r, to) => { const drawn = new Set(r.pieces.map((p) => p.userData.item.id)); return [...to.items, ...(to.fittings || [])].filter((i) => !drawn.has(i.id)); };
+  const appear = (p, ms = 200) => { const g = ghosts(p); g.forEach((o) => { o.o.material = o.ghost; o.ghost.opacity = 0; }); move(ms, (u) => g.forEach((o) => { o.ghost.opacity = o.full * u; }), { ease: (u) => u, done: () => g.forEach((o) => { o.o.material = o.solid; o.ghost.opacity = o.full; }) }); };
+  const lampUp = (p, r) => { if (!p.userData.sources.length) return; for (const s of p.userData.sources) s.dim = 0; move(600, (u) => { for (const s of p.userData.sources) s.dim = (r.dim ?? 1) * u; }, { delay: 100 }); };
+  function enter(f, r, item) { const p = stock.get(stockKey(item)); if (!p) return false; stock.delete(stockKey(item)); p.userData.item = item; p.userData.own = true; r.pieces.push(p); f.group.add(p); for (const s of p.userData.sources) wire(s, f, r); p.userData.lift = item.lift || 0; p.position.set(item.x, p.userData.lift, item.z); p.rotation.y = item.rot || 0; aimLights(p); return true; } // all of them before any moves: a table looks for the lamp on it
+  function arrive(f, r, item, gain) { // the second half of a swap: it drops from 0.35 m
+    const p = find(item.id).p; lampUp(p, r); appear(p); castersMoved = true; if (item.kind) return ended(r); // a lamp on a table comes down with the table
+    const g = item.type === 'tv' && C.group(r.room, item.id); p.userData.lift = g && g.base.id !== item.id ? g.base.h : 0; const k = rig(item.id, true), top = still ? 0 : PC.drop; let hit = false;
+    const touch = () => { if (hit) return; hit = true; squash(k, gain, () => ended(r)); }; pose(k, { y: top }); move(360, (u) => { if (!hit) pose(k, { y: Math.max(0, top * (1 - u)) }); if (u >= 1) touch(); }, { ease: EASE.pop, done: touch });
+  }
+  function depart(f, r, p) { // the first half: it sinks 0.1 m and fades
+    const y0 = p.position.y, gs = ghosts(p), dims = p.userData.sources.map((s) => s.dim); p.userData.own = true; gs.forEach((g) => { g.o.material = g.ghost; });
+    move(160, (u) => { p.position.y = y0 - .1 * u; p.scale.setScalar(1 - .1 * u); gs.forEach((g) => { g.ghost.opacity = g.full * (1 - u); }); p.userData.sources.forEach((s, n) => { s.dim = dims[n] * (1 - u); }); castersMoved = true; }, { done: () => {
+      r.pieces.splice(r.pieces.indexOf(p), 1); f.group.remove(p); p.scale.setScalar(1); gs.forEach((g) => { g.o.material = g.solid; g.ghost.opacity = g.full; }); p.userData.sources.forEach(unwire); stock.set(p.userData.item.id, p); castersMoved = true; ended(r); } });
+  }
+  function dye(f, r) { // walls ease to their new colour; the new floor comes up over the old one
+    const id = r.room.id, was = r.wallAs || r.room.wall, to = r.room.wall; if (was !== to) { const a = new THREE.Color(was), b = new THREE.Color(to), c = new THREE.Color(); washed.set(id, was); r.wallAs = to; move(600, (u) => { washed.set(id, '#' + c.lerpColors(a, b, u).getHexString()); if (u >= 1) washed.delete(id); buildWalls(f); }); }
+    if (r.floorAs && r.floorAs !== r.room.floor) { const old = r.mesh, mesh = lay(f, r, r.room.floor); laid.set(floorKey(id, r.floorAs), old); r.floorAs = r.room.floor; r.mesh = mesh; mesh.position.y = .002; f.group.add(mesh); appear(mesh, 600); move(600, () => {}, { done: () => { f.group.remove(old); mesh.position.y = 0; } }); }
+  }
+  const ASK = {
+    // everything a room needs before it can hold `to`: models, lights, shaders. Rejects if a file does not load. pairs: [old id, new id] of each swap
+    async prepare(id, to, pairs = []) {
+      const { f, r } = roomOf(id), list = coming(r, to), drawn = new Map(r.pieces.map((p) => [p.userData.item.id, p])); let need = 0;
+      for (const i of list) { if (!stock.has(i.id)) { const k = i.sku && stock.has(i.sku) ? i.sku : '', made = k ? null : await shop(i, r.room, true), p = made ? buildPiece(i, 0, made, mats, theme) : stock.get(k); if (k) stock.delete(k); stock.set(i.id, p); } const old = pairs.find((q) => q[1] === i.id), p0 = old && drawn.get(old[0]); need += Math.max(0, beams(stock.get(i.id)) - (p0 ? beams(p0) : 0)); }
+      await moreLights(need); for (const i of list) await compileFor(stock.get(i.id)); if (to.floor && to.floor !== r.room.floor) await compileFor(lay(f, r, to.floor));
+    },
+    prepared: (id, to) => { const { r } = roomOf(id); return coming(r, to).every((i) => stock.has(i.id)) && (!to.floor || to.floor === (r.floorAs || r.room.floor) || laid.has(floorKey(id, to.floor))); },
+    drawnAs: (id) => { const { r } = roomOf(id); r.wallAs ??= r.room.wall; r.floorAs ??= r.room.floor; }, // called before the room's data changes: the colours on screen now
+    // pairs as above. drop: moved pieces are lifted and set down, not slid. now: at once, for a room that is being left
+    become(id, pairs = [], { drop = false, now = false, gain = PC.gain } = {}) {
+      rush(); const { f, r } = roomOf(id), data = new Map([...r.room.items, ...(r.room.fittings || [])].map((i) => [i.id, i])), drawn = new Map(r.pieces.map((p) => [p.userData.item.id, p])), jobs = [], swapped = new Set(), based = new Set();
+      for (const [a, b] of pairs) if (drawn.has(a) && !data.has(a) && data.has(b) && !drawn.has(b) && stock.has(b)) { swapped.add(a).add(b); jobs.push(() => { drawn.get(a).userData.own = true; PIECE.swap(a, data.get(b), { gain }); }); }
+      for (const [k, p] of drawn) if (!data.has(k) && !swapped.has(k)) jobs.push(() => depart(f, r, p)); for (const [k, i] of data) if (!drawn.has(k) && !swapped.has(k) && enter(f, r, i)) jobs.push(() => arrive(f, r, i, gain));
+      for (const [k, p] of drawn) { const i = data.get(k); if (!i || i.kind || !(Math.hypot(p.position.x - i.x, p.position.z - i.z) > 1e-4 || Math.abs(Math.sin((p.rotation.y - (i.rot || 0)) / 2)) > 1e-4)) continue; const b = C.group(r.room, k).base.id; if (based.has(b) || swapped.has(b)) continue; based.add(b); jobs.push(() => PIECE[drop ? 'turn' : 'slide'](k, gain)); }
+      r.many = jobs.length; joined = true; for (const j of jobs) j(); joined = false; dye(f, r); if (now) rush(); invalidate();
+    },
+    // The room's lamps while a request is out: down to 42 percent, then between 35 and 50, 2,400 ms a cycle, in step with the
+    // lantern. It has an end. since: how long the lantern has been at it already. A travel takes the lamps over, as it always does.
+    breathe(id, since = 0, most = 80000) {
+      tweens = tweens.filter((t) => !t.breath && !t.hint); const at = roomOf(id), from = at.r.dim ?? 1, left = most - since; if (left <= 0) return; if (still) return ASK.glow(id, .42, 1);
+      tween(left, (u) => { const t = u * left, b = .425 - .075 * Math.cos(Math.PI * (since + t) / 1200), k = EASE.glide(Math.min(1, t / 500)); api.level(id, from + (b - from) * k); }, { ease: (u) => u, breath: true });
+    },
+    glow(id, to, ms) { tweens = tweens.filter((t) => !t.breath && !t.hint); const { r } = roomOf(id), from = r.dim ?? 1; if ((focus.level === 'room' && focus.room !== id) || Math.abs(from - to) < 1e-3) return; tween(still ? 1 : ms, (u) => api.level(id, from + (to - from) * u), { hint: true }); },
+    calm: () => { tweens = tweens.filter((t) => !t.breath); invalidate(); },
+  };
   const PIECE = {
     // the light under the selected piece: { colour, gain }, or no id to put it out
     mark(id, { colour = PC.light, gain = PC.gain } = {}) { if (id) shine(selected, id, { colour, gain }, 160); else shine(selected, null, { on: 0 }, 160); },
@@ -699,26 +763,27 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     refuse(on, other) { shine(selected, null, { no: on ? 1 : 0 }, 160); const l = lights[1]; if (on && other) { if (l.id !== other) l.u.no.value = 1; shine(l, other, { no: 1, colour: PC.light }, 160); } else if (l.id) shine(l, null, { no: 1, on: 0 }, 160); },
     // let go: the room's data already says where it stands. `back`: it glides there first
     drop({ gain = PC.gain, back = false } = {}) { rush(); const k = inHand, r = k.r, i = r.room.items.find((o) => o.id === k.id); inHand = ask = null; PIECE.refuse(false); const down = () => fall(k, gain, () => { rest(r); thaw(); }); if (back || Math.abs(k.rot - i.rot) > .01) glideTo(k, i, 220, down); else { pose(k, { x: i.x, z: i.z }); down(); } },
-    turn(id, gain = PC.gain) { rush(); const k = rig(id), was = find(k.id).p, to = { x: k.x, z: k.z, rot: k.rot }; pose(k, { x: was.position.x, z: was.position.z, rot: was.rotation.y }); move(160, (u) => pose(k, { y: PC.lift * u }), { done: () => glideTo(k, to, 220, () => fall(k, gain, () => rest(k.r))) }); },
+    turn(id, gain = PC.gain) { hush(); const k = rig(id), was = find(k.id).p, to = { x: k.x, z: k.z, rot: k.rot }; pose(k, { x: was.position.x, z: was.position.z, rot: was.rotation.y }); move(160, (u) => pose(k, { y: PC.lift * u }), { done: () => glideTo(k, to, 220, () => fall(k, gain, () => ended(k.r))) }); },
     noTurn(id) { rush(); const k = rig(id), a = k.rot; move(220, (u) => pose(k, { rot: a - Math.sin(Math.PI * u) * Math.PI / 15 }), { ease: (u) => u, done: () => rest(k.r) }); shine(selected, null, { no: 1 }, 160); move(1, () => {}, { delay: 600, done: () => shine(selected, null, { no: 0 }, 160) }); },
-    slide(id) { rush(); const k = rig(id), p = k.p, to = { x: k.x, z: k.z, rot: k.rot }; pose(k, { x: p.position.x, z: p.position.z, rot: p.rotation.y }); glideTo(k, to, 220, () => rest(k.r)); },
+    slide(id) { hush(); const k = rig(id), p = k.p, to = { x: k.x, z: k.z, rot: k.rot }; pose(k, { x: p.position.x, z: p.position.z, rot: p.rotation.y }); glideTo(k, to, 220, () => ended(k.r)); },
     // The model for a piece that is about to be swapped in, with its shaders. Rejects if the file does not load.
     async ready(item, room) { const key = stockKey(item); if (!stock.has(key)) { const made = await shop(item, room, true); if (!stock.has(key)) stock.set(key, buildPiece(item, 0, made, mats, theme)); } await compileFor(stock.get(key)); },
     fadable: (id) => { const at = find(id); return at ? compileFor(at.p) : null; },
     swap(oldId, item, { colour = PC.light, gain = PC.gain } = {}) { // the room's data already holds `item`; ready(item) has resolved
-      rush(); const { f, r, p: p0 } = find(oldId), p1 = stock.get(stockKey(item)); stock.delete(stockKey(item)); r.pieces[r.pieces.indexOf(p0)] = p1; f.group.add(p1); p1.userData.item = item;
-      p1.userData.sources.forEach((s, n) => { const o = p0.userData.sources[n]; if (!o) return; s.point = o.point; s.point.color.copy(s.colour); s.point.distance = s.cfg.distance; if (s.back && o.back) { s.back = o.back; } for (const l of [s.point, s.back]) if (l) l.userData.lamp = { box: r.box, f, src: s, aim: l === s.point ? s.aim : null }; s.dim = 0; }); // the light itself stays: a new one would mean new shaders for the whole house
+      hush(); const { f, r, p: p0 } = find(oldId), p1 = stock.get(stockKey(item)); stock.delete(stockKey(item)); r.pieces[r.pieces.indexOf(p0)] = p1; f.group.add(p1); p1.userData.item = item;
+      p1.userData.sources.forEach((s, n) => { const o = p0.userData.sources[n]; if (!o) { wire(s, f, r); s.dim = 0; return; } s.point = o.point; s.point.color.copy(s.colour); s.point.distance = s.cfg.distance; if (s.back && o.back) { s.back = o.back; } for (const l of [s.point, s.back]) if (l) l.userData.lamp = { box: r.box, f, src: s, aim: l === s.point ? s.aim : null }; s.dim = 0; }); // the light itself stays: a new one would mean new shaders for the whole house
+      p0.userData.sources.slice(p1.userData.sources.length).forEach(unwire); // a lamp that made way for something that is not one
       const was = r.pieces.map((p) => ({ p, y: p.position.y, x: p.position.x, z: p.position.z })); { const all = new Map([...r.room.items, ...(r.room.fittings || [])].map((i) => [i.id, i])); for (const p of r.pieces) p.userData.item = all.get(p.userData.item.id) || p.userData.item; } if (item.type === 'tv') p1.userData.lift = p0.userData.lift;
       const k = rig(item.id, true), y0 = p0.position.y, gs = ghosts(p0), g1 = ghosts(p1), lit = selected.id === oldId, top = still ? 0 : PC.drop; g1.forEach((g) => { g.o.material = g.ghost; g.ghost.opacity = 0; });
       if (lit) { selected.was = selected.u.hf.value.clone(); selected.left = 1; selected.id = item.id; shine(selected, item.id, { colour, gain }, 160); } // the light stays on and takes the new piece's size and colour
       const parts = k.parts.map((q) => ({ q, a: was.find((o) => o.p === q.p) })); let gone = 0, hit = false; // how far the old piece has gone, and what stood on it has come over
       const come = (y) => { pose(k, { y }); if (gone < 1) for (const { q, a } of parts) { const p = q.p.position; p.set(a.x + (p.x - a.x) * gone, a.y + (p.y - a.y) * gone, a.z + (p.z - a.z) * gone); aimLights(q.p); } };
-      const touch = () => { if (hit) return; hit = true; squash(k, gain, () => rest(r)); };
+      const touch = () => { if (hit) return; hit = true; squash(k, gain, () => ended(r)); };
       // Both start on the same frame. The old one stays solid while the new one appears over it, then fades off the solid new one: a whole piece is in the spot on every frame.
       let over = false; const cross = () => { if (over) return; over = true; g1.forEach((g) => { g.o.material = g.solid; g.ghost.opacity = g.full; }); gs.forEach((g) => { g.o.material = g.ghost; }); };
       move(200, (u) => { gone = u; selected.left = 1 - u; p0.position.y = y0 - .1 * u; p0.scale.setScalar(1 - .1 * u); castersMoved = true;
         if (u < .5) g1.forEach((g) => { g.ghost.opacity = g.full * u * 2; }); else { cross(); gs.forEach((g) => { g.ghost.opacity = g.full * (2 - u * 2); }); } }, { ease: (u) => u, done: () => {
-        cross(); f.group.remove(p0); gs.forEach((g) => { g.o.material = g.solid; g.ghost.opacity = g.full; }); p0.scale.setScalar(1); stock.set(stockKey(p0.userData.item), p0); selected.was = null; } });
+        cross(); f.group.remove(p0); gs.forEach((g) => { g.o.material = g.solid; g.ghost.opacity = g.full; }); p0.scale.setScalar(1); stock.set(p0.userData.own ? p0.userData.item.id : stockKey(p0.userData.item), p0); selected.was = null; } });
       come(top); move(360, (u) => { if (!hit) come(Math.max(0, top * (1 - u))); if (u >= 1) touch(); }, { ease: EASE.pop, done: touch });
       if (p1.userData.sources.length) move(600, (u) => { for (const s of p1.userData.sources) s.dim = (r.dim ?? 1) * u; }, { delay: 100 });
     },
@@ -807,8 +872,8 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   canvas.addEventListener('webglcontextrestored', () => { castersMoved = true; invalidate(); });
 
   const api = {
-    house, floors, theme, scene, camera, renderer, view, mats, stat, tween, invalidate, EASE, ...PIECE,
-    get held() { return !!inHand; }, resting: () => !inHand && !tweens.length,
+    house, floors, theme, scene, camera, renderer, view, mats, stat, tween, invalidate, EASE, ...PIECE, ...ASK,
+    get held() { return !!inHand; }, resting: () => !inHand && tweens.every((t) => t.breath),
     // where a piece is on the screen (x, y in CSS pixels, at `up` of its height): for the played run and the films
     whereIs: (id, up = .5, dx = 0, dz = 0) => { const { f, p } = find(id), i = p.userData.item, v = new THREE.Vector3(p.position.x + dx - cx, f.group.position.y + p.position.y + i.h * up, p.position.z + dz - cz).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; },
     get focus() { return focus; },
@@ -827,7 +892,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     },
     // set one room's lamps to a level, at once (used for the staged stills)
     level: (id, v) => { for (const f of floors) for (const r of f.rooms) if (r.room.id === id) { r.dim = v; for (const p of r.pieces) for (const s of p.userData.sources) s.dim = v; } invalidate(); },
-    refit: () => { if (!ready || frozen || JSON.stringify(inset(focus)) === JSON.stringify(covered)) return; if (tweens.some((t) => !t.piece)) stale = true; else easeToFit(); }, // call when the panel has changed size
+    refit: () => { if (!ready || frozen || JSON.stringify(inset(focus)) === JSON.stringify(covered)) return; if (tweens.some((t) => !t.piece && !t.breath)) stale = true; else easeToFit(); }, // call when the panel has changed size
     back: () => (focus.level === 'room' ? api.focusFloor(focus.floor) : api.focusHouse()),
     liveOnce: () => { lightsLive(); applyCamera(); syncLamps(true); renderer.setRenderTarget(liveRT); renderer.render(scene, camera); stat.calls = renderer.info.render.calls; show(0); }, // one moving frame, for timing
     settled: () => new Promise((ok) => (acc >= N && fadeK >= 1 && !dirty ? ok() : onSettle.push(ok))),

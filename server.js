@@ -53,6 +53,7 @@ async function chat(messages, { images = [], ms = 120000, schema, use } = {}) {
   if (env.AI_RECORD) fs.appendFileSync(env.AI_RECORD, JSON.stringify({ model, seconds: +((Date.now() - t) / 1000).toFixed(1), text }) + '\n'); // for tools/try-ai.mjs
   return text;
 }
+const BACKUP = AI === 'proxy' && !env.AI_MODEL && PROXY_MODEL !== SEES; // does a second, quicker model stand by for /api/ask?
 const ASK_MS = +env.AI_ASK_MS || 75000; // the longest one request may take, all tries together
 const CATALOG = () => JSON.parse(fs.readFileSync(path.join(WEB, 'catalog.json'), 'utf8'));
 // POST /api/ask: see HANDOFF.md for the shape. Three answers at most.
@@ -61,7 +62,7 @@ async function ask(b) {
   if (!b || typeof b !== 'object') throw fail(400, 'bad_request', 'Send a room and a request.');
   let room, catalog; try { room = Core.normalise(b.room || {}); catalog = Core.loadCatalog(b.catalog || CATALOG()); } catch (e) { throw fail(400, 'bad_request', e.message); }
   const t = Date.now(), end = t + ASK_MS;
-  const backup = AI === 'proxy' && !env.AI_MODEL && PROXY_MODEL !== SEES; let use; // the better model is sometimes slow, so after 37 seconds, or an error, the quick one takes over
+  const backup = BACKUP; let use; // the better model is sometimes slow, so after 37 seconds, or when it is busy or fails, the quick one takes over; not when the proxy is out of reach or refuses the key
   const one = most => { const ms = Math.min(most, end - Date.now()); if (ms < ASK_MS / 15) throw fail(504, 'timeout', 'The AI took too long to answer. Try again.'); return chat(messages, { ms, schema: Ask.SCHEMA, use }); }; let messages;
   const send = async m => { messages = m; if (!backup || use) return one(ASK_MS / 2); try { return await one(ASK_MS / 2); } catch (e) { if (!['timeout', 'busy', 'ai_error'].includes(e.code)) throw e; use = SEES; return one(ASK_MS / 2); } };
   const out = await Ask.ask({ room, request: b.request, selected: b.selected == null ? null : String(b.selected), budget: b.budget, house: b.house, catalog, send });
@@ -70,7 +71,7 @@ async function ask(b) {
 http.createServer(async (req, res) => {
   try {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (url === '/api/health') return send(res, 200, { claude: !!AI, ai: AI }); // "claude" is what the page looks for: any AI will do
+    if (url === '/api/health') return send(res, 200, { claude: !!AI, ai: AI, backup: BACKUP }); // "claude" is what the page looks for: any AI will do
     if (req.method === 'POST' && ['/api/ask', '/api/makeover', '/api/estimate'].includes(url)) {
       if (!AI) throw fail(503, 'off', 'No AI is set up on the server.');
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'Send JSON.', code: 'bad_request' });

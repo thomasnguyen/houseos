@@ -32,18 +32,25 @@ see, never a glow from nowhere. This holds for scanned houses too.
 
 **Second rule: colour means light or new.** Amber `#ffb456` in the interface is used only for a price or mark on a
 piece that is new from the catalog. Room dots carry that room's real light colour. Nothing else is coloured.
+One thing in the interface is itself a light: the lamp in the dock (brief 07). It is drawn in the house's own
+shade colour (`--shade`) and may throw a warm pool on the glass beside it. It is the only interface element that
+glows, and it is never amber-for-new: no price and no count sits on it.
 
 ### Bans
 - No lollipop pins, no selection outlines in a UI colour, no orange and blue status dots floating over furniture.
 - No rail and no panel: nothing is docked to a side of the window. What floats over the house (the dock, the room
   chips, the one card in the slot, the bar on a piece, a menu) is night glass (`--glass`): dark, blurred, a 1 px
-  cream hairline, never a glowing or coloured edge. Never more than the bar and one card over the house at once. No
-  gradient buttons, no sparkle icons, no chat bubbles. Inside the dock the composer is the only filled surface.
+  cream hairline, never a glowing or coloured edge, the lamp in the dock excepted (brief 07): it is a light with a
+  source. Never more than the bar and one card over the house at once; the lamp's line takes the chips' place and is
+  not a card. No gradient buttons, no sparkle icons, no chat bubbles, no avatar, no purple. Nothing in the dock is
+  filled; the text line inside the lamp's line is the only filled surface.
 - No pure black (`#000`) and no pure white anywhere. No neon outline on the house. No light without a source.
 - No daylight state, no theme switch. The panel does not get a light mode.
-- No amber on anything that is not new from the catalog. The send button is cream, not amber.
+- No amber on anything that is not new from the catalog. The send button is cream, not amber. No figure in the
+  dock, on a chip or in the slot at house or floor level, unless the visitor opened the list.
 - No voice button, no floor plan upload, no hint of either.
-- No motion that loops forever. No cross-fade where something can travel.
+- No motion that loops forever: every repeating animation has a count (the lamp's working light ends by itself after
+  82 s). No cross-fade where something can travel.
 
 ## 2. Interface tokens
 
@@ -58,13 +65,17 @@ piece that is new from the catalog. Room dots carry that room's real light colou
   --raise: rgba(244, 234, 217, .06);       /* hover and current row */
   --raise-2: rgba(244, 234, 217, .10);     /* pill buttons on glass; hover of a dock button */
   --line: rgba(244, 234, 217, .10);        /* the only rule colour */
-  --surface: rgba(244, 234, 217, .11);     /* composer fill; .15 when focused */
+  --surface: rgba(244, 234, 217, .11);     /* the lamp's text line; .15 when focused */
   --glass: rgba(13, 14, 22, .72);          /* the dock and the slot's card, over blur(26px) saturate(1.35) */
   --glass-2: rgba(13, 14, 22, .92);        /* the bar on a piece: it sits on lit floor. No blur */
   --glass-chip: rgba(13, 14, 22, .84);     /* a room chip. No blur: it made frames late. A chip of another floor, and the plate behind a floor's name: .74 */
   --glass-solid: rgba(16, 17, 26, .985);   /* a menu over the dock: nothing shows through its words */
   --well: rgba(244, 234, 217, .07);        /* inside glass: a step of the path, a hover or current row */
   --lamp: #ffb456;                         /* NEW from the catalog. Nothing else */
+  --shade: #ffc070;                        /* the lantern's paper, lit: the house's own lamp-shade colour */
+  --shade-glow: rgba(255, 190, 110, .3);   /* what the lantern throws on glass beside it */
+  --moonlit: #8fb0ff;                      /* the cool rim on its upper left: the moon's side */
+  --seat: rgba(9, 10, 16, .94);            /* the dark ring the lantern rests in */
   --no: #ff6b5e;                           /* a piece that cannot go there, an error line */
   /* room light dots: use the room's real light colour */
   --warm: #ffb456; --tv: #ff4f8b; --kids: #4f9bff; --cool: #d6e8ff; --desk: #ff8a2a; --moon: #8fb0ff;
@@ -91,8 +102,9 @@ rgba(2,3,8,.3)`. Where `backdrop-filter` is not supported, or the visitor asks f
 | Use | Size / line | Weight | Other |
 |---|---|---|---|
 | Card title on the start step ("Your house") | 22 / 1.15 (phone 20) | 650 | tracking -0.015em |
-| The total | 17 / 1.15 | 650 | `tabular-nums`, tracking -0.01em |
-| Composer text | 15 / 20 px | 500 | placeholder in `--ink-2` |
+| The room's sum (the tally) | 14.5 / 1.2 | 650 | `tabular-nums`, tracking -0.01em |
+| The answer's sum | 17 / 1.15 | 650 | same |
+| The lamp's text line | 15 / 20 px | 500 | placeholder in `--ink-2` |
 | The mark | 15 (phone 14.5) | 650 and 400 | tracking -0.01em |
 | The path; a way in on the start step | 14 and 14.5 | 500; the last step 650 | |
 | Slot title, piece name on the bar, rows, bar buttons | 14 and 13.5 | 650 and 600 | |
@@ -106,8 +118,9 @@ phone), 10 px above the dock. The slot: 16 px from the top and right, 300 px wid
 48 px high (52 on the phone), radius 17, 16 px above the piece.
 
 **Words.** Sentence case. "Ask for a change", "Start from your own scan", "yours" (in `--ink-2`) for scanned pieces,
-a price for catalog pieces, "Sample prices" beside the total, always, and "Sample catalog, prices are made up" at the foot of every list of
-prices. New pieces are counted as "16 new pieces" (it was "catalog pieces"). Money `$2,279`. Sizes `2.10 × 0.92 m`,
+a price for catalog pieces, "List". "Sample prices" beside every sum, always: under the room's sum in the dock, in the
+short answer, and "Sample catalog, prices are made up" at the foot of every list of prices (the list, the room's card,
+the catalog, the answer). New pieces are counted as "16 new pieces" (it was "catalog pieces"). Money `$2,279`. Sizes `2.10 × 0.92 m`,
 areas `23.8 m²`. No exclamation marks.
 
 ## 3. Layout
@@ -443,8 +456,12 @@ rest: measured (camera distance, house to floor) 7 percent at 150 ms, 45 at 300,
 | Swap in place | old piece sinks 0.1 m and scales to 0.9 while fading (160, glide); new piece drops from 0.35 m (360, pop) with the landing squash; its lamp, if any, comes up from 0 (600, glide) | total about 760 |
 | A piece is new | the light under it is amber while it is being tried, and eases to cream when it is kept | 360, glide |
 | First open | rooms light one after another, top floor first, 90 apart, each 600 glide, starting 200 after the first frame. Built: `lightsOn` in the kit, `?open` in the variant, `A-opening-strip.jpg`. A travel that starts meanwhile takes the lamp levels over; hover does nothing until it ends | about 1,500, once per visit |
-| Ask, waiting | the other rooms are already at 8 percent; the room's own lamps fall to 35 percent (500, glide) then breathe between 35 and 50 percent, 2,400 a cycle, until the answer or the 45 s limit | ends with the answer |
-| Ask, changes land | in this order: the rest is already dim; one piece lands every 700 (a swap as above) with its line appearing in the answer card (360, pop, 40 stagger); **the lamp comes on last**: the room's lamps, and any new lamp, rise to 100 only after the last piece has landed | 600, glide, for the lamps |
+| Ask, waiting | the other rooms are already at 8 percent; the room's own lamps fall to **42** percent, then breathe between 35 and 50 percent, **in step with the lantern**, until the answer, Stop, or the **75 s** limit. The breathe runs on the house's own tween and **ends**: it is started with an end time, never as a free loop | 500, glide; the breathe 2,400 a cycle |
+| Ask, changes land | the rest is already dim; one piece lands every **1,400** (a swap as above, about 760, then 640 to read its sentence) with its caption in the line (360, pop) and its row in the answer card (360, pop); **the lamp comes on last**: the room's lamps, and any new lamp, rise to 100 only after the last piece has landed. With more than five changes 1,000 each, so no landing runs past 9 s. Reduced motion: every change at once, lamps at 100, no captions in sequence (the card has them all) | 600, glide, for the lamps |
+| The lamp, hover or focus | its light rises from level 0 to .55; it lifts 1 px; its label fades in beside it | 220, glide; the label 160 |
+| The lamp, opened | light to level 1; the chips and the hint line fade out; the line rises from 8 px below at .96 scale, origin its bottom centre | 220, glide; the chips 160 |
+| The lamp, working | inside the paper a soft light circles once every 2,400 (**34 turns then stops**); the bulb breathes .5 to 1 over 1,200 each way (**68 half-cycles then stops**); a 1.6 px ring around the lantern fills clockwise over 75 s. Reduced motion: no circling, no breathing; the ring and the seconds still count | linear |
+| The lamp, closed | the line fades; the chips return; light back to 0 | 160, glide; the light 220 |
 | Ask, done | camera eases back to the room view if it was moved; the house settles | 600 |
 | Total changes | old number slides up and out, new one in | 220, glide |
 
@@ -584,8 +601,9 @@ The full spec is `docs/design/06-generate.md`, with pictures `docs/design/pictur
 
 The product is called **HouseOS** (one string, `Core.NAME`). There is no rail. The interface is five floating
 things, specified in `docs/design/14-ui.md` with pictures `docs/design/pictures/14-b-*` and the variant
-`.design/variants/14-b/`: the mark (top left), the dock (bottom centre: floor stack, path, composer, undo and redo,
-the total), the room chips (one row per floor above the dock), the slot (top right, one card at a time; a sheet
+`.design/variants/14-b/`: the mark (top left), the dock (bottom centre: floor stack and path | the lamp | undo, redo and
+the list), the room chips (one row per floor above the dock), the slot (top right, one card at a time; a sheet
 over the dock under 1024 px) and the bar on a picked piece. Where that file and sections 3, 5 and 8 above disagree
 about where a control lives, it wins. The bar follows the piece only in frames the house is already drawing, so
 the house still draws nothing at rest. Floor tags are no longer drawn in the scene; room tags at floor level stay.
+The lamp and its line: `docs/design/07-ask.md`.
