@@ -284,6 +284,9 @@ the tablet's scan picture was cropped, so its numbers pointed at the wrong thing
 Now Ask closes that sheet and shows the line; a picked piece stays picked, and an answer that came in under the list is shown, not thrown away. Eight new runs in `tools/play-ask.mjs` (`--only "Ask over"`) play it at
 390 and 768; all eight fail on the old code.
 
+**`tools/shoot.mjs` takes 9.8 minutes for all 271 shots; `factory/checks.json` gives it 12.** The landing shots had taken it to 12.9, and the factory's stop looked like a browser crash. It now takes five stills at a time, not three,
+and says so in `faults.json` when it is stopped from outside. More shots need a higher `timeoutMin`.
+
 **If the played tools time out, look at whether the Mac is asleep.** On battery with the screen off it wakes for under a minute at a time, and `caffeinate -d` does not wake it. `caffeinate -diu -t 2400` beside them does.
 
 **Not checked:** a real phone, Safari, Firefox, a screen reader, a link-preview service. `og:image` is relative; most services want the full address, so write it into `index.html` and `landing.html` when publishing.

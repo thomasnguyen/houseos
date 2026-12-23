@@ -29,16 +29,19 @@ mkdirSync(out, { recursive: true })
 const port = await new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) })
 // AI is off here, so pictures never cost money or wait on a network. --ai turns it on for a film of a real request.
 const srv = spawn('node', ['--env-file-if-exists=.env.local', 'server.js'], { cwd: ROOT, env: { ...process.env, PORT: port, ...(process.argv.includes('--ai') ? {} : { AI: 'off' }) }, stdio: 'ignore' })
-const base = `http://localhost:${port}`, bad = []
-let browser
+const base = `http://localhost:${port}`, bad = [], t0 = Date.now(), min = () => ((Date.now() - t0) / 6e4).toFixed(1), busy = new Set()
+let browser, left = 0
+// Stopped from outside: the factory gives this check so many minutes, then sends SIGTERM. Left to itself Playwright answers that by closing Chrome, and every shot after it fails with "browser has been closed", as if a page had killed it.
+process.on('SIGTERM', () => { bad.push(`STOPPED FROM OUTSIDE (SIGTERM) after ${min()} min, at ${[...busy].join(', ') || 'the start'}, ${left} shots not finished. Chrome and the page did not fail: the run needs more time than it was given`); writeFileSync(join(out, 'faults.json'), JSON.stringify(bad, null, 2)); console.log(bad.join('\n')); srv.kill(); process.exit(143) }) // Playwright takes Chrome down as the process ends
 try {
   for (let i = 0; ; i++) {
     try { if ((await fetch(base)).ok) break } catch {}
     if (i > 60) throw new Error('server did not start')
     await new Promise((r) => setTimeout(r, 250))
   }
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] })
+  browser = await chromium.launch({ channel: 'chrome', headless: true, handleSIGTERM: false, args: ['--use-angle=metal', '--enable-gpu'] })
   const take = async (s) => {
+    busy.add(s.name)
     const [width, height] = s.size.split('x').map(Number)
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1, ...(s.touch && width < 1024 ? { hasTouch: true } : {}) })
     if (s.ask) await stub(page, () => s.ask, { ai: s.ask.ai !== false })
@@ -86,13 +89,15 @@ try {
       await page.screenshot({ path: join(out, `${s.name}.png`) })
       console.log(`shot ${s.name}`)
     } catch (e) { bad.push(`${s.name}: ${e.message.split('\n')[0]}`) }
-    await page.close()
+    await page.close(); busy.delete(s.name); left--
   }
-  // stills three at a time; films one by one, so nothing else steals their frames
+  // stills five at a time, for most of a still is waiting; films one by one, so nothing else steals their frames
   const all = JSON.parse(readFileSync(join(ROOT, 'tools/shots.json'), 'utf8')).filter((s) => !only || only.includes(s.name)).flatMap((s) => (s.sizes ? s.sizes.map((size) => ({ ...s, size, name: `${s.name}-${size}` })) : s)).filter((s) => !sizes || sizes.includes(s.size))
-  const stills = all.filter((s) => !s.film)
-  await Promise.all([0, 1, 2].map(async () => { while (stills.length) await take(stills.shift()) }))
+  const stills = all.filter((s) => !s.film); left = all.length
+  await Promise.all([0, 1, 2, 3, 4].map(async () => { while (stills.length) await take(stills.shift()) }))
+  console.log(`stills done after ${min()} min`)
   for (const s of all.filter((s) => s.film)) await take(s)
+  console.log(`${all.length} shots in ${min()} min`)
 } catch (e) { bad.push(e.message) } finally { await browser?.close(); srv.kill() }
 writeFileSync(join(out, 'faults.json'), JSON.stringify(bad, null, 2))
 if (bad.length) { console.log(`FAULTS\n${bad.join('\n')}`); process.exit(1) }
