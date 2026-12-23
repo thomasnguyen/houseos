@@ -139,7 +139,9 @@
   .scope .dot { width: 7px; height: 7px; box-shadow: 0 0 10px 2px var(--c); } .scope .t { overflow: hidden; text-overflow: ellipsis; } .scope .of { color: var(--ink-2); font-weight: 500; }
   .scope.none { border-color: transparent; background: var(--well); color: var(--ink-2); } .scope.none svg { width: 15px; height: 15px; }
   .scope.pop { animation: scope-pop var(--dur-base) var(--ease-pop); } @keyframes scope-pop { from { scale: .9; opacity: .4; } }
-  .lrun { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-right: 20px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); } .lrun::-webkit-scrollbar { display: none; }
+  .lrun { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -7px 0; padding: 7px 0; } .lrun::-webkit-scrollbar { display: none; }
+  .lrun:is(.more-l, .more-r) { --l: 0px; --r: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); } .lrun.more-l { --l: 32px; } .lrun.more-r { --r: 32px; }
+  .lmore { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--raise-2); color: var(--ink); transition: background var(--dur-quick) var(--ease-glide); } .lmore:hover { background: rgba(244, 234, 217, .2); } .os .lmore svg { width: 15px; height: 15px; } .lmore.back svg { rotate: 180deg; } @media (pointer: coarse) { .lmore { display: none; } }
   .eg { position: relative; flex: none; height: 30px; padding: 0 12px; border-radius: var(--r-pill); background: var(--well); color: rgba(244, 234, 217, .82); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); } .eg:hover, .eg:focus-visible { background: rgba(244, 234, 217, .14); color: var(--ink); } .eg:active { transform: scale(.97); }
   .eg.rm { display: flex; align-items: center; gap: 7px; padding: 0 12px 0 10px; font-weight: 600; } .eg.rm .dot { width: 7px; height: 7px; }
   .lnote { margin: 0; padding: 0 6px; color: var(--ink-2); font-size: 12.5px; line-height: 1.35; white-space: normal; } .lnote.short { flex: none; white-space: nowrap; padding-right: 4px; } .lnote b { font-weight: 600; color: var(--ink); } .lnote .no { color: var(--no); font-weight: 600; }
@@ -154,7 +156,7 @@
   .cap p { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink-2); } .cap p b { color: var(--ink); font-weight: 650; margin-right: 8px; } .cap .new { flex: none; font-size: 13.5px; font-weight: 600; }
   .cap.in { animation: cap-in var(--dur-arrive) var(--ease-pop); } @keyframes cap-in { from { opacity: 0; translate: 0 6px; } }
   .lways { display: flex; flex-wrap: wrap; gap: 6px; } .lways .btn { height: 38px; padding: 0 16px; border-radius: 12px; font-size: 13.5px; } .lways .btn.wide { flex: 1; text-align: center; }
-  .lampline:is(.fail, .ready) .lrun { overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
+  .lampline:is(.fail, .ready) .lrun { overflow: visible; -webkit-mask-image: none; mask-image: none; }
   .lampline.fail .lrow { align-items: flex-start; } .lampline.fail .scope { margin-top: 1px; } .lampline .lnote + .btn { flex: none; margin-left: auto; } .lampline .btn.alt { align-self: flex-start; }
 
   /* every room, one row per floor, stacked as the house is. The floor in view has full chips; the others stay quiet, one click away */
@@ -196,7 +198,7 @@
   #fitcard .fine { flex: none; padding: 6px 10px 6px; }
 
   /* ---------- the answer: what was asked, what was said, each change with its reason, what was not done, the sums, and two buttons ---------- */
-  #anscard header .tagged { margin-left: 0; color: var(--ink); background: rgba(244, 234, 217, .16); }
+  #anscard header b { white-space: normal; text-wrap: balance; line-height: 1.3; } #anscard header .tagged { margin-left: 0; color: var(--ink); background: rgba(244, 234, 217, .16); }
   .quote { margin: 0 12px 10px; padding: 1px 0 1px 11px; border-left: 2px solid rgba(244, 234, 217, .3); color: var(--ink-2); font-size: 13.5px; line-height: 1.4; }
   .reply { margin: 0 12px 10px; font-size: 14px; line-height: 1.45; }
   .chg { border-top: 1px solid var(--line); padding-top: 4px !important; } .chg li + li { margin-top: 0; }
@@ -206,7 +208,7 @@
   .chg li.in { animation: cap-in var(--dur-arrive) var(--ease-pop) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
   .thumb.glyph { display: grid; place-items: center; color: var(--ink-2); } .os .thumb.glyph svg { width: 20px; height: 20px; } .thumb.swatch { background: var(--c); box-shadow: inset 0 0 0 1px rgba(244, 234, 217, .14); }
   .notdone { margin-top: 4px; padding: 10px 12px 8px; border-top: 1px solid var(--line); } .notdone > b { display: block; margin-bottom: 4px; font-size: 12.5px; font-weight: 600; } .notdone p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); } .notdone p b { color: var(--ink); font-weight: 600; }
-  .by { margin: 0; padding: 6px 12px 10px; font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+  .by { margin: 0; padding: 0 12px 10px; font-size: 12px; line-height: 1.4; color: var(--ink-3); }
   .slot footer.ans-foot { display: block; padding: 11px 12px 12px; font-size: 13px; }
   .sumrow { display: flex; align-items: baseline; gap: 6px; } .sumrow span { flex: 1; color: var(--ink-2); } .sumrow b { font-size: 17px; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .sumrow i { font-style: normal; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
   .sumrow.second { margin-top: 3px; } .slot footer .sumrow.second b { font-size: 13.5px; font-weight: 600; }
@@ -275,7 +277,7 @@
     .nav { gap: 3px; } .dock > .nav { padding: 0 10px 0 2px; } .hist { padding: 0; } .hist button { width: 40px; height: 46px; } .orb { width: 56px; height: 56px; margin: -5px 8px; } .orb::before { inset: -3px; }
     .tally { height: 46px; padding: 0 6px 0 10px; gap: 6px; } .tally .sum { font-size: 14px; } .tally .tog { width: 28px; }
     .lampline { left: 8px; right: 8px; bottom: calc(var(--dock-h, 110px) + 10px); padding: 7px; } .scope { max-width: 46%; } .lbox { padding-left: 14px; } .cap p b { display: block; }
-    .lampline.tall .lrow { flex-wrap: wrap; row-gap: 8px; align-items: center; } .lampline.tall .lsec { margin-left: auto; } .lampline.tall .lrun { order: 3; flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; } .lampline.tall .lnote { flex: 1 0 100%; padding: 0 4px; font-size: 13px; } .lampline.tall .lnote + .btn { margin-left: 4px; }
+    .lampline.tall .lrow { flex-wrap: wrap; row-gap: 8px; align-items: center; } .lampline.tall .lsec { margin-left: auto; } .lampline.tall .lrun { order: 3; flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; overflow: visible; -webkit-mask-image: none; mask-image: none; } .lampline.tall .lnote { flex: 1 0 100%; padding: 0 4px; font-size: 13px; } .lampline.tall .lnote + .btn { margin-left: 4px; }
     .stack { width: 38px; height: 44px; --step: 10px; } .slab, .stack .slab svg { width: 34px; } .stack .slab svg { height: 16px; top: calc((var(--step) - 16px) / 2); }
     .path ol { gap: 3px; font-size: 13.5px; } .path .sep { font-size: 12px; } .lnk, .to, .here, .which { height: 34px; } .to { max-width: 180px; padding: 0 8px; } .here { padding: 0 3px; } .here.lnk { padding-left: 10px; } .meta:not(.live), .path .mid { display: none; } .meta.live { min-width: 0; } /* three steps at most: the house, then the last two */
     .chips { display: grid; grid-template-columns: fit-content(110px) minmax(0, 1fr); gap: 8px 4px; } .row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; } .row::after { display: none; } .run { padding-left: 8px; } .long .run { margin: -4px 0; padding: 4px 22px 4px 10px; } .chip, .fname { height: 36px; } .fname { padding: 0; text-align: left; justify-content: flex-start; } /* one column for the names, as wide as the longest */
@@ -295,7 +297,7 @@
     .ans-foot > .ans-sums { display: none; } .ans-sums.inbody { display: block; } .ans-foot .two { margin-top: 0; } .slot footer.ans-foot { padding: 7px 8px 8px; } body:has(#anscard:not([hidden])) .said { align-self: flex-start; margin-left: 8px; max-width: calc(100% - 300px); } /* the sums go with the list, so the changes have the card's height */
   }
   /* 44 px to a finger, whatever is drawn */
-  @media (pointer: coarse), (max-width: 720px) { :is(.chip, .fname)::after { content: ""; position: absolute; inset: -4px 0; } .chip::after { inset: -5px -1px; } .which { width: 36px; } .mark::after { content: ""; position: absolute; inset: -13px -10px; } :is(.to, .which, .btn)::after { content: ""; position: absolute; inset: -5px 0; } .which::after { right: -8px; } .send::after { content: ""; position: absolute; inset: -4px; } .x::after { content: ""; position: absolute; inset: -8px; } .yours button { overflow: visible; } .yours button::after { content: ""; position: absolute; inset: -2.5px; } .eg::after, .stop::after { content: ""; position: absolute; inset: -7px 0; } .stop { position: relative; } }
+  @media (pointer: coarse), (max-width: 720px) { :is(.chip, .fname)::after { content: ""; position: absolute; inset: -4px 0; } .chip::after { inset: -5px -1px; } .which { width: 36px; } .mark::after { content: ""; position: absolute; inset: -13px -10px; } :is(.to, .which, .btn)::after { content: ""; position: absolute; inset: -5px 0; } .which::after { right: -8px; } .send::after { content: ""; position: absolute; inset: -4px; } .x { z-index: 1; } .x::after { content: ""; position: absolute; inset: -8px; } .yours button { overflow: visible; } .yours button::after { content: ""; position: absolute; inset: -2.5px; } .eg::after, .stop::after { content: ""; position: absolute; inset: -7px 0; } .stop { position: relative; } }
   @media (prefers-reduced-transparency: reduce) { :root { --glass: rgba(13, 14, 22, .92); --glass-2: var(--glass); --glass-chip: var(--glass); --glass-quiet: var(--glass); } .glass { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass: rgba(13, 14, 22, .92); --glass-2: var(--glass); --glass-chip: var(--glass); --glass-quiet: var(--glass); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
@@ -350,7 +352,7 @@
     <p class="said" id="said" hidden><span></span></p>
     <div class="chips" id="chips" role="group" aria-label="Rooms"></div>
     <div class="lampline" id="lampline" role="dialog" aria-label="Ask for a change" hidden>
-      <div class="lrow"><span class="scope" id="scope"></span><div class="lrun" id="lrun"></div><span class="lsec" id="lsec" aria-hidden="true" hidden></span></div>
+      <div class="lrow"><span class="scope" id="scope"></span><div class="lrun" id="lrun"></div><button class="lmore" id="lmore" tabindex="-1" aria-label="Show more" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg></button><span class="lsec" id="lsec" aria-hidden="true" hidden></span></div>
       <div class="lbox" id="lbox"><textarea id="say" rows="1" maxlength="600" placeholder="Ask for a change" aria-label="Ask for a change" aria-describedby="lrun" autocomplete="off" spellcheck="false"></textarea><button class="send" id="go" aria-label="Send" aria-disabled="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg></button><button class="stop" id="stop" hidden><i></i>Stop</button></div>
       <div id="lalt" hidden></div>
     </div>

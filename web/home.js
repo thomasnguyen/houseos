@@ -32,7 +32,7 @@ function draw(calm) { // calm: the camera is about to travel, or to be placed, a
 // the one line over the chips: what a scan had to say, or how to begin
 function quiet() {
   const { level, room, piece } = at(), told = lamp.hint(level);
-  dock.say(start.mode || piece || lamp.open || dock.menuOpen || (dock.sheetOpen && dock.kind !== 'answer') ? '' : (level === 'house' && start.told()) || (level === 'house' && turn ? 'Drag to turn. Tap a floor to open it.' : level === 'room' && lamp.ears.peeking() ? told : room && !picked && room.items.some(C.movable) ? 'Tap a piece to move or swap it' : told));
+  dock.say(start.mode || piece || lamp.open || dock.menuOpen || (dock.sheetOpen && dock.kind !== 'answer') ? '' : (level === 'house' && start.told()) || (lamp.ears.peeking() ? told : level === 'house' && turn ? (told && 'Drag to turn. Tap the lamp to ask for a change.') || 'Drag to turn. Tap a floor to open it.' : room && !picked && room.items.some(C.movable) ? (told && !matchMedia('(min-width: 1024px)').matches ? 'Tap a piece, or the lamp to ask for a change' : 'Tap a piece to move or swap it') : told));
 }
 
 // ---------- what the controls do ----------

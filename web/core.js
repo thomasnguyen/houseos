@@ -9,7 +9,7 @@
   const NAME = 'HouseOS'; // the product's name, typed here and in the two pages' <title>, nowhere else
   const TYPES = ['sofa', 'armchair', 'chair', 'coffee table', 'dining table', 'nightstand', 'desk', 'shelf', 'sideboard', 'bed', 'lamp', 'rug', 'tv', 'plant', 'fixture'];
   const BACK_TO_WALL = new Set(['sofa', 'shelf', 'sideboard', 'bed', 'tv', 'desk', 'nightstand', 'fixture']);
-  const DOOR_CLEAR = 0.75, BODY = 0.25, TOL = 0.03;
+  const DOOR_CLEAR = 0.75, BODY = 0.25, TOL = 0.03, RUGS = 0.1, TWIN = 0.1; // RUGS: how far one rug may lie over another. TWIN: the least gap between an added piece and the same piece
   const clone = o => JSON.parse(JSON.stringify(o));
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -75,6 +75,7 @@
   const seat = t => t === 'chair' || t === 'armchair', surf = t => t === 'dining table' || t === 'desk';
   const stand = t => t === 'sideboard' || t === 'shelf';
   function allowed(a, b) { // overlap depth that is fine for this pair
+    if (a.type === 'rug' && b.type === 'rug') return RUGS;
     if (a.type === 'rug' || b.type === 'rug') return Infinity;
     if ((a.type === 'tv' && stand(b.type)) || (b.type === 'tv' && stand(a.type))) return Infinity;
     if ((a.type === 'chair' && surf(b.type)) || (b.type === 'chair' && surf(a.type))) return 0.35;
@@ -117,6 +118,10 @@
     const [x, z] = spin(p[0] - i.x, p[1] - i.z, -i.rot);
     return Math.hypot(Math.max(0, Math.abs(x) - i.w / 2), Math.max(0, Math.abs(z) - i.d / 2));
   }
+  // The same catalog piece already standing where `it` would go, or all but touching it.
+  const twin = (room, it) => (it.sku && room.items.find(o => o.id !== it.id && o.sku === it.sku && overlap(corners({ ...it, w: it.w + TWIN * 2, d: it.d + TWIN * 2 }), corners(o)) > 0)) || null;
+  // Pieces that were added. One standing where a piece has left is a swap: it had no choice of place.
+  function added(room, baseline) { const ids = l => new Set(l.map(i => i.id)), was = ids(baseline.items), now = ids(room.items), left = baseline.items.filter(b => !now.has(b.id)).map(corners); return room.items.filter(i => !was.has(i.id) && !left.some(c => overlap(corners(i), c) > 0)); }
   const pose = i => i && [i.x, i.z, i.rot, i.w, i.d].map(v => Math.round(v * 100)).join();
   // Checks a layout. With a baseline, anything already true of the scanned room is not reported.
   function check(room, { baseline, budget } = {}) {
@@ -130,6 +135,7 @@
     const stuck = r => { const pts = reach(r); return new Set(pts ? r.items.filter(i => !['rug', 'lamp', 'plant', 'tv', 'nightstand', 'fixture'].includes(i.type) && !pts.some(p => rectDist(p, i) < 0.5)).map(i => i.id) : []); };
     const was = baseline ? stuck(baseline) : new Set();
     stuck(room).forEach(id => { if (!was.has(id)) { const i = room.items.find(x => x.id === id); out.push({ id, kind: 'path', text: `No clear path from the door to ${i.name}` }); } });
+    if (baseline) added(room, baseline).forEach(i => { const o = twin(room, i); if (o) out.push({ id: i.id, other: o.id, kind: 'twin', text: `${i.name} stands right beside the same piece` }); });
     if (budget != null && spend(room) > budget) out.push({ kind: 'budget', text: `New pieces cost $${spend(room)}, over the $${budget} budget` });
     return out;
   }
@@ -431,8 +437,9 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     const rooms = [...new Set(kept.sort((a, b) => a.at - b.at).map(h => h.r))]; return { can: rooms.filter(furnishable), skip: rooms.filter(r => !furnishable(r)) };
   }
   // "under $1,500" or "budget of 2k" in the request caps what this request may buy.
+  const CAP = /\b(?:under|below|within|less than|up to|at most|max(?:imum)?(?: of)?|no more than|not more than|budget(?: is| of)?|for|spend)\s+(?:about |around )?(\$?)\s?(\d[\d,]*(?:\.\d+)?)(\s?k\b)?(?!\d|\s*(?:cm|mm|m\b|in\b|inch|ft|feet|%|'|"|people|days|nights|hours|person))/i;
   function limitIn(request) {
-    const m = String(request).match(/\b(?:under|below|within|less than|up to|at most|max(?:imum)?(?: of)?|no more than|not more than|budget(?: is| of)?|for|spend)\s+(?:about |around )?(\$?)\s?(\d[\d,]*(?:\.\d+)?)(\s?k\b)?(?!\d|\s*(?:cm|mm|m\b|in\b|inch|ft|feet|%|'|"|people|days|nights|hours|person))/i);
+    const m = String(request).match(CAP);
     if (!m) return null; const v = parseFloat(m[2].replace(/,/g, '')) * (m[3] ? 1000 : 1);
     return m[1] || m[3] || (v >= 50 && !/^for/i.test(m[0])) ? v : null;
   }
@@ -505,74 +512,138 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     });
     return r;
   }
-  // What a request cost. limit: the amount in the sentence, or null.
-  const sums = (before, after, changes, request) => ({ before: spend(before), after: spend(after), bought: changes.reduce((s, c) => s + (c.kind === 'swap' || c.kind === 'add' ? priced(c.to) : 0), 0), limit: limitIn(request) });
+  // What a request cost: what it added to the room's new pieces, so a piece that came and went again counts for nothing, and the rows
+  // add up to it. limit: the amount in the sentence, or null.
+  const sums = (before, after, request) => ({ before: spend(before), after: spend(after), bought: spend(after) - spend(before), limit: limitIn(request) });
   // An answer from /api/ask is not trusted: a piece comes from the page's own catalog by its sku, ids and numbers are checked, locked
-  // pieces and fittings stay out of it, and the room it leads to has to pass check(). Anything else is no answer (null), and nothing moves.
+  // pieces and fittings stay out of it, and the room has to pass check() after every step, because every step is drawn. ask.js has already
+  // turned down, in words, what does not fit; an answer that still holds one bad step is no answer at all (null), and nothing moves.
   // → { status, reply, changes, refused, total, seconds, room }
   function takeAnswer(room, raw, catalog, request) {
-    const text = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n), up = s => s.slice(0, 1).toUpperCase() + s.slice(1), ok = v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4; if (!raw || !Array.isArray(raw.changes) || typeof raw.reply !== 'string' || raw.changes.length > 60) return null;
-    const changes = []; let now = clone(room);
+    const str = v => (typeof v === 'string' ? v : ''), text = (v, n) => str(v).replace(/\s+/g, ' ').trim().slice(0, n), up = s => s.slice(0, 1).toUpperCase() + s.slice(1), ok = v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4; if (!raw || !Array.isArray(raw.changes) || typeof raw.reply !== 'string' || raw.changes.length > 60) return null;
+    const changes = [], fine = () => !check(now, { baseline: room }).length; let now = clone(room), step = 0;
     for (const c of raw.changes) {
-      if (!c || !Number.isInteger(c.step)) return null; const base = { step: c.step, kind: c.kind, id: null, sku: null, reason: text(c.reason, 200), price: 0 }; let ch;
-      if (c.kind === 'wall') { if (!/^#[0-9a-f]{6}$/i.test(c.to)) return null; ch = { ...base, name: up(text(c.name, 40)) || 'New wall colour', from: now.wall, to: c.to }; }
-      else if (c.kind === 'floor') { if (!FLOORS.includes(c.to)) return null; ch = { ...base, name: c.to[0].toUpperCase() + c.to.slice(1), from: now.floor, to: c.to }; }
+      if (!c || !Number.isInteger(c.step) || c.step < step) return null; if (c.step > step && !fine()) return null; step = c.step; // the step before this one is whole now
+      const base = { step, kind: c.kind, id: null, sku: null, reason: text(c.reason, 200), price: 0 }; let ch;
+      if (c.kind === 'wall') { if (!/^#[0-9a-f]{6}$/i.test(str(c.to))) return null; ch = { ...base, name: up(text(c.name, 40)) || 'New wall colour', from: now.wall, to: c.to }; }
+      else if (c.kind === 'floor') { if (!FLOORS.includes(c.to)) return null; ch = { ...base, name: up(c.to), from: now.floor, to: c.to }; }
       else {
-        if (!KINDS.includes(c.kind)) return null; const old = c.kind === 'add' ? null : now.items.find(i => i.id === String(c.from && c.from.id)); if (c.kind !== 'add' && (!old || old.locked || !movable(old))) return null; let to = null;
+        if (!KINDS.includes(c.kind)) return null; const old = c.kind === 'add' ? null : now.items.find(i => c.from && i.id === c.from.id); if (c.kind !== 'add' && (!old || old.locked || !movable(old))) return null; let to = null;
         if (c.kind !== 'remove') {
           if (!c.to || ![c.to.x, c.to.z, c.to.rot].every(ok)) return null; const at = { x: c.to.x, z: c.to.z, rot: c.to.rot };
           if (c.kind === 'move' || c.kind === 'turn') to = { ...old, ...at };
-          else { const p = catalog.find(p => p.sku === c.to.sku), id = String(c.to.id); if (!p || p.type === 'fixture') return null; to = asItem(p, { ...at, id: /^[\w-]{1,40}$/.test(id) && !now.items.some(i => i.id === id) ? id : uid('n') }); if (to.id !== id) return null; } // an id used twice would let one change hide another
+          else { const p = catalog.find(p => p.sku === c.to.sku), id = str(c.to.id); if (!p || p.type === 'fixture' || !/^[\w-]{1,40}$/.test(id) || now.items.some(i => i.id === id)) return null; to = asItem(p, { ...at, id }); } // an id used twice would let one change hide another
         }
         ch = { ...base, id: (to || old).id, sku: (to && to.sku) || null, name: (to || old).name, price: priced(to) - priced(old), from: clone(old), to: clone(to) };
       }
       changes.push(ch); now = landChanges(now, [ch]);
     }
-    if (check(now, { baseline: room }).length) return null; // the last word, before anything moves
-    const refused = (Array.isArray(raw.refused) ? raw.refused : []).filter(r => r && r.why).slice(0, 20).map(r => ({ name: up(text(r.name, 60)), why: text(r.why, 300) }));
-    return { status: !changes.length ? 'none' : refused.length ? 'partly' : 'done', reply: text(raw.reply, 600), changes, refused, total: sums(room, now, changes, request), seconds: ok(raw.seconds) ? Math.round(raw.seconds) : 0, room: now };
-  }
-  // The basic planner lays the whole room out again. This is that room as a list of changes in the same shape as an answer: its new
-  // pieces one at a time, then everything it shifted in one step, then the colours.
-  function planChanges(base, planned) {
-    const r = planned.room, why = planned.why || {}, out = [], open = i => !!i && !i.locked && movable(i), was = id => base.items.find(i => i.id === id), stays = new Set(r.items.map(i => i.id)); let step = 0;
-    const put = (kind, from, to, reason, more) => out.push({ step, kind, id: (to || from).id || null, sku: (to && to.sku) || null, name: (to || from).name, reason, price: priced(to) - priced(from), from: from ? clone(from) : null, to: to ? clone(to) : null, ...more });
-    r.items.filter(i => !was(i.id)).forEach(i => { const old = was(i.replaces); step++; put(open(old) && !stays.has(old.id) ? 'swap' : 'add', open(old) && !stays.has(old.id) ? old : null, i, sentence(why[i.id] || 'Suits the request')); });
-    const taken = new Set(out.map(c => c.from && c.from.id)), left = base.items.filter(i => open(i) && !stays.has(i.id) && !taken.has(i.id)); if (left.length) step++; left.forEach(i => put('remove', i, null, 'There was no free spot for it in the new layout.'));
-    const turned = (a, b) => Math.cos(a.rot - b.rot) < .9995, moved = r.items.filter(i => open(was(i.id)) && (turned(i, was(i.id)) || Math.hypot(i.x - was(i.id).x, i.z - was(i.id).z) > .02)); if (moved.length) step++;
-    moved.forEach(i => put(turned(i, was(i.id)) && Math.hypot(i.x - was(i.id).x, i.z - was(i.id).z) < .3 ? 'turn' : 'move', was(i.id), i, 'Moved to fit the new layout.', { shift: true }));
-    if (r.wall && String(r.wall).toLowerCase() !== String(base.wall).toLowerCase()) { step++; out.push({ step, kind: 'wall', id: null, sku: null, name: 'New wall colour', reason: 'One plain colour behind the pieces.', price: 0, from: base.wall, to: r.wall }); }
-    if (r.floor && r.floor !== base.floor) { step++; out.push({ step, kind: 'floor', id: null, sku: null, name: r.floor[0].toUpperCase() + r.floor.slice(1), reason: 'A floor to go with the walls.', price: 0, from: base.floor, to: r.floor }); }
-    return out;
+    if (!fine()) return null; // the last word, before anything moves
+    const refused = (Array.isArray(raw.refused) ? raw.refused : []).filter(r => r && text(r.why, 300)).slice(0, 20).map(r => ({ name: up(text(r.name, 60)), why: text(r.why, 300) }));
+    return { status: !changes.length ? 'none' : refused.length ? 'partly' : 'done', reply: text(raw.reply, 600), changes, refused, total: sums(room, now, request), seconds: ok(raw.seconds) ? Math.round(raw.seconds) : 0, room: now };
   }
   const sentence = s => s + (/[.!?]$/.test(s) ? '' : '.'), several = (l, and = ' and ') => (l.length > 1 ? l.slice(0, -1).join(', ') + and + l[l.length - 1] : l[0] || '');
-  // One request to the basic planner, answered in the same shape as takeAnswer(). With no amount in the words it spends no more than $1,500.
-  function planAnswer(room, request, catalog) {
-    const cap = limitIn(request), planned = basicPlan(room, request, spend(room) + (cap == null ? 1500 : cap), catalog), nothing = why => ({ status: 'none', reply: 'Nothing has changed. ' + why, changes: [], refused: [], total: sums(room, room, [], request), seconds: 0, room: clone(room) });
-    const changes = planChanges(room, planned), now = landChanges(room, changes); if (check(now, { baseline: room }).length) return nothing('No layout that passed the fit check was found.'); if (!changes.length) return nothing('Every layout tried came out as the room already is.');
-    const of = k => several([...new Set(changes.filter(c => c.kind === k).map(c => `the ${inWords((c.from || c.to).name)}`))]), adds = several([...new Set(changes.filter(c => c.kind === 'add').map(c => (/^[aeiou]/i.test(c.name) ? 'an ' : 'a ') + inWords(c.name)))]), n = changes.filter(c => c.shift).length;
-    const did = [of('swap') && 'swapped ' + of('swap'), adds && 'added ' + adds, of('remove') && 'took out ' + of('remove'), n && `moved ${n} ${n === 1 ? 'piece' : 'pieces'} to fit`].filter(Boolean), up = s => s[0].toUpperCase() + s.slice(1), look = [changes.some(c => c.kind === 'wall') && 'the walls', changes.some(c => c.kind === 'floor') && 'the floor'].filter(Boolean);
-    return { status: 'done', reply: [did.length && up(several(did)) + '.', look.length && `${up(several(look))} ${look.length > 1 || look[0] === 'the walls' ? 'have' : 'has'} a new ${look[0] === 'the floor' ? 'finish' : 'look'}.`].filter(Boolean).join(' '), changes, refused: [], total: sums(room, now, changes, request), seconds: 0, room: now };
+
+  // ---------- the built-in planner: a request without the AI ----------
+  // It does what it can work out from the words and nothing else: swap, add or remove a kind of piece named in them, smaller, bigger or
+  // cheaper, within an amount. One word it does not know, and it changes nothing and says what it can do. planTries() gives examples it handles.
+  const CAN = 'The built-in planner can only swap, add or remove a piece you name, such as a sofa or a rug, choose it smaller, bigger or cheaper, and keep to an amount you give.';
+  const NOUNS = [['coffee tables?', 'coffee table'], ['(?:dining|kitchen) tables?', 'dining table'], ['(?:side|bedside|night) ?(?:tables?|stands?)', 'nightstand'], ['arm ?chairs?', 'armchair'], ['tv stands?|media units?|side ?boards?', 'sideboard'], ['book ?shel(?:f|ves)|book ?cases?|shel(?:f|ves|ving)', 'shelf'], ['sofas?|couch(?:es)?|settees?', 'sofa'], ['chairs?', 'chair', 'armchair'], ['tables?', 'dining table', 'coffee table', 'nightstand'], ['desks?', 'desk'], ['beds?', 'bed'], ['(?:floor )?(?:lamps?|lights?)', 'lamp'], ['rugs?', 'rug'], ['tvs?|televisions?|telly', 'tv'], ['plants?|trees?', 'plant']].map(([re, ...types]) => [new RegExp(`(?<![\\w-])(?:${re})(?![\\w-])`, 'g'), types]);
+  const SIZES = [['smaller', 'smaller|narrower|more compact'], ['bigger', 'bigger|larger|wider'], ['cheaper', 'cheaper|less expensive'], ['smallest', 'smallest|small|little|compact'], ['biggest', 'biggest|largest|big|large|wide'], ['cheapest', 'cheapest|cheap']].map(([k, re]) => [k, new RegExp(`(?<![\\w-])(?:${re})(?![\\w-])`, 'g')]);
+  const VERBS = [['remove', /\b(?:remove|get rid of|take (?:out|away)|throw out)\b/], ['swap', /\b(?:swap|replace|exchange|change|switch)\b/], ['add', /\b(?:add|put|place)\b/], ['get', /\b(?:get|buy|want|need|find|like)\b/g]];
+  const PLAIN = new Set('a an the my our your i im id we us me it its this that these those one ones something some any please can could would you to for with from of in into here and also then out up just old existing current new different other instead room piece spot there at is be another more'.split(' ')), COUNT = { two: 2, three: 3, four: 4, both: 2, 2: 2, 3: 3, 4: 4 };
+  const foot = i => i.w * i.d, metres = v => v.toFixed(2), across = i => `${metres(i.w)} by ${metres(i.d)} m`, cash = n => '$' + Math.round(n).toLocaleString('en-US'), a_ = n => (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n;
+  // One side of a wish: its kind of piece, its size words, a number, and every word left over. `named`: whole names of pieces in the room, set aside before.
+  function readSide(text, named) {
+    let t = ` ${text} `; const out = { types: null, size: [], n: 1, many: false, left: [], id: null, noun: '' };
+    t = t.replace(/@(\d+)/g, (m, k) => { out.id = named[k].id; out.types = [named[k].type]; out.noun = inWords(named[k].name); return ' '; });
+    for (const [k, re] of SIZES) t = t.replace(re, () => { out.size.push(k); return ' '; });
+    for (const [re, types] of NOUNS) t = t.replace(re, m => { if (out.types && String(out.types) !== String(types)) out.two = true; out.types = out.types || types; out.noun = out.noun || m.trim(); if (/s$/.test(m) || /shelves$/.test(m)) out.many = true; return ' # '; });
+    (t.match(/#|[a-z0-9][a-z0-9-]*/g) || []).forEach((w, k, all) => { if (w === '#' || PLAIN.has(w)) return; if (w === 'all' || w === 'every') { out.many = out.all = true; return; } if (COUNT[w] && (all.indexOf('#') < 0 || k < all.indexOf('#'))) { out.n = COUNT[w]; out.many = true; return; } out.left.push(w); });
+    return out;
+  }
+  // The words as a list of wishes, or null when any of them is beyond it.
+  function readWishes(room, request, selected) {
+    let t = ` ${String(request).replace(limitIn(request) == null ? /$^/ : CAP, ' ').toLowerCase().replace(/[’']/g, '').replace(/[@#]/g, ' x ').replace(/\s+/g, ' ')} `; const named = []; // @ and # are its own marks below
+    const safe = k => k.replace(/[^a-z0-9 ]/g, '.'), rn = room.name.toLowerCase().replace(/[’']/g, ''), rooms = [safe(rn), ...(/^kids?\b/.test(rn) ? ['kids? (?:bed)?room'] : /^main bed/.test(rn) ? ['bedroom'] : /living/.test(rn) ? ['living room', 'lounge'] : [])];
+    const whole = room.items.filter(movable).map(i => ({ i, n: inWords(i.name).replace(/[’']/g, '').toLowerCase() })).filter(({ n }) => n && !NOUNS.some(([re]) => n.replace(re, '').trim() === '')).sort((a, b) => b.n.length - a.n.length);
+    whole.forEach(({ i, n }) => { const it = selected && room.items.find(o => o.id === selected && inWords(o.name) === inWords(i.name)) || i; t = t.replace(new RegExp(`(?<![\\w@-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g'), () => { named.push(it); return `@${named.length - 1}`; }); });
+    rooms.forEach(k => { t = t.replace(new RegExp(`(?<![\\w-])(?:(?:in|for|from|to|of) )?(?:(?:the|my|our|this) )?${k}(?![\\w-])`, 'g'), m => (/^(?:the|my|our|this) /.test(m) ? ' the ' : ' ')); });
+    const out = []; let verb = null;
+    for (const part of t.split(/[,;.!?]| and | then | plus /)) {
+      if (!part.trim()) continue; const v = VERBS.find(([, re]) => part.search(re) >= 0), body = (v ? part.replace(v[1], ' ') : part).replace(VERBS[3][1], ' '); const again = /\b(?:another|more(?! compact))\b/.test(body); if (again && v && v[0] === 'remove') return null;
+      const [, a, b] = /^(.*?) (?:for|with|by|to) (.*)$/.exec(body) || [null, body, null], swap = v ? v[0] === 'swap' : verb === 'swap'; let one = readSide(swap ? a : body, named), two = swap && b != null ? readSide(b, named) : null;
+      if (one.two || (two && two.two)) return null; const last = out[out.length - 1];
+      if (!one.types && !v) { if (last && !two && (one.size.length || one.left.length)) { const to = last.to || last.of; to.size.push(...one.size); to.left.push(...one.left); continue; } if (!one.size.length && !one.left.length && !two) continue; return null; } // "and cheaper" belongs to the wish before it
+      const it = !one.types && selected && /\b(?:it|this|that)\b/.test(body) ? room.items.find(i => i.id === selected && movable(i)) : null; if (it) { one.types = [it.type]; one.id = it.id; one.noun = inWords(it.name); } if (!one.types) return null;
+      let kind = v ? v[0] : verb; if (!kind) kind = again || one.size.some(k => /er$/.test(k)) ? 'get' : null; if (!kind) return null; verb = kind; if (kind === 'get') kind = one.size.some(k => /er$/.test(k)) && !again ? 'swap' : 'add';
+      if (two && two.types && !two.types.some(x => one.types.includes(x))) return null; out.push({ kind, of: one, to: two });
+    }
+    out.forEach((w, k) => { if (w.kind === 'swap' && !w.to && !w.of.size.length) { const n = out.slice(k + 1).find(o => o.kind !== 'swap' || o.to); if (n && n.kind === 'swap') w.to = { ...n.to, left: [...n.to.left], size: [...n.to.size] }; } }); // "the sofa and the rug for something smaller"
+    return out.length ? out : null;
+  }
+  // One request answered in the same shape as takeAnswer().
+  function planAnswer(room, request, catalog, selected = null) {
+    const cap = limitIn(request), changes = [], refused = [], has = (c, l) => l.every(w => words(c.name).includes(w)); let now = clone(room), step = 0; const spent = () => spend(now) - spend(room);
+    const nothing = why => ({ status: 'none', reply: 'Nothing has changed. ' + why, changes: [], refused: refused.filter(r => r.why !== why), total: sums(room, room, request), seconds: 0, room: clone(room) }), no = (name, why) => { if (!refused.some(r => r.why === why)) refused.push({ name: name[0].toUpperCase() + name.slice(1), why }); return false; };
+    const wishes = readWishes(room, request, selected); if (!wishes) return nothing(CAN);
+    for (const w of wishes) { // a word that is in no name it could mean is a word it does not know
+      const { of, to } = w, mine = room.items.filter(i => of.types.includes(i.type)), sold = catalog.filter(c => of.types.includes(c.type));
+      if (to ? of.left.length && !mine.some(i => has(i, of.left)) : of.left.length && !(w.kind === 'remove' ? mine : sold).some(c => has(c, of.left))) return nothing(CAN); if (to && to.left.length && !sold.some(c => has(c, to.left))) return nothing(CAN); if ((w.kind === 'remove' || to) && of.size.length) return nothing(CAN);
+    }
+    const put = (kind, from, to, reason) => { const ch = { step: step + 1, kind, id: (to || from).id, sku: (to && to.sku) || null, name: (to || from).name, reason, price: priced(to) - priced(from), from: from ? clone(from) : null, to: to ? clone(to) : null }, r = landChanges(now, [ch]); if (check(r, { baseline: room }).length) return false; step++; changes.push(ch); now = r; return true; };
+    // Which pieces of the catalog the words allow, best first, and the true reason for the first of them. `old`: what smaller, bigger and cheaper are measured against
+    const tv = (c, k) => (c.type === 'tv' ? k : 1), choose = (list, size, old) => { // a TV's size is its width: a deeper foot is not a bigger TV
+      const rule = { smaller: c => c.w <= old.w * tv(c, .97) && c.d <= old.d + .05 && foot(c) < foot(old) * .95, bigger: c => c.w >= old.w * tv(c, 1.03) && c.d >= old.d - .05 && foot(c) > foot(old) * 1.05, cheaper: c => c.price < old.price }, l = list.filter(c => size.every(k => !rule[k] || rule[k](c)));
+      const by = size.includes('smallest') ? (a, b) => foot(a) - foot(b) : size.includes('biggest') ? (a, b) => foot(b) - foot(a) : (a, b) => a.price - b.price; return l.sort((a, b) => by(a, b) || a.price - b.price);
+    };
+    const why = (c, { size, left }, old, sku) => sentence(sku ? `The same piece as the first, at ${cash(c.price)}` : size.includes('smaller') || size.includes('bigger') ? `It is ${across(c)}, and the old one is ${across(old)}` : size.includes('cheaper') ? `It costs ${cash(c.price)}, and the old one cost ${cash(old.price)}` : size.includes('smallest') || size.includes('biggest') ? `At ${across(c)} it is the ${size.includes('smallest') ? 'smallest' : 'biggest'} that fits` : left.length ? `It fits, and its name has the words you used. It costs ${cash(c.price)}` : `At ${cash(c.price)} it is the lowest price that fits`);
+    const over = list => `The lowest price is ${cash(Math.min(...list.map(c => c.price)))}, and ${spent() > 0 ? `${cash(Math.max(0, cap - spent()))} of the ${cash(cap)} you gave is left` : `you gave ${cash(cap)}`}.`, word = t => (t === 'tv' ? 'TV' : t), here = room.name.toLowerCase();
+    for (const { kind, of, to } of wishes) {
+      const want = to || of, size = [...new Set(want.size)], mine = (l = now.items) => l.filter(i => movable(i) && of.types.includes(i.type)), pool = mine().filter(i => !of.left.length || !(to || kind === 'remove') || has(i, of.left)), kindOf = of.types.find(t => pool.some(i => i.type === t)), noun = of.noun.startsWith('table') ? 'table' : word(kindOf || of.types[0]);
+      if (kind !== 'add') {
+        let hit = of.id && pool.some(i => i.id === of.id) ? pool.filter(i => i.id === of.id) : pool.filter(i => i.type === kindOf).sort((a, b) => (b.id === selected) - (a.id === selected) || a.locked - b.locked); if (!hit.length) { no(noun, `There is no ${noun} in the ${here}.`); continue; }
+        if (of.id && of.many === false) hit = hit.slice(0, 1); else if (!of.all && of.n > 1) hit = hit.slice(0, of.n); else if (!of.many) hit = hit.slice(0, 1);
+        let sku = null;
+        for (const it of hit) {
+          const name = inWords(it.name); if (it.locked) { no(it.name, `The ${name} is locked, so it stays.`); continue; }
+          if (kind === 'remove') { put('remove', it, null, 'Taken out, as you asked.') || no(it.name, `The ${name} cannot be taken out here.`); continue; }
+          if (size.includes('cheaper') && !it.sku) { no(it.name, `The ${name} is your own and has no price here, so nothing can be called cheaper.`); continue; }
+          const all = fits(now, it.id, catalog).list.filter(c => has(c, want.left)), l = choose(all, size, it), afford = l.filter(c => cap == null || spent() - priced(it) + c.price <= cap && c.price <= cap), pick = (sku ? afford.filter(c => c.sku === sku) : afford).find(c => put('swap', it, c, why(c, { size, left: want.left }, it, sku)));
+          if (pick) { sku = pick.sku; continue; }
+          no(it.name, l.length && !afford.length ? over(l) : !all.length ? `No other ${word(it.type)} in the catalog fits in its place.` : `No ${word(it.type)} in the catalog is ${several(size.filter(k => /er$/.test(k))) || 'right'} and fits in its place.`);
+        }
+        continue;
+      }
+      if (noun === 'table' && !of.id && !of.left.length) { no(noun, 'Say which kind of table: a coffee table, a dining table or a side table.'); continue; }
+      const type = of.types[0], old = mine().filter(i => i.type === type).sort((a, b) => foot(b) - foot(a))[0], src = of.id && room.items.find(i => i.id === of.id), rel = size.filter(k => /er$/.test(k)); let sku = null;
+      if (rel.length && !old) { no(noun, `There is no ${word(type)} in the ${here} to compare with.`); continue; }
+      const all = choose(catalog.filter(c => c.type === type && has(c, of.left) && (!src || !src.sku || c.sku === src.sku)), size, old);
+      for (let n = 0; n < of.n; n++) {
+        const from = all.filter(c => !sku || c.sku === sku), ok = from.filter(c => cap == null || spent() + c.price <= cap), spot = finder(room, now);
+        const got = ok.find(c => { const at = spot(asItem(c), true); return at && put('add', null, at, why(c, { size, left: of.left }, old, sku)); }); if (got) { sku = got.sku; continue; }
+        no(noun, from.length && !ok.length ? over(from) : `There is no free spot for ${n ? 'another' : a_(word(type))} in the ${here}.`); break;
+      }
+    }
+    if (!changes.length) return nothing(refused.length ? refused[0].why : CAN);
+    const like = c => c.kind + (c.from || c.to).type + c.sku, sets = [...new Set(changes.map(like))].map(k => changes.filter(c => like(c) === k)), all = l => `${l.length} ${word((l[0].from || l[0].to).type).replace(/shelf$/, 'shelve')}s`;
+    const said = sets.map(l => { const [c] = l, one = l.length === 1; return c.kind === 'swap' ? `swapped ${one ? 'the ' + inWords(c.from.name) : all(l)} for the ${inWords(c.name)}` : c.kind === 'add' ? `added ${one ? a_(inWords(c.name)) : all(l)}` : `took out ${one ? 'the ' + inWords(c.name) : all(l)}`; });
+    return { status: refused.length ? 'partly' : 'done', reply: sentence((t => t[0].toUpperCase() + t.slice(1))(several(said))) + (refused.length ? ' The rest could not be done.' : ''), changes, refused, total: sums(room, now, request), seconds: 0, room: now };
+  }
+  // Up to three requests the planner really carries out in this room, each tried before it is offered. `where`: say which room, for a
+  // request made from outside it. `selected`: about that piece.
+  function planTries(room, catalog, { where = false, selected = null } = {}) {
+    const mine = room.items.filter(i => movable(i) && !i.locked), pick = mine.find(i => i.id === selected), has = t => mine.some(i => i.type === t), low = room.name.toLowerCase(), the = `the ${where ? low + ' ' : ''}`, in_ = where ? ` in the ${low}` : '', out = [], used = new Set();
+    const swaps = (ts, k) => ts.filter(has).map(t => [`Swap ${the}${t === 'tv' ? 'TV' : t} for something ${k}`, t]), n = pick && inWords(pick.name);
+    const sets = pick ? [`Swap the ${n} for something smaller`, `Swap the ${n} for something bigger`, `Swap the ${n} for something cheaper`, `Swap the ${n} for another`, `Remove the ${n}`].map(q => [[q]]) : selected ? [] : [swaps(['sofa', 'dining table', 'desk', 'bed'], 'smaller'), [[`Add a lamp${in_}, under $100`]], swaps(['coffee table', 'bed', 'armchair', 'dining table', 'desk', 'shelf'], 'bigger'), [[`Add a plant${in_}`]], [[`Add a rug${in_}`]], has('rug') ? [[`Remove ${the}rug`]] : []];
+    for (const set of sets) { if (out.length === 3) break; const hit = set.find(([q, t]) => !used.has(t) && planAnswer(room, q, catalog, selected).status === 'done'); if (hit) { out.push(hit[0]); if (hit[1]) used.add(hit[1]); } } return out;
   }
 
   // ---------- basic planner, used when Claude can't be reached ----------
-  function basicPlan(base, request, budget, catalog, bold) {
-    const want = wants(request); if (bold) want.add('modern');
-    const r = clone(base), es = edges(r.poly), why = {}, fixed = i => i.locked || i.type === 'fixture';
-    // catalog pieces already in the room stay, and check() counts them. When they alone are over the budget, the answer is to add nothing.
-    const had = spend(base); if (had > budget) return { room: r, issues: [], why, kept: true, title: 'Nothing added', summary: `The catalog pieces already in this room cost $${had}, more than your $${budget} budget. They stay, and nothing was added. Raise the budget to add something.` };
-    let left = budget - had; const loose = r.items.filter(i => !fixed(i)); r.items = r.items.filter(fixed);
-    const rank = ['bed', 'tv', 'sideboard', 'shelf', 'sofa', 'desk', 'dining table', 'rug', 'coffee table', 'armchair', 'nightstand', 'chair', 'lamp', 'plant'];
-    const pick = (type, cap, old) => catalog.filter(c => c.type === type && c.price <= Math.min(left, cap) && (!old || c.w <= old.w * 1.3)).sort((a, b) => match(b, want) - match(a, want) || (bold ? b.price - a.price : a.price - b.price))[0];
-    let pieces = loose.map(i => ({ ...i }));
-    [['sofa', .55], ['rug', .25], ['lamp', .2], ['coffee table', .25], ['armchair', .4], ['desk', .4], ['plant', .1]].forEach(([type, share]) => {
-      const old = pieces.find(i => i.type === type && !i.sku), extra = ['rug', 'lamp', 'plant'].includes(type);
-      if (!old && (!extra || (pieces.some(i => i.type === type) && !(type !== 'rug' && want.has(type === 'lamp' ? 'light' : type))))) return; // one rug is enough, and another lamp or plant only for someone who asks
-      const c = pick(type, budget * share + 1, old); if (!c || (old && !match(c, want))) return;
-      const n = asItem(c); if (old) { n.replaces = old.id; pieces = pieces.filter(i => i !== old); }
-      left -= c.price; pieces.push(n); why[n.id] = old ? `Replaces the ${old.name.toLowerCase()} and suits the request` : `Adds a ${type} within budget`;
-    });
-    const xs = r.poly.map(p => p[0]), zs = r.poly.map(p => p[1]), get = t => r.items.find(i => i.type === t);
+  // Where a piece goes in the room as it stands (r), by simple rules of thumb: a function from a piece to that piece in its spot, or null.
+  // `apart` also keeps it from another of its kind, for a piece that is added to a room that stays as it is.
+  function finder(base, r) {
+    const es = edges(r.poly), xs = r.poly.map(p => p[0]), zs = r.poly.map(p => p[1]), get = t => r.items.find(i => i.type === t);
     const wallGap = i => { const b = [i.x - Math.sin(i.rot) * i.d / 2, i.z - Math.cos(i.rot) * i.d / 2]; return Math.min(...es.map(e => segDist(b, e.a, e.b))); };
     const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), faces = (a, b) => { const l = gap(a, b) || 1; return ((b.x - a.x) * Math.sin(a.rot) + (b.z - a.z) * Math.cos(a.rot)) / l; };
     const ahead = (a, d) => ({ x: a.x + Math.sin(a.rot) * d, z: a.z + Math.cos(a.rot) * d });
@@ -596,16 +667,35 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
         default: return wallGap(i) * 8 + stay;
       }
     };
-    pieces.sort((a, b) => rank.indexOf(a.type) - rank.indexOf(b.type)).forEach(p => {
-      const cand = [], xsz = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], add = c => cand.push([cost(c), c]);
+    return (p, apart) => {
+      const cand = [], xsz = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], kin = apart && ['lamp', 'plant', 'armchair', 'rug'].includes(p.type) ? r.items.filter(i => i.type === p.type) : [], tv = get('tv'), from = get('sofa'), view = apart && tv && from && !['rug', 'coffee table', 'sofa', 'tv', 'sideboard'].includes(p.type);
+      const far = c => (kin.length ? Math.max(0, 1.5 - Math.min(...kin.map(k => gap(k, c)))) * 6 : 0) + (view && segDist([c.x, c.z], [from.x, from.z], [tv.x, tv.z]) < .9 ? 9 : 0), add = c => cand.push([cost(c) + far(c), c]); // nor between the sofa and the TV
       for (let q = 0; q < 4; q++) {
         for (let x = xsz[0]; x <= xsz[1]; x += .15) for (let z = xsz[2]; z <= xsz[3]; z += .15) add({ ...p, x, z, rot: q * Math.PI / 2 });
       }
       es.forEach(e => { for (let t = p.w / 2; t <= e.len - p.w / 2; t += .1) add({ ...p, x: e.a[0] + e.u[0] * t + e.n[0] * (p.d / 2 + .02), z: e.a[1] + e.u[1] * t + e.n[1] * (p.d / 2 + .02), rot: Math.atan2(e.n[0], e.n[1]) }); });
-      cand.sort((a, b) => a[0] - b[0]); let tries = 0;
-      const ok = cand.find(([, c]) => { if (itemIssues(r, c).length) return false; if (tries++ > 40) return true; r.items.push(c); const bad = check(r, { baseline: base }).some(s => s.kind === 'path'); r.items.pop(); return !bad; });
-      if (ok) r.items.push(ok[1]);
+      cand.sort((a, b) => a[0] - b[0]); let tries = 0; const whole = c => { r.items.push(c); const bad = check(r, { baseline: base }).some(s => s.kind === 'path' || (apart && s.kind !== 'budget')); r.items.pop(); return !bad; };
+      const ok = cand.find(([, c]) => { if (itemIssues(r, c).length || (!base.items.some(i => i.id === c.id) && twin(r, c))) return false; if (tries++ > 40) return !apart; return whole(c); }); return ok ? ok[1] : null;
+    };
+  }
+
+  function basicPlan(base, request, budget, catalog, bold) {
+    const want = wants(request); if (bold) want.add('modern');
+    const r = clone(base), why = {}, fixed = i => i.locked || i.type === 'fixture';
+    // catalog pieces already in the room stay, and check() counts them. When they alone are over the budget, the answer is to add nothing.
+    const had = spend(base); if (had > budget) return { room: r, issues: [], why, kept: true, title: 'Nothing added', summary: `The catalog pieces already in this room cost $${had}, more than your $${budget} budget. They stay, and nothing was added. Raise the budget to add something.` };
+    let left = budget - had; const loose = r.items.filter(i => !fixed(i)); r.items = r.items.filter(fixed);
+    const rank = ['bed', 'tv', 'sideboard', 'shelf', 'sofa', 'desk', 'dining table', 'rug', 'coffee table', 'armchair', 'nightstand', 'chair', 'lamp', 'plant'];
+    const pick = (type, cap, old) => catalog.filter(c => c.type === type && c.price <= Math.min(left, cap) && (!old || c.w <= old.w * 1.3)).sort((a, b) => match(b, want) - match(a, want) || (bold ? b.price - a.price : a.price - b.price))[0];
+    let pieces = loose.map(i => ({ ...i }));
+    [['sofa', .55], ['rug', .25], ['lamp', .2], ['coffee table', .25], ['armchair', .4], ['desk', .4], ['plant', .1]].forEach(([type, share]) => {
+      const old = pieces.find(i => i.type === type && !i.sku), extra = ['rug', 'lamp', 'plant'].includes(type);
+      if (!old && (!extra || (pieces.some(i => i.type === type) && !(type !== 'rug' && want.has(type === 'lamp' ? 'light' : type))))) return; // one rug is enough, and another lamp or plant only for someone who asks
+      const c = pick(type, budget * share + 1, old); if (!c || (old && !match(c, want))) return;
+      const n = asItem(c); if (old) { n.replaces = old.id; pieces = pieces.filter(i => i !== old); }
+      left -= c.price; pieces.push(n); why[n.id] = old ? `Replaces the ${old.name.toLowerCase()} and suits the request` : `Adds a ${type} within budget`;
     });
+    const spot = finder(base, r); pieces.sort((a, b) => rank.indexOf(a.type) - rank.indexOf(b.type)).forEach(p => { const at = spot(p); if (at) r.items.push(at); });
     r.wall = want.has('dark') ? (bold ? '#4a3a45' : '#8b6f74') : want.has('light') ? '#f3f0ea' : bold ? '#c98f74' : '#e4d3c3';
     r.floor = want.has('dark') ? 'walnut' : want.has('light') ? 'ash' : 'oak';
     return { room: r, issues: check(r, { baseline: base, budget }), why, title: bold ? 'Bolder version' : 'Simple version', summary: 'Made by the built-in basic planner, using simple placement rules. It may miss what you asked for.' };
@@ -790,5 +880,5 @@ Reply with JSON only, in this shape:
     const mid = Math.max(left + w / 2, Math.min(right - w / 2, x)), above = Math.min(y, y0 + 26) - 16 - h, under = above < top;
     return { x: mid - w / 2, y: Math.max(top, Math.min(bottom - h, under ? y1 + 14 : above)), under, tip: Math.min(w - 22, Math.max(22, x - (mid - w / 2))) };
   }
-  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, mentions, limitIn, landChanges, takeAnswer, planChanges, planAnswer, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
+  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, mentions, limitIn, landChanges, takeAnswer, twin, planAnswer, planTries, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
 });

@@ -15,9 +15,9 @@ import { chromium } from 'playwright-core'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'), Core = createRequire(import.meta.url)('../web/core.js')
 const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : undefined }
 const out = resolve(arg('out') ?? '/tmp/five-runs'), ai = arg('ai'), only = arg('only'); mkdirSync(out, { recursive: true })
-const RUNS = [
-  { floor: 0, room: 'Living room', ask: 'Cosier for movie nights, under $1,500', size: [1440, 900] },
-  { floor: 1, room: 'Main bedroom', ask: 'Calmer colours in the main bedroom', size: [390, 844] },
+const RUNS = [ // off: what is asked with AI off, where the built-in planner carries out only what its words name. The last one it cannot do, and has to say so
+  { floor: 0, room: 'Living room', ask: 'Cosier for movie nights, under $1,500', off: 'Swap the sofa for something smaller, under $1,500', size: [1440, 900] },
+  { floor: 1, room: 'Main bedroom', ask: 'Calmer colours in the main bedroom', off: 'Swap the bed for something bigger', size: [390, 844] },
   { floor: 0, room: 'Kitchen', ask: 'Swap the chairs for black ones', size: [1440, 900] },
   { floor: 0, room: 'Study', ask: 'More light for reading', size: [1440, 900] },
   { floor: 1, room: "Kids' room", ask: 'Make this room cosier, under $1,500', size: [390, 844] },
@@ -51,7 +51,7 @@ for (const [k, run] of RUNS.entries()) {
     await page.locator(`${list} [data-room]`, { hasText: run.room }).click(); await level('room'); await rest(); step('Go into the room', await here()); await shot('room')
     // the request is answered in the room: the wait, the changes landing, the answer, the list, and one undo that puts it all back
     const holds = () => page.evaluate((n) => JSON.stringify(Core.holds(Core.roomsOf(window.__house.house).find((r) => r.name === n))), run.room), before = await holds()
-    t = Date.now(); await page.locator('#orb').click(); await page.locator('#say').fill(run.ask); const about = await text('#scope'); if (about !== run.room) throw new Error(`the request is about ${about}`); await page.locator('#go').click(); await page.waitForTimeout(400); r.waiting = await text('#lrun'); await shot('sent')
+    t = Date.now(); await page.locator('#orb').click(); await page.locator('#say').fill(r.asked = ai ? run.ask : run.off || run.ask); const about = await text('#scope'); if (about !== run.room) throw new Error(`the request is about ${about}`); await page.locator('#go').click(); await page.waitForTimeout(400); r.waiting = await text('#lrun'); await shot('sent')
     await page.waitForFunction(() => document.querySelector('#lampline.fail') || document.querySelector('.lways')?.checkVisibility() || (!document.querySelector('#anscard').hidden && /^(Changed|Nothing)/.test(document.querySelector('#ans-title').textContent)), null, { timeout: 140000 })
     if (await page.locator('#lampline.fail').count()) { r.message = await text('#lrun'); r.by = 'nobody'; throw new Error('no answer: ' + r.message) } await rest(); await shot('answered'); if (await page.locator('[data-ans=sheet]').count()) { await page.locator('[data-ans=sheet]').click(); await page.waitForTimeout(600); await shot('sheet') }
     r.message = await text('#ans-title'); r.answer = await text('#anscard'); r.by = /From the built-in planner/.test(r.answer) ? 'built-in planner' : 'AI'; const was = JSON.parse(before), now = JSON.parse(await holds()), like = (l) => l.map((i) => i.name)
