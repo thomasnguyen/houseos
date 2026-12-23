@@ -43,7 +43,7 @@ async function play(name, viewport, finger, { extra = false, still = false } = {
       const c = await item('Armchair')
       if (finger) { // rest a finger on a piece that is not selected: it lifts, and moves
         const a = await where('Armchair', [.3]), b = await where('Armchair', [.3, -.4, .4]); await down(a); await wait(450); assert.equal(await page.evaluate(() => window.__house.held), true, 'press and hold lifts'); for (let k = 1; k <= 8; k++) { await go([a[0] + (b[0] - a[0]) * k / 8, a[1] + (b[1] - a[1]) * k / 8]); await wait(16) } await up(); await wait(40); await rest(); assert.ok(Math.abs((await item('Armchair')).x - c.x + .4) < .06); await sound(T, 'press and hold moves a piece'); await tap('Armchair'); await wait(300)
-        const h = await page.evaluate(() => document.querySelector('#dock').offsetHeight); assert.ok(h < 844 * .42, `dock ${h}`); await press('#swap'); const both = await page.evaluate(() => innerHeight - document.querySelector('#slot').getBoundingClientRect().top); assert.ok(both < 844 * .5, `the sheet and the dock ${both}`)
+        const h = await page.evaluate(() => document.querySelector('#dock').offsetHeight); assert.ok(h < 844 * .42, `dock ${h}`); await press('#swap'); const both = await page.evaluate(() => innerHeight - document.querySelector('#slot').getBoundingClientRect().top); assert.ok(both < 844 * .42, `the sheet and the dock ${both}`) /* every other sheet: play-dock.mjs */
       } else {
         const tv = await item('TV'), sb = await item('Sideboard'); await drag('Sideboard', -.7, -.5); const tv2 = await item('TV'), sb2 = await item('Sideboard'); assert.ok(Math.hypot(sb2.x - sb.x, sb2.z - sb.z) > .3); assert.ok(Math.hypot(tv2.x - tv.x - sb2.x + sb.x, tv2.z - tv.z - sb2.z + sb.z) < 1e-6); await sound(T, 'the TV goes with its sideboard')
         await page.keyboard.press('Meta+z'); await wait(60); await rest(); same(await item('Sideboard'), sb, 'Cmd-Z'); await page.keyboard.press('Shift+Meta+z'); await wait(60); await rest(); same(await item('TV'), tv2, 'Shift-Cmd-Z'); await page.keyboard.press('Meta+z'); await wait(60); await rest(); await sound(T, 'undo and redo from the keyboard'); await page.keyboard.press('Escape')
@@ -114,21 +114,22 @@ async function built(name, viewport, finger, { file, room, piece, sofa, fixture,
   console.log([name, ...lines].join('\n')); await ctx.close()
 }
 // bench() times the house alone. The glass of the dock, the slot, the chips and the bar is put on by the browser, so here whole frames are counted:
-// a Chrome that does not wait for the screen, the sofa picked, the slot open, the camera turning a little every frame. Then the same with the blur
-// off and with nothing over the house. Five runs of a second and a half each, taken in turn; the middle one is the figure.
+// a Chrome that does not wait for the screen, the sofa picked, the slot open, the camera turning a little every frame. Then the same with the chips
+// and the bar blurred too (as they were first built), with no blur, and with nothing over the house. Five runs of a second and a half each, taken in turn, and every
+// time between two frames counted: the average hides the slow ones. This is not a screen's clock: a screen of 120 Hz shows a frame every 8.3 ms at best.
 async function glass() {
   const fast = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--disable-frame-rate-limit', '--disable-gpu-vsync'] })
   try {
     const page = await fast.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }); await page.goto(url); await page.waitForSelector("canvas[data-settled='1']")
     await page.mouse.click(...await page.evaluate(() => { const h = window.__house; return h.whereIs(window.Core.findRoom(h.house, h.focus.room).room.items.find((i) => i.name === 'Sofa').id, .5) })); await wait(1500)
     assert.equal(await page.locator('#bar').isVisible() && await page.locator('#fitcard').isVisible(), true)
-    const css = { 'all the glass': '', 'quiet chips solid': '.row:not(.cur) .chip { backdrop-filter: none !important }', 'all chips solid': '.chip { backdrop-filter: none !important }', 'chips and bar solid': '.chip, .bar { backdrop-filter: none !important }', 'no blur at all': '* { backdrop-filter: none !important }', 'nothing over the house': '.os, .tags { display: none !important }' }, runs = {}
-    for (let k = 0; k < 5; k++) for (const [name, rule] of Object.entries(css)) (runs[name] ??= []).push(await page.evaluate(async (rule) => {
-      const s = document.head.appendChild(document.createElement('style')), h = window.__house, id = h.focus.room, turn = (ms) => new Promise((ok) => { const t0 = performance.now(), d0 = h.stat.drawn; let n = 0; const go = (t) => { if (performance.now() - t0 > ms) return ok([(performance.now() - t0) / n, n, h.stat.drawn - d0]); n++; h.view.az += .5; h.level(id, 1); requestAnimationFrame(go) }; requestAnimationFrame(go) })
+    const css = { 'as it is': '', 'the chips and the bar blurred too': '.chip { backdrop-filter: blur(10px) } .cur .chip { backdrop-filter: blur(18px) saturate(1.3) } .bar { backdrop-filter: blur(26px) saturate(1.35) }', 'no blur at all': '* { backdrop-filter: none !important }', 'nothing over the house': '.os, #tags, .tags { display: none !important }' }, runs = {}
+    for (let k = 0; k < 5; k++) for (const [name, rule] of Object.entries(css)) (runs[name] ??= []).push(...await page.evaluate(async (rule) => {
+      const s = document.head.appendChild(document.createElement('style')), h = window.__house, id = h.focus.room, turn = (ms) => new Promise((ok) => { const t0 = performance.now(), gaps = []; let last = t0; const go = () => { const t = performance.now(); gaps.push(t - last); last = t; if (t - t0 > ms) return ok(gaps.slice(1)); h.view.az += .5; h.level(id, 1); requestAnimationFrame(go) }; requestAnimationFrame(go) })
       s.textContent = rule; await turn(300); const r = await turn(1500); s.remove(); return r
     }, rule))
     const px = await page.evaluate(() => { const c = window.__house.renderer.domElement; return `${c.width}x${c.height}` })
-    for (const [name, r] of Object.entries(runs)) { r.sort((a, b) => a[0] - b[0]); console.log(`whole frames at ${px}, ${name}: ${r[2][0].toFixed(2)} ms (${r.map((x) => x[0].toFixed(2)).join(', ')}), ${r[2][2]} drawn in ${r[2][1]}`) }
+    for (const [name, r] of Object.entries(runs)) { r.sort((a, b) => a - b); const q = (f) => r[Math.floor((r.length - 1) * f)].toFixed(2); console.log(`whole frames at ${px}, no screen's clock, ${name}: average ${(r.reduce((s, x) => s + x, 0) / r.length).toFixed(2)}, median ${q(.5)}, 95th percentile ${q(.95)} ms, ${(r.filter((x) => x > 8.3).length / r.length * 100).toFixed(1)}% over 8.3 ms, of ${r.length}`) }
   } finally { await fast.close() }
 }
 try {

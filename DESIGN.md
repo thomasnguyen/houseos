@@ -53,16 +53,16 @@ piece that is new from the catalog. Room dots carry that room's real light colou
   --night: #08090e;                        /* page background behind the canvas */
   --ink: #f4ead9;                          /* text, and the send button's fill */
   --ink-2: rgba(244, 234, 217, .66);       /* secondary text */
-  --ink-3: rgba(244, 234, 217, .52);       /* captions, units, quotes. Never for a word over the scene's lit parts */
+  --ink-3: rgba(244, 234, 217, .62);       /* captions, units, quotes. Never for a word over the scene's lit parts */
   /* keyboard focus: outline 2px solid var(--ink), offset 2px. Never --lamp: amber means new from the catalog */
   --raise: rgba(244, 234, 217, .06);       /* hover and current row */
   --raise-2: rgba(244, 234, 217, .10);     /* pill buttons on glass; hover of a dock button */
   --line: rgba(244, 234, 217, .10);        /* the only rule colour */
   --surface: rgba(244, 234, 217, .11);     /* composer fill; .15 when focused */
   --glass: rgba(13, 14, 22, .72);          /* the dock and the slot's card, over blur(26px) saturate(1.35) */
-  --glass-2: rgba(13, 14, 22, .82);        /* the bar on a piece: it sits on lit floor */
-  --glass-chip: rgba(13, 14, 22, .64);     /* a room chip, over blur(18px) saturate(1.3); a chip of another floor: .4, blur(10px) */
-  --glass-solid: rgba(16, 17, 26, .95);    /* a menu over the dock: nothing shows through its words */
+  --glass-2: rgba(13, 14, 22, .92);        /* the bar on a piece: it sits on lit floor. No blur */
+  --glass-chip: rgba(13, 14, 22, .84);     /* a room chip. No blur: it made frames late. A chip of another floor, and the plate behind a floor's name: .74 */
+  --glass-solid: rgba(16, 17, 26, .985);   /* a menu over the dock: nothing shows through its words */
   --well: rgba(244, 234, 217, .07);        /* inside glass: a step of the path, a hover or current row */
   --lamp: #ffb456;                         /* NEW from the catalog. Nothing else */
   --no: #ff6b5e;                           /* a piece that cannot go there, an error line */
@@ -522,7 +522,7 @@ dimmed room and the text steps. The build sequence is replaced by a 220 ms fade 
 - Check the travel against `docs/design/pictures/A-travel-strip.jpg`: frames read left to right, of house → floor →
   room → back → back, filmed from the variant with `node .design/variants/direction/kit/film.mjs <url> <out.jpg>`.
   The opening is `A-opening-strip.jpg` (the variant with `?open`): dark house, lights from the top floor down, rest.
-  The floor above lifts out like a lid, the other rooms' lamps drop early, the title in the rail changes at the
+  The floor above lifts out like a lid, the other rooms' lamps drop early, the path in the dock changes at the
   start. `A-moving-vs-settled.jpg` shows one view while turning and at rest: the pools must match.
 - Replay the stranded-floor case: go into a floor, press Escape, drag 60 ms later. Both floors must end down.
 - Measure frame time with `__kit.bench()` (batches that end in a pixel read), never with `gl.finish()`.

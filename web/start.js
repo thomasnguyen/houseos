@@ -13,19 +13,20 @@ function kept() {
 // show(house, view): make this the house the page is about. draw(still): draw the page; still: the camera is about to be placed anyway.
 // house(), view(): what is in view now.
 export function createStart({ draw, show, house, view }) {
-  const sets = { sample: null, mine: null }; let at = 'sample', mode = '', saved = true, notes = [], caption = '', refused = null, staged = false, going = '', build = null, wantSkip = false, making = '', tools = null, open3d; const ready = new Promise((ok) => { open3d = ok; });
+  const sets = { sample: null, mine: null }; let at = 'sample', mode = '', saved = true, notes = [], caption = '', refused = null, staged = false, going = '', coming = null, build = null, wantSkip = false, making = '', tools = null, open3d; const ready = new Promise((ok) => { open3d = ok; });
   const say = (t) => { if (t !== caption) { caption = t; const c = $('#caption'); if (c) c.textContent = t; } };
   const cls = () => { body.classList.toggle('step', mode === 'step'); body.classList.toggle('building', mode === 'load' || mode === 'build'); body.classList.toggle('away', !!mode); };
 
   // ---------- what home.js draws, plus this ----------
   function paint() {
     const mine = sets.mine, cur = going || at; for (const b of document.querySelectorAll('#menu [role="menuitemradio"]')) b.setAttribute('aria-checked', String(cur === (b.dataset.start === 'mine' ? 'mine' : 'sample')));
-    $('#mine-name').textContent = mine ? short(C.houseTitle(mine.house)) : 'Your own scan'; $('#mine-name').title = mine ? C.houseTitle(mine.house) : ''; $('#mine-line').textContent = mine ? 'The scan you opened, as it was measured' : 'Start from a scan of your home';
+    $('#mine-name').textContent = mine ? short(C.houseTitle(mine.house)) : 'Your own scan'; $('#mine-name').title = mine ? C.houseTitle(mine.house) : ''; $('#mine-line').textContent = mine ? 'The scan you opened: ' + many(mine.house) : 'Start from a scan of your home'; $('#sample-line').textContent = 'The dressed showroom: ' + many(sets.sample.house);
     $('#menu [data-start="mine"] > svg:last-child').style.display = mine ? 'none' : ''; $('#another').hidden = !mine;
     $('#start-title').textContent = body.classList.contains('dropping') ? 'Drop it' : 'Your house'; $('#start-sub').textContent = refused ? 'Nothing was opened' : 'Start from a scan of your home';
     { const x = $('#start-x'), back = at === 'mine' ? 'Back to ' + name() : 'Back to the sample house'; x.dataset.start = at === 'mine' ? 'mine' : 'sample-house'; x.title = back + '  Esc'; x.setAttribute('aria-label', back); }
     $('#ways').hidden = !!refused; $('#oops').hidden = !refused; cls();
   }
+  const some = (n, w) => `${NUM[n] || n} ${w}${n === 1 ? '' : 's'}`, many = (h) => `${some(h.floors.length, 'floor')}, ${some(C.roomsOf(h).length, 'room')}`;
   const name = () => (at === 'mine' ? C.houseTitle(house()) : 'Sample house');
 
   // The chips come back under a mouse that is only resting there. Until it moves, that is not pointing at a room.
@@ -39,10 +40,10 @@ export function createStart({ draw, show, house, view }) {
   const clean = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
   function step(why = null) {
     clean(); mode = 'step'; staged = false; refused = why; notes = []; const v = view(); if (v && v.focus.level !== 'house') v.focusHouse(); else draw(); dim(.4);
-    import('./build.js').catch(() => {}); if (why) $('#other').focus({ preventScroll: true });
+    import('./build.js').catch(() => {}); (why ? $('#other') : $('#ways button')).focus({ preventScroll: true }); // the card has the keyboard
   }
-  function leave() { mode = ''; rest(); refused = null; draw(); dim(1); }
-  function refuse(why, file) {
+  function leave() { const had = $('#startcard').contains(document.activeElement); mode = ''; rest(); refused = null; draw(); dim(1); if (had) $('#which')?.focus({ preventScroll: true }); }
+  function refuse(why, file) { coming = null;
     const o = $('#oops'), size = file ? (file.size < 1e6 ? `${Math.max(1, Math.round(file.size / 1e3))} KB` : `${Math.round(file.size / 1e6)} MB`) : '', safe = at === 'mine' ? 'your house is untouched' : 'the sample house is untouched';
     o.querySelector('b').textContent = why.head; o.querySelector('span').textContent = why.body; o.querySelector('small').textContent = [file && file.name, size, safe].filter(Boolean).join(' · '); step(why);
   }
@@ -72,7 +73,7 @@ export function createStart({ draw, show, house, view }) {
     const old = view(), c = v.renderer.domElement; v.wake(); c.style.opacity = '0'; await Promise.race([v.settled(), tick(4000)]); c.style.opacity = ''; if (old) old.renderer.domElement.after(c); await fade(v); swap(to, h, v);
   }
   async function open({ house: h, notes: said }, { file, live = false } = {}) {
-    mode = 'load'; staged = live; refused = null; notes = []; wantSkip = false; making = C.houseTitle(h); caption = live ? 'Sample scan playing' : 'Reading the scan'; draw();
+    mode = 'load'; coming = h; staged = live; refused = null; notes = []; wantSkip = false; making = C.houseTitle(h); caption = live ? 'Sample scan playing' : 'Reading the scan'; draw();
     tools ??= await ready; if (!tools) { keep(h); if (!saved) return refuse(C.refusal('draw'), file); location.href = 'workbench.html?house=mine&tab=arrange'; return; } // no 3D on this device: the plan view takes it from here
     let v, veil; const former = sets.mine && sets.mine.view, old = view(), oldC = old.renderer.domElement;
     try {
@@ -89,7 +90,7 @@ export function createStart({ draw, show, house, view }) {
       }
     } catch (e) { console.warn(e); build = null; veil?.remove(); oldC.getAnimations().forEach((a) => a.cancel()); if (v && v !== view()) v.destroy(); if (view() === v) location.reload(); return refuse(C.refusal('draw'), file); }
     build = null; if (former && former !== v) former.destroy(); keep(h); notes = saved ? said : [...said, "This browser couldn't keep this scan. It lasts until you close the page."];
-    mode = ''; staged = false; rest(); draw(); // the slot comes in, and the camera makes room for it
+    mode = ''; coming = null; staged = false; rest(); draw(); // the chips and the card come in. The camera has kept their room free since the first frame of the build
     if (notes.length) addEventListener('click', () => { notes = []; draw(); }, { once: true }); // on click, not on press: nothing may move under a finger
   }
   function skip() { wantSkip = true; build?.skip(); }
@@ -124,13 +125,13 @@ export function createStart({ draw, show, house, view }) {
 
   return {
     paint, leave, get mode() { return mode; }, get making() { return making; }, get caption() { return caption; }, get staged() { return staged; }, short: () => short(name()),
-    get at() { return at; }, get busy() { return !!mode || !!going; }, get resting() { return resting; }, get own() { return at === 'mine'; }, name,
+    get at() { return at; }, get busy() { return !!mode || !!going; }, get resting() { return resting; }, get own() { return at === 'mine'; }, name, get coming() { return coming; }, // coming: the house a build is on its way to
     // which house the page opens on: the one the address names (coming back from the workbench), else the one that was in view
     first(sample) {
       const want = new URLSearchParams(location.hash.slice(1)).get('house') || store(() => localStorage.getItem(SEEN)), mine = kept(); sets.sample = { house: sample, view: null }; if (mine) sets.mine = { house: mine, view: null };
       if (mine && want === 'mine') at = 'mine'; seen(); return sets[at].house;
     },
-    counts(scan) { const h = C.load(scan), f = h.floors.length; $('#scan-line').textContent = `The sample house as it was measured: ${NUM[f] || f} floors, ${C.roomsOf(h).length} rooms, nothing added.`; $('#file-line').textContent = `A .json file from the ${C.NAME} scanner or Apple RoomPlan.`; },
+    counts(scan) { $('#scan-line').textContent = `The sample house as it was measured: ${many(C.load(scan))}, nothing added.`; $('#file-line').textContent = `A .json file from the ${C.NAME} scanner or Apple RoomPlan.`; },
     told: () => (mode || going ? '' : notes.join(' ')), // what a scan had to say, until the next click
     stage(v, make) { tools = { make }; sets[at].view = v; open3d(tools); if (mode === 'step' || mode === 'load') dim(.4); },
     failed() { open3d(null); }, // no 3D here

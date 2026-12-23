@@ -2,10 +2,11 @@
 //   node tools/shoot.mjs --out <dir> [--only name,name] [--size 390x844,1440x900]
 // Steps: {click}, {hover}, {key}, {type: text into what has the focus}, {fill:[sel,text]}, {upload:[sel,file]}, {drag:[x1,y1,x2,y2,ms]},
 // {waitFor}, {wait: ms}, {eval}, {shot: suffix}. "under": this step only in a window no wider than this.
-// "sizes" instead of "size": the same shot at each of them, saved as <name>-<size>.png (the names of docs/design/pictures/14-b-*).
+// "sizes" instead of "size": the same shot at each of them, saved as <name>-<size>.png (docs/design/pictures/14-b-* have the same names, as .jpg).
 // "reduced": the visitor asked for less motion.
 // In the showroom, by the name or sku of a piece: {pick: name} taps it, {carry: [name, dx, dz, ms]} drags it that many metres and
 // lets go; {carry: [..., "hold"]} keeps it in the hand.
+// "no3d": a browser that cannot draw the house.
 // "block": a pattern of addresses that fail to load, for pictures of what happens then.
 // "film": seconds → also saves <name>-strip.jpg, frames read left to right, for anything that moves. "play": steps that run while the film does. "clip": [x, y, w, h], the part of the page to film. "every": n → every nth frame, six across, for a move that is over in a moment.
 import { spawn, execFileSync } from 'node:child_process'
@@ -37,6 +38,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1 })
     page.on('pageerror', (e) => bad.push(`${s.name}: ${e.message}`))
     if (s.reduced) await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (s.no3d) await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a) } })
     if (s.block) await page.route(new RegExp(s.block), (r) => r.abort()) // a file that never arrives
     try {
       await page.goto(base + s.path, { waitUntil: 'load' })

@@ -69,5 +69,6 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `tools/five-runs.mjs` | Goes through the whole app five times from a fresh start, for `docs/runs.md`. Free unless you pass `--ai` |
 | `tools/try-ai.mjs` | Tries models on 12 requests, writes `docs/ai-results.md` |
 | `ios/` | LiDAR scanner |
+| `tools/play-dock.mjs` | Plays the interface: sheets, floors, the menu, a refused swap, a scan's build, the page with no 3D |
 | `tools/play-arrange.mjs` | Plays the showroom with a mouse and a finger: move, turn, undo, swap, and checks the total |
 | `test/` | `npm test`; browser tests are explained in `HANDOFF.md` |

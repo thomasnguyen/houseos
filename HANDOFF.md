@@ -56,36 +56,61 @@ a sheet under 1024 px; and a bar on the picked piece with Turn, Lock, Swap.
 - `Core.barSpot` places the bar, `Core.rowsShown` picks the rows of chips. Both have tests.
 - The camera keeps clear what `inset()` in `dock.js` says: `B` (chips and dock) below, the card at the right. `B` is held through the start step and the build.
 
-**Measured on 22 December, this Mac, 2880x1800, Chrome** (`node tools/play-arrange.mjs --only none --bench`):
+**Measured on 22 December, this Mac, 2880x1800, Chrome:**
 
-| What | Time a frame |
+| What | Figure |
 |---|---|
-| The house alone (WebGL): orbiting the room / dragging a piece / orbiting the house | 3.67 / 4.24 / 2.67 ms |
-| The whole frame, glass included: orbiting with the sofa picked, the bar on it and the card open | 4.46 ms (five runs, 4.21 to 4.63) |
-| The same with no blur / with nothing over the house | 3.99 / 3.98 ms |
-| Frames drawn in a second at rest (house; room with the card open; sofa picked with the bar; phone sheet open, emulated) | 0 |
+| The house alone (WebGL), a frame: orbiting the room / dragging a piece / orbiting the house | 3.63 / 4.29 / 2.74 ms |
+| 18 room travels on the real 120 Hz screen: frames later than 12.5 ms, travel and settling together | 0 of 2,800; main 2 of 2,798. As first built, 26 |
+| First visit / later visit, house on screen | 1137 / 185 ms |
 
-The budget is 8.3 ms, so all the blur stays. The whole-frame figure counts frames of a Chrome that does not wait for the screen. Not measured on a real phone.
+**Whole frames with the interface**, sofa picked, bar and card open, camera turning. **This clock is Chrome with no screen to wait for** (`--only none --bench`),
+so the shares below are not dropped frames; the line above is a screen's clock.
+
+| | Median | 95th percentile | Over 8.3 ms |
+|---|---|---|---|
+| As it is (only the dock, the card, the phone's pill and the room tags blur) | 4.00 ms | 8.60 ms | 7.9% |
+| Chips and bar blurred too, as first built | 3.90 ms | 9.80 ms | 17.4% |
+| No blur at all | 3.80 ms | 5.00 ms | 0.3% |
+
+Side by side with main, 14 turns each: 10.1% over against main's 9.6%, median 4.00 both. Single turns ran from 2% to 18%, so that is no measurable difference.
+The blur that is left is why the share is not near zero. Not measured on a real phone.
+
+**The sheet and the dock, share of the window (emulated):** the lists and the catalogs 42.0% at most at 390x844, 360x740 and 768x1024 (the old panel's limit, asserted).
+At 375x667 they take 46.2%: less would cut the catalog's cards. The start step is not held to it: 45.6% at 390x844, 50.8% at 360x740, because it shows three ways in.
+
+**Text contrast**, measured against the brightest pixels behind it in every room and floor of the sample house (`?floors=all`) at the five widths: 4.69:1 or better.
+
+**The second list of fixes (critics, 22 December).** Items 1 to 4 and 21 are done, and so are 5 to 20; none is left open. Item 5 is a note, below.
 
 **Different from the spec, and why**
 
-- **A phone on its side** (600 to 1023 px wide, up to 560 high): besides one row of chips, the dock stays one row and the card stays at the right. As a sheet it hid the house.
-  At house level that one row holds the floors' names.
-- **Menus are 98.5 percent solid**, not 95: they cannot blur what is behind them (they sit in the dock, which has a blur of its own) and the chips showed through.
-- **A house of four floors or more:** the stack never grows taller than three or four slabs did (the spec's 48/n spilled out of the dock on a phone).
-- **On a phone** the names of the floors share one column as wide as the longest (up to 110 px). A fixed piece shows its name and sentence in the bar, not a lone ✕.
-- **The start step with your own scan in view** goes back to that scan, not to the sample house.
+- **No blur on the chips and the bar.** Given up in the spec's order, because frames came late while the picture settled. Their fills are more solid instead
+  (chips 84 and 74 percent, bar 92), and a floor's name has a dark plate, not a shadow: a shadow alone could not be read over a lit floor.
+- **With no 3D, a route is gone:** main offered the composer and "Your own scan" there. Now there is only "Open the plan view", as section 7h asks. The name is not a button there.
+- **On a phone the list has no "Whole house" footer**: the pill at the top says the same sum and "Sample prices". On a short phone the catalog's pictures are flatter.
+- **More than three floors:** to a finger the stack opens a list of all floors; with a mouse each slab answers only on its own step. The stack never grows taller than three or four slabs did.
+  On phones of 370 px and less it shows only for such a house.
+- **Long names:** a floor's name takes two lines beside its chips (column 100 px, not 92). When the last step of the path would be cut, the floor step goes. A step before the last is cut only past 220 px (180 on a phone).
+- **The house menu counts floors and rooms** from the house, and no longer says a scan is "as it was measured", which stopped being true after a swap.
+- **During the build** the camera already keeps the finished page's room free, so it moves once. The card's place stays empty until the end.
+- **A row for two of the same piece** goes to the next one with each click, also after the first was let go.
+- **A phone on its side** (600 to 1023 px wide, up to 560 high): one row of chips, the dock one row, the card at the right. As a sheet it hid the house. At house level that row holds the floors' names.
+- **Menus are 98.5 percent solid**, not 95: they sit in the dock, which has a blur of its own, so they cannot blur what is behind them.
+- **On a phone** the floors' names share one column as wide as the longest (up to 110 px). A fixed piece shows its name and sentence in the bar, not a lone ✕.
+- **The start step with your own scan in view** goes back to that scan, not to the sample house. A staged phone scan keeps its "Sample" tag in the dock.
 - **A room makeovers skip** keeps its composer: it says "Makeovers skip this room." and Send does nothing.
-- **During the build** the card's strip is given back, so the house is centred; the camera eases over when the card arrives. A staged phone scan keeps its "Sample" tag in the dock.
 - "Already here" counts your pieces and adds "· n added" for lights we put in.
+- The camera's free rectangle makes the house about 23% smaller in the frame than before this brief. That is what the chosen picture shows.
 
 **Not built:** the ask cards of section 7g (brief 07). Sending still opens the workbench with the words filled in.
 
-**Not checked:** a real phone (all phone figures and pictures are emulated), Safari and Firefox, a screen reader. The refused swap in `tools/shots.json` is forced by a stub, because
-`Core.fits` hides pieces that would be refused. On a 667 px wide phone on its side a long room name is cut in the path (its chip shows it whole).
+**Not checked:** a real phone (all phone figures and pictures are emulated), Safari and Firefox, a screen reader. On a 667 px wide phone on its side a long room name is cut in the path (its chip shows it whole).
 
-**Tools.** The played runs read the new homes and assert what they did before, plus: the bar shows during the 0-frame check, and the sheet with the dock stays under half a phone.
-`tools/shots.json`: `sizes` takes one shot at several sizes, named like `docs/design/pictures/14-b-*`; `shoot.mjs --size 390x844` limits them. `test/long-house.json` is a made-up house of five floors, one with eleven rooms.
+**Tools.** `tools/play-dock.mjs` (new, about 45 s) plays what the critics found: every sheet opened three times, the 1024 crossing, a really refused swap (your own sofa, put back after the new one
+was moved), one camera move in a build, every floor and room of a five-floor house, the keyboard, the page with no 3D. `play-arrange.mjs` asserts 42% for the catalog again, and its `--bench` gives the shares above.
+`tools/shots.json`: `sizes` takes one shot at several sizes, named like `docs/design/pictures/14-b-*` (those are JPEG now, 7.9 MB); `shoot.mjs --size 390x844` limits them; `no3d` is a browser that cannot draw the house.
+`test/long-house.json` is a made-up house of five floors, one with eleven rooms, with long names.
 
 ## House file
 

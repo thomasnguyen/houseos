@@ -5,13 +5,14 @@
 <title>HouseOS</title>
 <link rel="icon" href="data:,">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%230d0e16'/%3E%3Cpath d='M4.4 9.4 10 4.6l5.6 4.8v5.4a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1z' fill='none' stroke='%23f4ead9' stroke-width='1.5' stroke-linejoin='round'/%3E%3Crect x='7.2' y='11.8' width='5.6' height='1.7' rx='.85' fill='%23ffb456'/%3E%3C/svg%3E">
 <link rel="modulepreload" href="dock.js"><link rel="modulepreload" href="house.js"><link rel="modulepreload" href="/vendor/three/build/three.module.min.js"><link rel="modulepreload" href="/vendor/three/examples/jsm/loaders/GLTFLoader.js">
 <style>
   :root {
-    --night: #08090e; --ink: #f4ead9; --ink-2: rgba(244, 234, 217, .66); --ink-3: rgba(244, 234, 217, .52);
+    --night: #08090e; --ink: #f4ead9; --ink-2: rgba(244, 234, 217, .66); --ink-3: rgba(244, 234, 217, .62);
     --raise: rgba(244, 234, 217, .06); --raise-2: rgba(244, 234, 217, .1); --line: rgba(244, 234, 217, .1);
     --surface: rgba(244, 234, 217, .11); --lamp: #ffb456; --no: #ff6b5e;
-    --glass: rgba(13, 14, 22, .72); --glass-2: rgba(13, 14, 22, .82); --glass-chip: rgba(13, 14, 22, .64); --glass-quiet: rgba(13, 14, 22, .4); --glass-solid: rgba(16, 17, 26, .985); --well: rgba(244, 234, 217, .07); --edge: rgba(244, 234, 217, .1); /* glass over the house: the dock and the slot, the bar, a chip, a chip of another floor, a menu; inside glass; its hairline */
+    --glass: rgba(13, 14, 22, .72); --glass-2: rgba(13, 14, 22, .92); --glass-chip: rgba(13, 14, 22, .84); --glass-quiet: rgba(13, 14, 22, .74); --glass-solid: rgba(16, 17, 26, .985); --well: rgba(244, 234, 217, .07); --edge: rgba(244, 234, 217, .1); /* glass over the house: the dock and the slot, the bar, a chip, a chip of another floor, a menu; inside glass; its hairline. Only the dock, the slot, the pill and the tags in the house blur what is behind them: every more blur made frames late */
     --font: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
     --r-s: 10px; --r-m: 16px; --r-l: 22px; --r-pill: 99px;
     --ease-glide: cubic-bezier(0.16, 1, 0.3, 1); --ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1.18); --ease-snap: cubic-bezier(0.34, 1.56, 0.64, 1); --ease-travel: cubic-bezier(0.45, 0, 0.15, 1);
@@ -26,8 +27,8 @@
 
   /* tags that live in the scene */
   #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-  .tag { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-glide); white-space: nowrap; }
-  .tag.on { opacity: 1; pointer-events: auto; }
+  .tag { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-glide), visibility var(--dur-base); white-space: nowrap; }
+  .tag.on { opacity: 1; pointer-events: auto; } .tag:not(.on) { visibility: hidden; } /* and out of the keyboard's way */
   .tag-room { margin: -12px 0 0 0; translate: -50% 0; padding: 3px 9px; border-radius: var(--r-pill); background: rgba(12, 13, 20, .62); font-size: 12px; font-weight: 600; color: var(--ink); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .tag-room:hover { background: rgba(12, 13, 20, .86); }
   .dot { flex: none; border-radius: 50%; background: var(--c); }
@@ -35,7 +36,7 @@
   /* ---------- HouseOS: five things over the house (docs/design/14-ui.md). Back to front: the bar on a piece, the chips and the dock, the slot, menus, the mark. ---------- */
   .tag-floor { display: none; } /* the rows of chips name the floors */
   .tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-  .os { position: fixed; inset: 0; pointer-events: none; font-size: 13px; line-height: 1.35; }
+  .os { position: fixed; z-index: 1; inset: 0; pointer-events: none; font-size: 13px; line-height: 1.35; }
   .os svg { width: 18px; height: 18px; flex: none; }
   .os .new { color: var(--lamp); font-style: normal; font-variant-numeric: tabular-nums; }
   .os [hidden] { display: none !important; }
@@ -47,7 +48,8 @@
   .x { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: var(--ink-3); flex: none; transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); } .os .x svg { width: 15px; height: 15px; } .x:hover { background: var(--raise-2); color: var(--ink); }
 
   .mark { position: absolute; z-index: 3; left: 22px; top: 18px; pointer-events: auto; display: flex; align-items: center; gap: 8px; font-size: 15px; letter-spacing: -.01em; } .os .mark svg { width: 20px; height: 20px; }
-  .mark b { font-weight: 650; } .mark i { font-style: normal; font-weight: 400; color: var(--ink-2); }
+  .mark b { font-weight: 650; } .mark i { font-style: normal; font-weight: 400; color: rgba(244, 234, 217, .78); }
+  .mark::before { content: ""; position: absolute; z-index: -1; inset: -16px -26px; background: radial-gradient(closest-side, rgba(8, 9, 14, .8) 40%, transparent); pointer-events: none; } /* the night's own colour: seen only when a lit room comes up behind the name */
   .wait { position: absolute; left: 0; right: 0; bottom: 44px; margin: 0; text-align: center; color: var(--ink-2); }
   .sums { display: none; }
 
@@ -59,8 +61,8 @@
   /* where you are: the floor stack, then house, floor, room, piece. Every step but the last is a button, and looks like one */
   .nav { gap: 6px; width: 548px; padding: 0 10px 0 6px; } /* one width at every level: the composer never moves */
   .stack { --step: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 46px; height: 48px; }
-  .slab { display: block; width: 40px; height: calc(var(--step) + 3px); margin: -1.5px 0; border-radius: 6px; transition: transform var(--dur-base) var(--ease-glide); }
-  .stack .slab svg { display: block; width: 40px; height: 19px; margin-top: calc((var(--step) - 16px) / 2); overflow: visible; }
+  .slab { position: relative; display: block; width: 40px; height: var(--step); border-radius: 6px; transition: transform var(--dur-base) var(--ease-glide); }
+  .stack .slab svg { position: absolute; left: 0; top: calc((var(--step) - 19px) / 2); width: 40px; height: 19px; overflow: visible; pointer-events: none; } /* drawn over its neighbours, pressed only on its own step */
   .slab path { fill: rgba(244, 234, 217, .05); stroke: rgba(244, 234, 217, .42); stroke-width: 1.2; stroke-linejoin: round; transition: fill var(--dur-base) var(--ease-glide), stroke var(--dur-base) var(--ease-glide); }
   .all .slab path { fill: rgba(244, 234, 217, .3); stroke: rgba(244, 234, 217, .8); }
   .slab.lit path { fill: var(--ink); stroke: var(--ink); filter: drop-shadow(0 0 5px rgba(244, 234, 217, .5)); }
@@ -77,7 +79,7 @@
   .which { position: relative; display: grid; place-items: center; width: 26px; height: 32px; border-radius: 0 11px 11px 0; border-left: 1px solid var(--line); color: var(--ink-2); transition: background var(--dur-quick) var(--ease-glide), color var(--dur-quick) var(--ease-glide); } .os .which svg { width: 16px; height: 16px; } .which[aria-expanded="true"] { background: rgba(244, 234, 217, .16); color: var(--ink); }
   .first .to { border-radius: 11px 0 0 11px; }
   .fold .first .to { padding: 0 7px; } .fold .first .to .t { display: none; } .fold .first .to svg { display: block; } /* the house is its glyph when the path needs the room */
-  .meta { flex: none; margin-left: 5px; padding-left: 12px; border-left: 1px solid var(--line); color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; } .nometa .meta { display: none; } .meta.live { min-width: 162px; color: var(--ink-2); }
+  .meta { flex: none; margin-left: 5px; padding-left: 12px; border-left: 1px solid var(--line); color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; } .nometa .meta, .nofloor .fl { display: none; } .meta.live { min-width: 162px; color: var(--ink-2); }
   .tagged { margin-left: 8px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--raise-2); color: var(--ink-2); font-size: 11.5px; font-weight: 600; line-height: 1.5; }
 
   /* the composer: the one filled surface in the dock. It grows upward to three lines and the dock with it */
@@ -98,16 +100,17 @@
 
   /* every room, one row per floor, stacked as the house is. The floor in view has full chips; the others stay quiet, one click away */
   .chips { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; transition: opacity var(--dur-quick) var(--ease-glide); } .asking .chips { opacity: .3; } .away .chips { visibility: hidden; }
-  .row { display: flex; align-items: center; gap: 6px; max-width: 100%; } .row::after { content: ""; flex: none; width: 92px; } /* the name's twin, so the chips stay centred */
-  .fname { pointer-events: auto; position: relative; flex: none; width: 92px; height: 34px; padding-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 12.5px; font-weight: 600; color: var(--ink-2); text-shadow: 0 1px 6px rgba(2, 3, 8, .9), 0 0 2px rgba(2, 3, 8, .6); transition: color var(--dur-quick) var(--ease-glide); } .fname:hover, .row.cur .fname { color: var(--ink); }
+  .row { display: flex; align-items: center; gap: 6px; max-width: 100%; } .row::after { content: ""; flex: none; width: 100px; } /* the name's twin, so the chips stay centred */
+  .fname { pointer-events: auto; position: relative; flex: none; width: 100px; height: 34px; padding-right: 2px; text-align: right; font-size: 12.5px; line-height: 1.2; font-weight: 600; color: rgba(244, 234, 217, .78); transition: color var(--dur-quick) var(--ease-glide); } .fname:hover, .row.cur .fname { color: var(--ink); }
+  .fname { display: flex; align-items: center; justify-content: flex-end; } .fname span { padding: 3px 8px; border-radius: 9px; background: var(--glass-quiet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } /* a long name takes a second line */
   .run { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .chip { pointer-events: auto; position: relative; display: flex; align-items: center; gap: 8px; flex: none; height: 34px; padding: 0 13px 0 11px; border-radius: var(--r-pill); border: 1px solid transparent; background: var(--glass-quiet); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--ink-2); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background var(--dur-base) var(--ease-glide), color var(--dur-base) var(--ease-glide), border-color var(--dur-base) var(--ease-glide), transform var(--dur-quick) var(--ease-pop); }
-  .chip .dot { width: 7px; height: 7px; opacity: .6; box-shadow: none; transition: box-shadow var(--dur-base) var(--ease-glide), opacity var(--dur-base) var(--ease-glide); } .chip em { margin-left: -1px; font-size: 11.5px; opacity: .75; }
-  .cur .chip { background: var(--glass-chip); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); border-color: var(--edge); color: rgba(244, 234, 217, .82); } .cur .chip .dot { opacity: .85; } .cur .chip em { opacity: 1; }
+  .chip { pointer-events: auto; position: relative; display: flex; align-items: center; gap: 8px; flex: none; height: 34px; padding: 0 13px 0 11px; border-radius: var(--r-pill); border: 1px solid transparent; background: var(--glass-quiet); color: rgba(244, 234, 217, .78); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background var(--dur-base) var(--ease-glide), color var(--dur-base) var(--ease-glide), border-color var(--dur-base) var(--ease-glide), transform var(--dur-quick) var(--ease-pop); }
+  .chip .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .long .chip { max-width: calc(100% - 4px); }
+  .chip .dot { width: 7px; height: 7px; opacity: .6; box-shadow: none; transition: box-shadow var(--dur-base) var(--ease-glide), opacity var(--dur-base) var(--ease-glide); } .chip em { margin-left: -1px; font-size: 11.5px; }
+  .cur .chip { background: var(--glass-chip); border-color: var(--edge); color: rgba(244, 234, 217, .9); } .cur .chip .dot { opacity: .85; }
   .chip:hover { background: var(--glass-chip); border-color: rgba(244, 234, 217, .24); color: var(--ink); transform: translateY(-1px); } .chip:hover .dot { opacity: 1; box-shadow: 0 0 10px 1px var(--c); } .chip:active { transform: scale(.97); transition-duration: var(--dur-instant); }
   .chip[aria-current] { background: color-mix(in srgb, var(--c) 26%, rgba(13, 14, 22, .76)); border-color: color-mix(in srgb, var(--c) 50%, var(--edge)); color: var(--ink); } .chip[aria-current] .dot { opacity: 1; box-shadow: 0 0 10px 2px var(--c); }
   .long .run { flex: 1; pointer-events: auto; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; margin: -5px 0; padding: 5px 22px 5px 10px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%); } .run::-webkit-scrollbar { display: none; }
-  .long .chip { -webkit-backdrop-filter: none; backdrop-filter: none; } /* a masked row has nothing behind it to blur */
   .said { margin: 0 0 -2px; max-width: 100%; text-align: center; } .said span { display: inline-block; padding: 4px 12px; border-radius: 14px; background: rgba(12, 13, 20, .62); color: var(--ink); }
 
   /* ---------- the slot: one card at a time, top right. Under 1024 it is a sheet over the dock ---------- */
@@ -144,7 +147,7 @@
 
   /* ---------- on a picked piece: the bar that rides it. The light under the piece stays the only mark on the piece ---------- */
   .atop { position: absolute; z-index: 1; inset: 0; }
-  .bar { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 2px; height: 48px; padding: 5px; border-radius: 17px; background: var(--glass-2); white-space: nowrap; transform-origin: var(--tip, 50%) 100%; } .bar.under { transform-origin: var(--tip, 50%) 0; }
+  .bar { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 2px; height: 48px; padding: 5px; border-radius: 17px; background: var(--glass-2); -webkit-backdrop-filter: none; backdrop-filter: none; white-space: nowrap; transform-origin: var(--tip, 50%) 100%; } .bar.under { transform-origin: var(--tip, 50%) 0; }
   .bar::after { content: ""; position: absolute; left: var(--tip, 50%); bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: rgba(15, 16, 24, .94); border: solid rgba(244, 234, 217, .12); border-width: 0 1px 1px 0; rotate: 45deg; border-radius: 0 0 3px 0; } .bar.under::after { bottom: auto; top: -5px; border-width: 1px 0 0 1px; border-radius: 3px 0 0 0; }
   .who { display: flex; flex-direction: column; justify-content: center; padding: 0 12px 0 11px; line-height: 1.2; } .who b { max-width: 240px; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; font-weight: 650; } .who small { max-width: 360px; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; } .bar .no { color: var(--no); }
   .rule { flex: none; width: 1px; height: 22px; margin: 0 4px; background: var(--line); } .acts { display: contents; } .acts:empty + .rule { display: none; }
@@ -155,6 +158,7 @@
   /* ---------- small cards over the dock: which house, and what to ask ---------- */
   .menu, .asks { position: absolute; z-index: 5; padding: 6px; border-radius: 20px; background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; transform-origin: 30% 100%; animation: rise var(--dur-base) var(--ease-glide); } @keyframes rise { from { opacity: 0; scale: .92; } }
   .menu { left: 0; bottom: calc(100% + 10px); width: 316px; } .menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px 10px 8px; border-radius: 14px; } .menu button:hover { background: var(--well); } .menu button > span { flex: 1; min-width: 0; display: flex; flex-direction: column; } .menu b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; } .menu small { font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+  #floors { max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px); overflow-y: auto; scrollbar-width: none; } #floors small { font-variant-numeric: tabular-nums; }
   .menu .tick { flex: none; width: 18px; height: 18px; color: var(--ink); visibility: hidden; } .os .menu .tick { width: 18px; height: 18px; color: var(--ink); } [aria-checked="true"] .tick { visibility: visible; }
   .asks { left: 0; right: 0; bottom: calc(100% + 18px); } .asks button { width: 100%; padding: 8px 12px; border-radius: 13px; font-size: 13.5px; } .asks button:hover, .asks button:focus-visible { background: var(--well); } .asks p { margin: 0; padding: 8px 12px; color: var(--ink-2); font-size: 12.5px; line-height: 1.4; } .asks p:empty { display: none; } .asks ul:not(:empty) + p { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
 
@@ -171,41 +175,43 @@
     .nav { grid-area: 1 / 1 / 2 / -1; width: auto; min-width: 0; height: 44px; } .ask { grid-area: 2 / 1; width: auto; min-width: 0; } .hist { grid-area: 2 / 2; } .total { grid-area: 2 / 3; }
     .away .nav { grid-area: 1 / 1; } .skip { grid-area: 1 / 2 / 2 / -1; align-self: center; margin: 0 4px; }
     .path { flex: 1; } .meta:not(.live) { display: inline; margin-left: auto; border-left: 0; padding-right: 8px; } .row::after { width: 70px; } .fname { width: auto; min-width: 70px; max-width: 110px; }
-    .sheet-on :is(.chips, .said) { display: none; } .slot { position: relative; inset: auto; align-self: stretch; width: auto; max-height: min(40vh, 320px); } .slot.leaving { position: absolute; left: 16px; right: 16px; }
+    .slot { --foot: 140px; }
+    .sheet-on :is(.chips, .said) { display: none; } .slot { position: relative; inset: auto; align-self: stretch; width: auto; max-height: min(40vh, 320px, max(42vh - var(--foot), 180px)); } .away .slot { max-height: min(40vh, 320px); } /* with the dock at most 42 percent of the window. The three ways in on the start step need more */ .slot.leaving { position: absolute; left: 16px; right: 16px; }
     .cards { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; } .cards::-webkit-scrollbar { display: none; } .cards li { flex: none; width: 138px; } #fitcard header { padding: 8px 6px 6px 10px; } .nofit { padding: 6px 10px 4px; }
     .poster { left: 0; width: 100%; height: 62%; }
   }
   @media (max-width: 599px), (max-width: 720px) and (min-height: 561px) {
+    .slot { --foot: 128px; } #new-foot { display: none; } /* the pill at the top says the same sum, and "Sample prices" */
     .mark { left: 14px; top: 14px; font-size: 14.5px; }
     .sums { position: absolute; z-index: 2; right: 10px; top: 8px; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: var(--r-pill); font-variant-numeric: tabular-nums; } .sums .sum { display: flex; align-items: center; gap: 7px; } .sums b { font-size: 14px; font-weight: 650; } .sums small { font-size: 11.5px; color: var(--ink-2); } .sums .diff { font-size: 12px; } .sums .diff:empty { display: none; } .sums[aria-expanded="true"] { background: rgba(40, 41, 50, .8); } .nobuy .sums .sum { display: none; } .nobuy .sums .none { display: inline; }
     .bottom { bottom: calc(8px + env(safe-area-inset-bottom)); align-items: stretch; gap: 8px; padding: 0 8px; } .dock { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 2px; border-radius: 22px; } .total { display: none; } .slot.leaving { left: 8px; right: 8px; }
     .nav { gap: 3px; padding: 0 0 0 2px; } .ask { position: static; min-height: 46px; } .ask textarea { padding: 13px 0; } .send { margin-bottom: 4px; } .hist { padding: 0; } .hist button { width: 40px; height: 46px; }
-    .stack { width: 38px; height: 44px; --step: 10px; } .slab, .stack .slab svg { width: 34px; } .stack .slab svg { height: 16px; margin-top: calc((var(--step) - 13px) / 2); }
-    .path ol { gap: 3px; font-size: 13.5px; } .path .sep { font-size: 12px; } .lnk, .to, .here, .which { height: 34px; } .lnk { flex: 0 1 auto; } .lnk.first { flex: none; } .to { padding: 0 8px; } .here { flex-shrink: 2; padding: 0 3px; } .here.lnk { padding-left: 10px; } .meta:not(.live), .path .mid { display: none; } .meta.live { min-width: 0; } /* three steps at most: the house, then the last two */
-    .chips { display: grid; grid-template-columns: fit-content(110px) minmax(0, 1fr); gap: 8px 4px; } .row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; } .row::after { display: none; } .run { padding-left: 8px; } .long .run { padding-left: 8px; padding-right: 4px; } .chip, .fname { height: 36px; } .fname { padding: 0 0 0 4px; text-align: left; } /* one column for the names, as wide as the longest */
+    .stack { width: 38px; height: 44px; --step: 10px; } .slab, .stack .slab svg { width: 34px; } .stack .slab svg { height: 16px; top: calc((var(--step) - 16px) / 2); }
+    .path ol { gap: 3px; font-size: 13.5px; } .path .sep { font-size: 12px; } .lnk, .to, .here, .which { height: 34px; } .to { max-width: 180px; padding: 0 8px; } .here { padding: 0 3px; } .here.lnk { padding-left: 10px; } .meta:not(.live), .path .mid { display: none; } .meta.live { min-width: 0; } /* three steps at most: the house, then the last two */
+    .chips { display: grid; grid-template-columns: fit-content(110px) minmax(0, 1fr); gap: 8px 4px; } .row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; } .row::after { display: none; } .run { padding-left: 8px; } .long .run { margin: -4px 0; padding: 4px 22px 4px 10px; } .chip, .fname { height: 36px; } .fname { padding: 0; text-align: left; justify-content: flex-start; } /* one column for the names, as wide as the longest */
     .ways button { padding: 9px 10px 10px 12px; } .ways p { display: none; } .slot header.big { padding: 12px 12px 6px; } .slot header.big b { font-size: 20px; }
     .bar { height: 52px; padding: 4px; border-radius: 18px; } .bar:not(.fixed) :is(.who, .who + .rule), .fixed .bubble { display: none; } .act { min-width: 44px; height: 44px; } .act.done { width: 44px; }
     .bubble { display: block; position: absolute; left: var(--bx, 50%); bottom: calc(100% + 8px); translate: -50% 0; width: max-content; max-width: 86vw; padding: 5px 12px; border-radius: 14px; background: rgba(12, 13, 20, .86); font-size: 12.5px; white-space: normal; text-align: center; } .bubble:empty { display: none; } .bar.under .bubble { bottom: auto; top: calc(100% + 8px); }
     .held .bar { height: auto; padding: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; } .held .bar::after { display: none; } .held .bubble { position: static; translate: none; }
     .menu, .asks { left: -1px; right: -1px; width: auto; bottom: calc(100% + 10px); }
   }
-  @media (max-width: 370px) { .stack { display: none; } .nav { padding-left: 4px; } .path ol { font-size: 13px; } .to { padding: 0 6px; } .fname { min-width: 64px; font-size: 12px; } .chip { gap: 7px; padding: 0 11px 0 9px; } .act { gap: 6px; padding: 0 10px 0 8px; } .act.plain-act { padding: 0 10px; } }
+  @media (max-width: 599px) and (max-height: 800px) { .slot li .card .pic { aspect-ratio: 2 / 1; } } /* a short phone: the cards still show whole */
+  @media (max-width: 370px) { .dock:not(.many) .stack { display: none; } .nav { padding-left: 4px; } .path ol { font-size: 13px; } .to { padding: 0 6px; } .fname { min-width: 64px; font-size: 12px; } .chip { gap: 7px; padding: 0 11px 0 9px; } .act { gap: 6px; padding: 0 10px 0 8px; } .act.plain-act { padding: 0 10px; } }
   @media (min-width: 600px) and (max-width: 1023px) and (max-height: 560px) { .dock { width: 100%; } .nav { flex: 1; width: auto; min-width: 0; } .away .nav { flex: none; } .ask { width: 200px; } .total { min-width: 130px; } .path .mid { display: none; } }
-  @media (min-width: 600px) and (max-width: 720px) and (max-height: 560px) { .stack, .tog, #fitn, body:not(.held) .bar:not(.fixed, :has(#line:not([class=""]))) :is(.who, .who + .rule) { display: none; } .ask { width: 186px; } .slot { width: 264px; right: 8px; } .total { display: block; min-width: 0; padding: 5px 12px; } .total small { display: block; } .nav { padding-left: 2px; } .path ol { font-size: 13.5px; } .to { padding: 0 8px; } } /* a phone on its side is wide: the dock stays one row and the slot stays at the right, the house gets the height */
+  @media (min-width: 600px) and (max-width: 720px) and (max-height: 560px) { .dock:not(.many) .stack, .tog, #fitn, body:not(.held) .bar:not(.fixed, :has(#line:not([class=""]))) :is(.who, .who + .rule) { display: none; } .ask { width: 186px; } .slot { width: 264px; right: 8px; } .total { display: block; min-width: 0; padding: 5px 12px; } .total small { display: block; } .nav { padding-left: 2px; } .path ol { font-size: 13.5px; } .to { padding: 0 8px; } } /* a phone on its side is wide: the dock stays one row and the slot stays at the right, the house gets the height */
   @media (max-height: 560px) { /* a phone on its side: one row, the floor in view; at house level the floors themselves */
-    .chips:not(.whole) .row:not(.cur) { display: none; } .chips.whole { display: flex; flex-direction: row; justify-content: center; } .whole .run, .whole .row::after { display: none; } .whole .fname { width: auto; padding: 0 13px; border-radius: var(--r-pill); background: var(--glass-chip); border: 1px solid var(--edge); text-align: center; text-shadow: none; }
+    .chips:not(.whole) .row:not(.cur) { display: none; } .chips.whole { display: flex; flex-direction: row; justify-content: center; } .whole .run, .whole .row::after { display: none; } .whole .fname { width: auto; padding: 0 13px; border-radius: var(--r-pill); background: var(--glass-chip); border: 1px solid var(--edge); justify-content: center; text-align: center; } .whole .fname span { padding: 0; background: none; }
     .slot { top: 8px; max-height: calc(100% - 16px - var(--B, 164px)); } .said { font-size: 12px; }
   }
   /* 44 px to a finger, whatever is drawn */
-  @media (pointer: coarse), (max-width: 720px) { :is(.chip, .fname, .sums)::after { content: ""; position: absolute; inset: -4px 0; } .mark::after { content: ""; position: absolute; inset: -13px -10px; } :is(.to, .which, .btn)::after { content: ""; position: absolute; inset: -5px 0; } .send::after { content: ""; position: absolute; inset: -4px; } .x::after { content: ""; position: absolute; inset: -8px; } .yours button { overflow: visible; } .yours button::after { content: ""; position: absolute; inset: -2.5px; } }
-  @media (prefers-reduced-transparency: reduce) { :root { --glass: rgba(13, 14, 22, .92); --glass-2: var(--glass); --glass-chip: var(--glass); --glass-quiet: var(--glass); } .glass, .chip { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+  @media (pointer: coarse), (max-width: 720px) { :is(.chip, .fname, .sums)::after { content: ""; position: absolute; inset: -4px 0; } :is(.chip, .sums)::after { inset: -5px -1px; } .which { width: 36px; } .mark::after { content: ""; position: absolute; inset: -13px -10px; } :is(.to, .which, .btn)::after { content: ""; position: absolute; inset: -5px 0; } .which::after { right: -8px; } .send::after { content: ""; position: absolute; inset: -4px; } .x::after { content: ""; position: absolute; inset: -8px; } .yours button { overflow: visible; } .yours button::after { content: ""; position: absolute; inset: -2.5px; } }
+  @media (prefers-reduced-transparency: reduce) { :root { --glass: rgba(13, 14, 22, .92); --glass-2: var(--glass); --glass-chip: var(--glass); --glass-quiet: var(--glass); } .glass { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass: rgba(13, 14, 22, .92); --glass-2: var(--glass); --glass-chip: var(--glass); --glass-quiet: var(--glass); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 </style>
 
 <canvas id="c" aria-label="The sample house in 3D: two floors, lit from inside"></canvas>
 <img class="poster" id="poster" alt="The sample house at night: two floors, lit from inside">
-<div id="tags"></div>
 <div class="os" id="os">
   <button class="mark" id="mark" data-level="house"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b></b></button>
   <p class="wait" id="wait" role="status" hidden>Opening the showroom</p>
@@ -253,10 +259,11 @@
         <nav class="path" id="path" aria-label="Where you are"></nav>
       </div>
       <div class="menu glass" id="menu" role="menu" aria-label="Which house" hidden>
-        <button role="menuitemradio" data-start="sample-house" tabindex="-1"><svg class="tick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 8.5 14.5 15.5 6"/></svg><span><b>Sample house</b><small>The dressed showroom: two floors, nine rooms</small></span></button>
+        <button role="menuitemradio" data-start="sample-house" tabindex="-1"><svg class="tick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 8.5 14.5 15.5 6"/></svg><span><b>Sample house</b><small id="sample-line"></small></span></button>
         <button role="menuitemradio" data-start="mine" tabindex="-1"><svg class="tick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 8.5 14.5 15.5 6"/></svg><span><b id="mine-name"></b><small id="mine-line"></small></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
         <button role="menuitem" data-start="another" id="another" tabindex="-1" hidden><svg class="tick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 8.5 14.5 15.5 6"/></svg><span><b>Open another scan</b><small>A scan file, the sample scan, or your phone</small></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
       </div>
+      <div class="menu glass" id="floors" role="menu" aria-label="Which floor" hidden></div>
       <div class="well ask" id="askbox">
         <textarea id="ask" rows="1" maxlength="600" placeholder="Ask for a change" aria-label="Ask for a change" autocomplete="off" spellcheck="false"></textarea>
         <div class="asks glass" id="asks" hidden><ul id="tries"></ul><p id="note"></p></div>
@@ -268,6 +275,7 @@
     </div>
   </div>
 </div>
+<div id="tags"></div> <!-- after the interface, so the name is the first stop of the Tab key; it lies under it -->
 <input type="file" id="file" accept=".json,application/json" hidden>
 
 <script src="core.js"></script>

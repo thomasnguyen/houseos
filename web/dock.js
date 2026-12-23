@@ -7,7 +7,7 @@ export const phone = () => innerWidth <= 720 && !side(), sheet = () => innerWidt
 const roomy = () => innerWidth > 1023; // the slot is open unless it is closed
 const GLIDE = 'cubic-bezier(0.16, 1, 0.3, 1)', POP = 'cubic-bezier(0.2, 0.9, 0.3, 1.18)', still = matchMedia('(prefers-reduced-motion: reduce)').matches, finger = matchMedia('(pointer: coarse)');
 const ico = (d) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const PICKER = ico('M6.5 8 10 4.5 13.5 8M6.5 12l3.5 3.5 3.5-3.5'), HOME = ico('M3.5 9.4 10 3.8l6.5 5.6v6.1a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z'), SLAB = '<svg viewBox="0 0 34 16" aria-hidden="true"><path d="M17 1.2 32.6 8 17 14.8 1.4 8z"/></svg>';
+const PICKER = ico('M6.5 8 10 4.5 13.5 8M6.5 12l3.5 3.5 3.5-3.5'), HOME = ico('M3.5 9.4 10 3.8l6.5 5.6v6.1a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z'), TICK = ico('M4.5 10.5 8.5 14.5 15.5 6').replace('<svg', '<svg class="tick"'), ROWS = 3, SLAB = '<svg viewBox="0 0 34 16" aria-hidden="true"><path d="M17 1.2 32.6 8 17 14.8 1.4 8z"/></svg>';
 const flag = (el, name, on) => { if (on) el.setAttribute(name, 'true'); else el.removeAttribute(name); }, words = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 
 // New words for a part of the page, only when they changed. The keyboard's place is kept: focus goes to the button that does the same thing.
@@ -24,20 +24,22 @@ export function roll(el, text) {
 
 // draw() is home.js drawing everything again, quiet() its one line over the chips
 export function createDock({ start, view, draw, quiet, money, esc, count, area, listed, tally }) {
-  const el = Object.fromEntries(['mark', 'sums', 'on', 'bar', 'bubble', 'bottom', 'slot', 'said', 'chips', 'dock', 'stack', 'path', 'menu', 'ask', 'totals'].map((k) => [k, $('#' + k)])), cards = [...el.slot.children];
+  const el = Object.fromEntries(['mark', 'sums', 'on', 'bar', 'bubble', 'bottom', 'slot', 'said', 'chips', 'dock', 'stack', 'path', 'menu', 'floors', 'ask', 'totals'].map((k) => [k, $('#' + k)])), cards = [...el.slot.children];
   const fresh = (r) => r.items.filter((i) => i.sku), sum = (rs) => rs.reduce((s, r) => s + C.spend(r), 0), m2 = (rs) => rs.reduce((s, r) => s + area(r), 0).toFixed(0);
   document.title = C.NAME; el.dock.setAttribute('aria-label', C.NAME + ' dock'); el.mark.setAttribute('aria-label', C.NAME + ': the whole house'); $('b', el.mark).innerHTML = esc(C.NAME).replace(/OS$/, '<i>OS</i>');
 
   // ---------- where you are: the floor stack and the path ----------
   const top = (house) => house.floors.map((f, k) => ({ f, k })).reverse(); let stackOf = '', stackHouse = null;
   function stack(w) {
-    const n = w.house.floors.length, whole = phone() || finger.matches, key = `${w.away}|${whole}`; // to a finger a slab is too thin: the stack is one button to the whole house
+    const n = w.house.floors.length, whole = phone() || finger.matches, many = n > ROWS, key = `${w.away}|${whole}`; // to a finger a slab is too thin: the stack is one button, to the whole house or, when there are more floors than rows of chips, to the list of floors
     if (key !== stackOf || w.house !== stackHouse) {
       stackOf = key; stackHouse = w.house; el.stack.style.setProperty('--step', w.away || n < 4 ? '' : `${Math.min(whole ? 8.7 : 12, (whole ? 26 : 36) / (n - 1)).toFixed(1)}px`);
       const slabs = w.away ? `<span class="slab ghost">${SLAB}</span>`.repeat(2) : top(w.house).map(({ f, k }) => (whole ? `<span class="slab" data-k="${k}">${SLAB}</span>` : `<button class="slab" data-k="${k}" data-floor="${k}" title="${esc(f.name)}" aria-label="${esc(f.name)}, ${count(f.rooms.length, 'room')}">${SLAB}</button>`)).join('');
-      el.stack.innerHTML = whole && !w.away ? `<button class="stack" data-level="house" aria-label="Whole house">${slabs}</button>` : slabs;
+      el.stack.innerHTML = whole && !w.away ? `<button class="stack" ${many ? 'id="which-floor" data-do="floors" aria-label="Floors" title="Floors" aria-haspopup="menu" aria-expanded="false" aria-controls="floors"' : 'data-level="house" aria-label="Whole house"'}>${slabs}</button>` : slabs; el.dock.classList.toggle('many', many);
+      if (many) el.floors.innerHTML = [{ k: null, name: 'Whole house', line: count(n, 'floor') }, ...top(w.house).map(({ f, k }) => ({ k, name: f.name, line: count(f.rooms.length, 'room') }))].map((o) => `<button role="menuitemradio" tabindex="-1" ${o.k == null ? 'data-level="house"' : `data-floor="${o.k}"`}>${TICK}<span><b title="${esc(o.name)}">${esc(o.name)}</b><small>${o.line}</small></span></button>`).join('');
     }
-    const one = whole && !w.away ? el.stack.firstChild : el.stack; if (one !== el.stack) one.disabled = w.level === 'house'; one.classList.toggle('all', !w.away && w.level === 'house');
+    if (many) for (const b of el.floors.children) b.setAttribute('aria-checked', String(b.dataset.floor === (w.k == null ? undefined : String(w.k))));
+    const one = whole && !w.away ? el.stack.firstChild : el.stack; if (one !== el.stack) one.disabled = !many && w.level === 'house'; one.classList.toggle('all', !w.away && w.level === 'house');
     for (const s of el.stack.querySelectorAll('[data-k]')) { const lit = Number(s.dataset.k) === w.k && w.k != null; s.classList.toggle('lit', lit); if (s.dataset.floor) flag(s, 'aria-current', lit); }
   }
   let pathWide = 0;
@@ -50,23 +52,22 @@ export function createDock({ start, view, draw, quiet, money, esc, count, area, 
       const which = `<button class="which" id="which" data-do="which" aria-label="Which house" title="Which house" aria-haspopup="menu" aria-expanded="${!el.menu.hidden}" aria-controls="menu">${PICKER}</button>`;
       const steps = [[start.short(), 'data-level="house"', start.name()]]; if (floor) steps.push([floor.name, `data-floor="${k}"`]); if (room) steps.push([room.name, 'data-act="room"']); if (piece) steps.push([piece.name.split(',')[0], '', piece.name]);
       const [last, , full] = steps.pop(), meta = piece ? '' : room ? `${area(room).toFixed(1)} m² · ${tally(room)}` : floor ? `${count(floor.rooms.length, 'room')} · ${m2(floor.rooms)} m²` : `${count(house.floors.length, 'floor')} · ${count(rooms.length, 'room')} · ${m2(rooms)} m²`;
-      html = `<ol>${steps.map(([s, does, long], n) => `<li${n === 1 && piece ? ' class="mid"' : ''}><span class="lnk${n ? '' : ' first'}"><button class="to" ${does} title="${n ? 'Back to ' + esc(s) : 'The whole house: ' + esc(long)}">${n ? '' : HOME}${t(s)}</button>${n ? '' : which}</span>${sep}</li>`).join('')}`
+      html = `<ol>${steps.map(([s, does, long], n) => `<li${n === 1 ? ` class="fl${piece ? ' mid' : ''}"` : ''}><span class="lnk${n ? '' : ' first'}"><button class="to" ${does} title="${n ? 'Back to ' + esc(s) : 'The whole house: ' + esc(long)}">${n ? '' : HOME}${t(s)}</button>${n ? '' : which}</span>${sep}</li>`).join('')}`
         + `<li><span class="here${steps.length ? '' : ' lnk first'}" aria-current="page"${full ? ` title="${esc(full)}"` : ''}>${t(last)}${steps.length ? '' : which}</span>${meta ? `<span class="meta" id="meta">${meta}</span>` : ''}</li></ol>`;
     }
     const wide = innerWidth, was = pathWide; pathWide = wide; if (!set(el.path, html) && wide === was) return;
-    // To make room the house folds to its glyph, then the numbers go. The last step is cut only when neither is enough.
-    const cl = el.path.classList, ol = el.path.firstChild, cut = () => ol.scrollWidth > ol.clientWidth + 1 || [...ol.querySelectorAll('.t')].some((s) => s.scrollWidth > s.clientWidth + 1);
-    cl.toggle('fold', !!piece); cl.remove('nometa'); if (!w.away && !piece && level !== 'house' && !phone() && cut()) { cl.add('fold'); if (cut()) cl.add('nometa'); }
-    cl.toggle('fold', !!piece || (sheet() && !w.away && level !== 'house')); cl.remove('nometa'); if (!w.away && !sheet() && level !== 'house' && !piece && cut()) { cl.add('fold'); if (cut()) cl.add('nometa'); }
+    // To make room the house folds to its glyph, the numbers go, then the floor (its name is beside its chips). The last step is cut only when all that is not enough.
+    const cl = el.path.classList, ol = el.path.firstChild, last = ol.lastElementChild.querySelector('.t'), cut = () => ol.scrollWidth > ol.clientWidth + 1 || last.scrollWidth > last.clientWidth + 1, deep = !w.away && level !== 'house';
+    cl.toggle('fold', deep && (!!piece || sheet())); cl.remove('nometa', 'nofloor'); if (deep) for (const c of ['fold', 'nometa', 'nofloor']) if (!cl.contains(c) && (c !== 'nofloor' || room) && cut()) cl.add(c);
   }
 
   // ---------- the rooms: a row a floor, one chip a room. The nodes are kept, so what changes eases ----------
   let chipsOf = null, chipsAs = '', lit = '';
   function chips(w) {
-    const { house, k, room, level } = w, show = C.rowsShown(house.floors.length, k);
+    const { house, k, room, level } = w, show = C.rowsShown(house.floors.length, k, ROWS);
     if (chipsOf !== house || chipsAs !== start.at) {
       chipsOf = house; chipsAs = start.at; lit = '';
-      el.chips.innerHTML = top(house).map(({ f, k }) => `<div class="row" data-k="${k}"><button class="fname" data-floor="${k}" title="${esc(f.name)}">${esc(f.name)}</button><div class="run">${f.rooms.map((r) => `<button class="chip" data-room="${esc(r.id)}" style="--c:${esc(w.dot(r))}"><i class="dot"></i>${esc(r.name)}<em class="new" hidden></em></button>`).join('')}</div></div>`).join('');
+      el.chips.innerHTML = top(house).map(({ f, k }) => `<div class="row" data-k="${k}"><button class="fname" data-floor="${k}" title="${esc(f.name)}"><span>${esc(f.name)}</span></button><div class="run">${f.rooms.map((r) => `<button class="chip" data-room="${esc(r.id)}" style="--c:${esc(w.dot(r))}"><i class="dot"></i><span class="t">${esc(r.name)}</span><em class="new" hidden></em></button>`).join('')}</div></div>`).join('');
     }
     el.chips.classList.toggle('whole', level === 'house');
     for (const row of el.chips.children) {
@@ -76,8 +77,17 @@ export function createDock({ start, view, draw, quiet, money, esc, count, area, 
   }
   function centre(w) { // a row too long for the window scrolls sideways, with the lit chip in the middle
     const rows = [...el.chips.children].filter((r) => !r.hidden), long = rows.map((r) => r.lastChild.scrollWidth > r.lastChild.clientWidth + 1 || (r.classList.contains('long') && [...r.lastChild.children].reduce((s, c) => s + c.offsetWidth + 6, 0) > r.lastChild.clientWidth)); rows.forEach((r, n) => r.classList.toggle('long', long[n]));
-    const at = (w.room?.id || '') + innerWidth; if (at === lit) return; const first = !lit; lit = at; const c = $('.chip[aria-current]', el.chips), run = c?.parentElement; if (run) run.scrollTo({ left: Math.max(0, c.offsetLeft - run.offsetLeft - (run.clientWidth - c.offsetWidth) / 2), behavior: first || still ? 'instant' : 'smooth' });
+    const at = (w.room?.id || '') + innerWidth; if (at === lit) return; const first = !lit; lit = at; const c = $('.chip[aria-current]', el.chips); if (c) middle(c, first || still ? 'instant' : 'smooth');
   }
+  const middle = (c, behavior) => { const run = c.parentElement; run.scrollTo({ left: Math.max(0, c.offsetLeft - run.offsetLeft - (run.clientWidth - c.offsetWidth) / 2), behavior }); };
+  // A long row also answers a wheel and a drag with the mouse, and brings the chip the keyboard is on into view.
+  const longRun = (e) => e.target.closest?.('.long .run'); let pull = null, pulled = false;
+  el.chips.addEventListener('wheel', (e) => { const run = longRun(e); if (!run || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; e.preventDefault(); run.scrollBy({ left: e.deltaY * (e.deltaMode ? 24 : 1), behavior: 'instant' }); }, { passive: false });
+  el.chips.addEventListener('focusin', (e) => { const run = longRun(e), c = e.target.closest('.chip'); if (!run || !c || pull) return; const a = c.getBoundingClientRect(), b = run.getBoundingClientRect(); if (a.left < b.left + 10 || a.right > b.right - 22) middle(c, 'instant'); });
+  el.chips.addEventListener('pointerdown', (e) => { pulled = false; const run = longRun(e); if (run && e.pointerType === 'mouse' && !e.button) pull = { run, x: e.clientX, from: run.scrollLeft }; });
+  addEventListener('pointermove', (e) => { if (!pull) return; if (!(e.buttons & 1)) { pull = null; return; } const d = e.clientX - pull.x; if (Math.abs(d) > 4) pulled = true; if (pulled) pull.run.scrollTo({ left: pull.from - d, behavior: 'instant' }); });
+  addEventListener('pointerup', () => { pull = null; });
+  el.chips.addEventListener('click', (e) => { if (pulled && e.detail) { e.preventDefault(); e.stopPropagation(); } pulled = false; }, true); // the end of a drag is not a click on a chip
 
   // ---------- the total, in the dock and in the phone's pill ----------
   function total(w) {
@@ -96,26 +106,26 @@ export function createDock({ start, view, draw, quiet, money, esc, count, area, 
   function slot() { // the change of card. Returns what to play once the page has been measured
     const over = sheet(); if (kind || !was) for (const c of cards) c.hidden = c.dataset.kind !== kind; body.classList.toggle('sheet-on', over && !!kind);
     if (kind === was) { if (kind) el.slot.hidden = false; return; } if (leaving) { leaving.cancel(); leaving = null; } const from = (d) => (over ? `translateY(${d}px)` : `translateX(${d}px)`);
-    if (kind) { el.slot.hidden = false; el.slot.classList.remove('leaving'); el.slot.inert = false; if (!was) el.slot.querySelectorAll('.body').forEach((b) => { b.scrollTop = 0; }); return still ? null : () => el.slot.animate(was ? [{ opacity: .4 }, { opacity: 1 }] : [{ opacity: 0, transform: from(over ? 12 : 14) }, { opacity: 1, transform: 'none' }], { duration: was ? 160 : 360, easing: GLIDE }); }
-    const gone = () => { el.slot.hidden = true; el.slot.inert = false; el.slot.classList.remove('leaving'); for (const c of cards) c.hidden = true; }; if (still || el.slot.hidden) { gone(); return; }
+    if (kind) { el.slot.hidden = false; el.slot.classList.remove('leaving'); el.slot.style.bottom = ''; el.slot.inert = false; if (!was) el.slot.querySelectorAll('.body').forEach((b) => { b.scrollTop = 0; }); return still ? null : () => el.slot.animate(was ? [{ opacity: .4 }, { opacity: 1 }] : [{ opacity: 0, transform: from(over ? 12 : 14) }, { opacity: 1, transform: 'none' }], { duration: was ? 160 : 360, easing: GLIDE }); }
+    const gone = () => { el.slot.hidden = true; el.slot.inert = false; el.slot.classList.remove('leaving'); el.slot.style.bottom = ''; for (const c of cards) c.hidden = true; }; if (still || el.slot.hidden) { gone(); return; }
     el.slot.style.bottom = over ? el.dock.offsetHeight + (phone() ? 8 : 10) + 'px' : ''; el.slot.classList.add('leaving'); el.slot.inert = true; // out of the column, so the chips are back at once
     const a = leaving = el.slot.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: from(8) }], { duration: 160, easing: GLIDE, fill: 'forwards' }); a.onfinish = () => { if (leaving !== a) return; leaving = null; gone(); a.cancel(); };
   }
-  // two of the same thing are one line. data-piece holds every one of them: a second click goes to the next
+  // two of the same thing are one line. data-piece holds every one of them: each click goes to the next (home.js)
   const alike = (l, by) => { const m = new Map(); for (const i of l) { const g = m.get(i[by]); if (g) g.ids.push(i.id); else m.set(i[by], { ...i, ids: [i.id] }); } return [...m.values()]; }, ids = (i) => `data-piece="${esc(i.ids.map(encodeURIComponent).join(' '))}"`;
   function news(w) {
     const { house, room, rooms, k } = w, all = rooms.flatMap(fresh), size = (i) => `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m`, sel = w.piece?.id, cur = (i) => (i.ids.includes(sel) ? 'aria-current="true"' : ''); let html;
     if (room) {
       const mine = fresh(room), here = listed(room).filter((i) => !i.sku), added = here.filter((i) => i.added).length, rest = all.length - mine.length;
       words($('#new-title'), `New in the ${room.name.toLowerCase()}`); words($('#new-count'), mine.length ? `${mine.length} · ${money(C.spend(room))}` : '');
-      html = (mine.length ? `<ul class="pieces">${alike(mine, 'sku').map((i) => `<li><button ${ids(i)} ${cur(i)}><span class="thumb"><img src="cards/${encodeURIComponent(i.sku.toLowerCase())}.jpg" alt="">${i.ids.length > 1 ? `<i>${i.ids.length}</i>` : ''}</span><span class="n"><b>${esc(i.name)}</b><small>${i.ids.length > 1 ? `${i.ids.length} × ${money(i.price)}` : size(i)}</small></span><span class="new">${money(i.price * i.ids.length)}</span></button></li>`).join('')}</ul>`
-          : `<p class="empty">Nothing new here yet. ${C.furnishable(room) ? 'Ask for a change, or pick a piece and swap it.' : 'Makeovers skip this room.'}</p>`)
-        + (here.length ? `<div class="sub"><b>Already here</b><span>${[here.length > added ? `${here.length - added} yours` : '', added ? `${added} added` : ''].filter(Boolean).join(' · ')}</span></div><div class="yours">${alike(here, 'name').map((i) => `<button ${ids(i)} ${cur(i)} title="${esc(i.name)}, ${size(i)}">${esc(i.name)}${i.ids.length > 1 ? `<small>× ${i.ids.length}</small>` : ''}</button>`).join('')}</div>` : '')
+      html = (mine.length ? `<ul class="pieces">${alike(mine, 'sku').map((i) => `<li><button ${ids(i)} ${cur(i)}${i.ids.length > 1 ? ' title="Each click goes to the next one"' : ''}><span class="thumb"><img src="cards/${encodeURIComponent(i.sku.toLowerCase())}.jpg" alt="">${i.ids.length > 1 ? `<i>${i.ids.length}</i>` : ''}</span><span class="n"><b>${esc(i.name)}</b><small>${i.ids.length > 1 ? `${i.ids.length} × ${money(i.price)}` : size(i)}</small></span><span class="new">${money(i.price * i.ids.length)}</span></button></li>`).join('')}</ul>`
+          : `<p class="empty">Nothing new here yet. ${!C.furnishable(room) ? 'Makeovers skip this room.' : room.items.some(C.movable) ? 'Ask for a change, or pick a piece and swap it.' : 'There is no piece here to swap. Ask for what you would like in this room.'}</p>`)
+        + (here.length ? `<div class="sub"><b>Already here</b><span>${[here.length > added ? `${here.length - added} yours` : '', added ? `${added} added` : ''].filter(Boolean).join(' · ')}</span></div><div class="yours">${alike(here, 'name').map((i) => `<button ${ids(i)} ${cur(i)} title="${esc(i.name)}, ${size(i)}${i.ids.length > 1 ? '. Each click goes to the next one' : ''}">${esc(i.name)}${i.ids.length > 1 ? `<small>× ${i.ids.length}</small>` : ''}</button>`).join('')}</div>` : '')
         + (rest ? `<button class="else" data-level="house"><span>${count(rest, 'more new piece')} in other rooms</span><span class="new">${money(sum(rooms) - C.spend(room))}</span></button>` : '');
     } else {
       const fl = top(house).map(({ f, k }) => ({ f, k, rs: f.rooms.filter((r) => fresh(r).length) })).filter((o) => o.rs.length); words($('#new-title'), 'New pieces'); words($('#new-count'), all.length ? `${all.length} in ${count(fl.reduce((s, o) => s + o.rs.length, 0), 'room')}` : '');
       html = fl.map((o) => `<div class="fl${k == null || k === o.k ? '' : ' far'}"><button class="flname" data-floor="${o.k}">${esc(o.f.name)}</button><ul class="byroom">${o.rs.map((r) => `<li><button data-room="${esc(r.id)}" style="--c:${esc(w.dot(r))}"><i class="dot"></i><b>${esc(r.name)}</b><small>${fresh(r).length} new</small><span class="new">${money(C.spend(r))}</span></button></li>`).join('')}</ul></div>`).join('')
-        || '<p class="empty">Nothing new yet. Go into a room, pick a piece and swap it, or ask for a change. What it brings is listed here with its price.</p>';
+        || `<p class="empty">Nothing new yet. ${rooms.some((r) => r.items.some(C.movable)) ? 'Go into a room, pick a piece and swap it, or ask for a change.' : 'There is no piece in this house to swap. Go into a room and ask for what you would like there.'} What it brings is listed here with its price.</p>`;
     }
     $('#new-foot').hidden = !all.length; words($('#new-foot b'), money(sum(rooms))); const box = $('#news'), at = room ? room.id : 'house'; if (set(box, html) && box._at !== at) box.scrollTop = 0; box._at = at;
   }
@@ -123,12 +133,14 @@ export function createDock({ start, view, draw, quiet, money, esc, count, area, 
   // ---------- what the camera keeps free ----------
   // B: from the top of the chips, or of an open sheet, to the foot of the window, counted as if the composer were one line tall. It is
   // held through the start step and the build, so the camera moves only when the slot opens or closes or the window changes.
-  let B = 164, sized = ''; const strip = () => !!kind && !sheet(), edge = () => (kind && sheet() ? el.slot : el.chips).getBoundingClientRect().top;
+  let B = 164, low = 164, rows = 2, sized = ''; const strip = () => !!kind && !sheet(), edge = () => (kind && sheet() ? el.slot : el.chips).getBoundingClientRect().top; // low: B with no sheet, when there were this many rows
+  const rowsOf = (h) => (innerHeight <= 560 ? 1 : Math.min(ROWS, h.floors.length));
   function measure(w) {
     const over = sheet() && kind, now = `${innerWidth}|${innerHeight}|${over}|${start.at}`; if ((w.away || over) && sized && (w.away || now === sized)) return;
-    sized = now; const b = Math.round(innerHeight - edge() - (el.ask.offsetHeight - (phone() ? 46 : 48))); if (b !== B) { B = b; $('#os').style.setProperty('--B', b + 'px'); }
+    sized = now; const b = Math.round(innerHeight - edge() - (el.ask.offsetHeight - (phone() ? 46 : 48))); if (!over) { low = b; rows = rowsOf(w.house); } if (b !== B) { B = b; $('#os').style.setProperty('--B', b + 'px'); }
   }
-  const inset = () => (phone() ? { left: 0, right: 0, top: 50, bottom: B + 6 } : { left: 24, right: strip() ? (innerWidth <= 1100 ? 320 : 332) : 24, top: 46, bottom: B + 10 });
+  // A house that is being built is framed at once as it will stand: its own rows of chips below it, and the card beside it if that is open. One move, not two.
+  const inset = () => { const h = start.coming, card = h ? open && roomy() : strip(), b = h ? low + (rowsOf(h) - rows) * (phone() ? 44 : 40) : B; return phone() ? { left: 0, right: 0, top: 50, bottom: b + 6 } : { left: 24, right: card ? (innerWidth <= 1100 ? 320 : 332) : 24, top: 46, bottom: b + 10 }; };
 
   // ---------- the bar rides the piece: only in frames the house draws, and once when its words or the slot change ----------
   let size = null, id = null, spot = '';
@@ -147,22 +159,27 @@ export function createDock({ start, view, draw, quiet, money, esc, count, area, 
   }
   const item = (v) => { const r = C.findRoom(v.house, v.focus.room)?.room; return r && [...r.items, ...(r.fittings || [])].find((i) => i.id === id); };
 
-  // ---------- the house menu ----------
-  function menu(on, back) {
-    if (on === !el.menu.hidden) return; el.menu.hidden = !on; const b = $('#which'); b?.setAttribute('aria-expanded', String(on)); quiet(); if (!on) { if (back) b?.focus(); return; }
-    if (!phone()) { const d = el.dock.getBoundingClientRect(), r = b.getBoundingClientRect().right - 190; el.menu.style.left = Math.max(8, Math.min(innerWidth - 324, r)) - d.left - 1 + 'px'; } else el.menu.style.left = '';
-    ($('[aria-checked="true"]', el.menu) || $('button', el.menu)).focus({ preventScroll: true });
+  // ---------- the menus: which house, and, where the stack is one button, which floor ----------
+  const menus = [[el.menu, '#which'], [el.floors, '#which-floor']], shown = () => menus.find(([m]) => !m.hidden);
+  function menu(on, back, which = 0) { // back: the focus returns to what opened it
+    const now = shown(); if (now) { const [m, by] = now, had = m.contains(document.activeElement), b = $(by); m.hidden = true; b?.setAttribute('aria-expanded', 'false'); if (back || had) b?.focus({ preventScroll: true }); }
+    if (on) {
+      const [m, by] = menus[which], b = $(by); m.hidden = false; b.setAttribute('aria-expanded', 'true');
+      if (!phone()) { const d = el.dock.getBoundingClientRect(), r = b.getBoundingClientRect().right - (which ? 46 : 190); m.style.left = Math.max(8, Math.min(innerWidth - 324, r)) - d.left - 1 + 'px'; } else m.style.left = '';
+      ($('[aria-checked="true"]', m) || $('button', m)).focus({ preventScroll: true });
+    }
+    if (on || now) quiet();
   }
-  document.addEventListener('click', (e) => { if (!el.menu.hidden && !e.target.closest('#which')) menu(false); });
-  el.menu.addEventListener('keydown', (e) => { const l = [...el.menu.querySelectorAll('button:not([hidden])')], n = l.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(n + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); } else if (e.key === 'Tab') { e.preventDefault(); menu(false, true); } });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !el.menu.hidden) { e.preventDefault(); e.stopImmediatePropagation(); menu(false, true); } }, true);
+  document.addEventListener('click', (e) => { if (shown() && !e.target.closest('#which, #which-floor')) menu(false); });
+  for (const [m] of menus) m.addEventListener('keydown', (e) => { const l = [...m.querySelectorAll('button:not([hidden])')], n = l.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(n + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); } else if (e.key === 'Tab') { e.preventDefault(); menu(false, true); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown()) { e.preventDefault(); e.stopImmediatePropagation(); menu(false, true); } }, true);
 
   return {
-    fit, place, inset, menu, get kind() { return kind; }, get sheetOpen() { return sheet() && !!kind && kind !== 'start'; }, get menuOpen() { return !el.menu.hidden; },
+    fit, place, inset, menu, get kind() { return kind; }, get sheetOpen() { return sheet() && !!kind && kind !== 'start'; }, get menuOpen() { return !!shown(); }, press(b) { const which = b.id === 'which' ? 0 : 1; menu(menus[which][0].hidden, false, which); },
     toggle(on = !open) { if (start.mode) return; open = on; draw(); },
     paint(w) { decide(w); if (w.away) menu(false); stack(w); path(w); chips(w); total(w); if (kind === 'list') news(w); }, // words only
     lay(w) { const play = slot(); centre(w); measure(w); play?.(); }, // then sizes
-    plain() { kind = 'plain'; for (const c of cards) c.hidden = c.dataset.kind !== kind; el.slot.hidden = false; body.classList.add('plain', 'ready'); }, // no 3D: one card with what happened
+    plain() { kind = 'plain'; for (const c of cards) c.hidden = c.dataset.kind !== kind; el.slot.hidden = false; body.classList.add('plain', 'ready'); const name = document.createElement('span'); name.className = 'mark'; name.innerHTML = el.mark.innerHTML; el.mark.replaceWith(name); }, // and there the name is only a name: there is no house to go to
     say(text) { el.said.hidden = !text; words(el.said.firstChild, text); }, // the one quiet line over the chips
     arrive() { body.classList.add('ready'); if (!still) for (const x of [el.sums, el.dock, el.slot, el.said, ...el.chips.querySelectorAll('.fname, .chip')]) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: GLIDE }); },
   };

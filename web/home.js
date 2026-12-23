@@ -74,13 +74,14 @@ $('#askbox').addEventListener('keydown', (e) => {
 });
 
 // ---------- what the controls do ----------
+const seen = new Map(); // for a row that stands for several pieces: the one its last click went to
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.act) { if (!start.busy) hands()?.act(d.act, b); } else if (d.do === 'slot') dock.toggle(); else if (d.do === 'which') dock.menu(!dock.menuOpen); else if (b.id === 'send') send(); else if (b.id === 'again') location.reload();
+  if (d.act) { if (!start.busy) hands()?.act(d.act, b); } else if (d.do === 'slot') dock.toggle(); else if (d.do) dock.press(b); else if (b.id === 'send') send(); else if (b.id === 'again') location.reload();
   else if ('try' in d) { $('#ask').value = b.textContent; $('#ask').focus(); say(); grow(); }
   else if (start.mode === 'step' && d.level === 'house') start.leave(); // the mark, from the start step
   else if (!view || start.busy) return;
-  else if (d.piece) { const w = at(), ids = d.piece.split(' ').map(decodeURIComponent), i = w.room && listed(w.room).find((i) => i.id === ids[(ids.indexOf(hands().selected) + 1) % ids.length]); if (i) view.onTap(i); } // two of a kind: a second click goes to the other one
+  else if (d.piece) { const w = at(), ids = d.piece.split(' ').map(decodeURIComponent), now = hands().selected, i = w.room && listed(w.room).find((i) => i.id === ids[(ids.indexOf(ids.includes(now) ? now : seen.get(d.piece)) + 1) % ids.length]); if (i) { seen.set(d.piece, i.id); view.onTap(i); } } // two of a kind: each click goes to the next, also after the first was let go
   else if (d.room) view.focusRoom(d.room); else if (d.floor) view.focusFloor(Number(d.floor)); else if (d.level === 'house') view.focusHouse();
 });
 // a room's name points at the house: resting on it brings that room's lights up

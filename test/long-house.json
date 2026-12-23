@@ -250,7 +250,7 @@
 "items": []
 },
 {
-"name": "Garden hallway",
+"name": "Downstairs shower and laundry room",
 "poly": [
 [
 0.0,
@@ -402,7 +402,7 @@
 ]
 },
 {
-"name": "First floor",
+"name": "First floor maisonette",
 "rooms": [
 {
 "name": "North bedroom",
