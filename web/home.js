@@ -57,7 +57,7 @@ addEventListener('keydown', (e) => { // Escape goes one step at a time; the menu
 addEventListener('resize', () => { if (house) draw(); });
 
 // ---------- start ----------
-const handed = $('#handoff'); // the landing page's last frame, if the visitor came through it (index.html)
+const handed = $('#handoff'); clearTimeout(window.__handed); // the landing page's last frame, if the visitor came through it (index.html)
 const plain = (html) => { handed?.remove(); $('#poster').src = 'poster.jpg'; $('#wait').hidden = true; $('#plain').innerHTML = html; dock.plain(); };
 let late;
 try {

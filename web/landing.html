@@ -128,7 +128,7 @@
     .say { top: 84px; translate: none; width: auto; right: var(--edge); max-width: 600px; }
     .say p.lede { margin-top: 14px; } .say .row { margin-top: 20px; } .true { margin-top: 16px; }
     .stage .veil { background: linear-gradient(rgba(8, 9, 14, 0) calc(100% - 210px), rgba(8, 9, 14, .84) calc(100% - 112px), var(--night)); } /* the reel stands on it: words never sit on dots here either */
-    .say::before { content: ""; position: absolute; z-index: -1; inset: -90px -50vw -96px; background: linear-gradient(var(--night) 0, var(--night) calc(100% - 84px), rgba(8, 9, 14, 0)); pointer-events: none; }
+    .say::before { content: ""; position: absolute; z-index: -1; inset: -90px -50vw -96px; pointer-events: none; }
     .reel { left: var(--edge); right: var(--edge); width: auto; bottom: 18px; }
     .facts { grid-template-columns: 1fr; }
     .does { grid-template-columns: 1fr; } .does .screen { order: -1; }
@@ -147,12 +147,15 @@
   /* the track: with the film live (html.scrub) the stage is held while the page scrolls a few screens, and the scroll bar runs the film */
   .take { position: relative; } html.scrub .take { height: calc(100svh + var(--track)); --track: 400svh; } html.scrub .stage { position: sticky; top: 0; }
   .mark-scan { position: absolute; left: 0; top: calc(var(--track, 0px) * .15); width: 1px; height: 1px; } /* where "How a scan works" goes while the scroll bar runs the film */
+  /* 18: a flick on a phone lands on a chapter, never between two. A browser pulls to a stop within about a third of the window, so none of these eight is further than that from the next one's reach */
+  .stop { position: absolute; left: 0; top: calc(var(--track, 0px) * var(--p)); width: 1px; height: 1px; } @media (pointer: coarse) { html.scrub:not(.free) { scroll-snap-type: y proximity; } html.scrub .stop { scroll-snap-align: start; scroll-snap-stop: always; } }
   /* the words leave as the page moves, and the chapters take their place in the same column */
   .say { opacity: calc(1 - var(--away, 0)); transform: translateY(calc(var(--away, 0) * -36px)); } .stage.scan .say { visibility: hidden; }
   .chap { position: absolute; z-index: 3; left: var(--gutter); top: 50%; translate: 0 -58%; width: min(460px, 36vw); pointer-events: none; }
   .chap .card { position: absolute; left: 0; top: 0; width: 100%; translate: 0 -50%; visibility: hidden; } .chap .card.on { visibility: visible; }
   .chap .card > * { opacity: 0; } .chap .card.on > * { animation: chap-in var(--dur-stage) var(--ease-glide) both; animation-delay: calc(var(--i, 0) * 60ms); } .chap .card.off { visibility: visible; } .chap .card.off > * { animation: chap-out var(--dur-quick) var(--ease-glide) both; }
   @keyframes chap-in { from { opacity: 0; translate: 0 18px; filter: blur(6px); } to { opacity: 1; translate: 0 0; filter: blur(0); } } @keyframes chap-out { from { opacity: 1; } to { opacity: 0; translate: 0 -10px; } }
+  .chap .re { --i: 3; margin-top: 22px; } .again { pointer-events: auto; display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px 0 15px; border-radius: var(--r-pill); font-size: 15px; font-weight: 600; background: var(--raise-2); border: 1px solid var(--line-2); visibility: hidden; opacity: 0; transition: opacity var(--dur-arrive) var(--ease-glide), background var(--dur-quick) var(--ease-glide); } .again svg { width: 16px; height: 16px; } .again:hover { background: rgba(244, 234, 217, .18); } .stage.scan.rest .card.on .again { visibility: visible; opacity: 1; }
   .chap .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--on-ink); background: var(--ink); margin-bottom: 18px; }
   .chap h2, .chap .h { font-size: clamp(30px, 3.5vw, 52px); line-height: 1.04; font-weight: 650; letter-spacing: -.026em; text-wrap: balance; --i: 1; }
   .chap p { margin-top: 16px; color: var(--ink-2); font-size: clamp(16px, 1.25vw, 18px); max-width: 26em; text-wrap: pretty; --i: 2; }
@@ -160,13 +163,18 @@
   /* the cut between the lit house and the dark room: the lights have gone off, and night covers the picture for a moment */
   .cut { position: absolute; inset: 0; z-index: 1; background: var(--night); opacity: 0; pointer-events: none; }
   /* the headline is lit by the house: moonlit while the lamps are off, cream as they come on. --lit is how much of the house is lit (film.js, onLight) */
-  h1 { color: color-mix(in oklab, #a7b4d8 calc((1 - var(--lit, 1)) * 88%), var(--ink)); } .lede { opacity: calc(.74 + .26 * var(--lit, 1)); }
+  h1, .chap .h, .chap h2 { color: color-mix(in oklab, #ffb968 calc(var(--flash, 0) * 62%), var(--ink)); } h1 { color: color-mix(in oklab, #ffb968 calc(var(--flash, 0) * 62%), color-mix(in oklab, #a7b4d8 calc((1 - var(--lit, 1)) * 88%), var(--ink))); } .lede { opacity: calc(.74 + .26 * var(--lit, 1)); }
+  /* 18: a lamp that strikes throws a moment of warm light over the words and the night beside the house. --flash is 0 whenever the house rests */
+  .spill { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: var(--flash, 0); will-change: opacity; background: radial-gradient(70% 90% at 72% 52%, rgba(255, 178, 92, .14), rgba(255, 160, 80, .07) 45%, rgba(255, 150, 70, 0) 100%); }
+  @media (max-width: 1023px) { .spill { background: radial-gradient(130% 70% at 50% 74%, rgba(255, 178, 92, .14), rgba(255, 160, 80, .065) 50%, rgba(255, 150, 70, 0) 100%); } }
   .stage.scan .reel .pp { visibility: hidden; } .stage .scrollcue { position: absolute; z-index: 3; left: 50%; bottom: 22px; translate: -50% 0; font-size: 12px; font-weight: 600; color: var(--ink-3); display: none; align-items: center; gap: 8px; opacity: calc(1 - var(--away, 0) * 3); } html.scrub .stage.rest .scrollcue { display: inline-flex; } .scrollcue svg { width: 14px; height: 14px; }
   @media (min-width: 1024px) { .stage .scrollcue { left: auto; right: var(--gutter); translate: none; } } @media (max-width: 1023px) { html.scrub .stage.rest .scrollcue { display: none; } } /* under 1024 the reel has the foot of the stage; the first touch scrolls anyway */
   /* with the film run by the scroll bar, the picture of the measurement and its three captions are in the film; the words stay in the page for a reader that cannot see it */
   html.scrub #scan .plate { display: none; } html.scrub #scan :is(h2, .intro, .three) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } html.scrub #scan { padding-top: clamp(40px, 5vw, 72px); } html.scrub #scan .facts { margin-top: 0; }
   /* grain: the page below the film is the same filmed night as the canvas. One background, no layer, nothing to composite while the film runs */
-  main, footer { background-image: url(landing/tex/grain-256.jpg); background-size: 256px 256px; background-blend-mode: soft-light; background-color: var(--night); } footer { margin: 0; padding-left: var(--gutter); padding-right: var(--gutter); }
+  main, footer { background: var(--night) url(landing/tex/grain-night.png) 0 0 / 192px 192px; }
+  .veil::before { content: ""; position: absolute; inset: 0; background: url(landing/tex/grain-night.png) 0 0 / 192px 192px; -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--gutter) + min(520px, 40vw) - 30px), transparent calc(var(--gutter) + min(520px, 40vw) + 120px)); mask-image: linear-gradient(90deg, #000 calc(var(--gutter) + min(520px, 40vw) - 30px), transparent calc(var(--gutter) + min(520px, 40vw) + 120px)); } /* and beside the film, under the words. Never over the house */
+  @media (max-width: 1023px) { .veil::before { display: none; } .say::before { background: url(landing/tex/grain-night.png) 0 0 / 192px 192px; -webkit-mask-image: linear-gradient(#000 calc(100% - 84px), transparent); mask-image: linear-gradient(#000 calc(100% - 84px), transparent); } .chap::before { background: url(landing/tex/grain-night.png) 0 0 / 192px 192px; -webkit-mask-image: linear-gradient(#000 calc(100% - 110px), transparent); mask-image: linear-gradient(#000 calc(100% - 110px), transparent); } } footer { margin: 0; padding-left: var(--gutter); padding-right: var(--gutter); }
   /* type that moves with the page: each section's head rises into place as it comes into view, and the door's picture drifts. Tied to the scroll bar by the browser; where it cannot, they are simply there */
   @supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
     main :is(h2, h3, .intro, .facts p, .file, .steps, .cap) { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
@@ -177,9 +185,9 @@
   } }
   /* leaving for the showroom: the words step aside, the house glides to where the showroom keeps it (page.js, leave()) */
   html.leaving :is(.say, .chap, .reel, .mark, .scrollcue) { transition: opacity 260ms var(--ease-glide), translate 420ms var(--ease-glide); opacity: 0; translate: -28px 0; } @media (min-width: 1024px) { html.leaving .say { translate: -28px -54%; } html.leaving .chap { translate: -28px -58%; } } html.leaving .top .go { transition: opacity 200ms; opacity: 0; } html.leaving .stage .veil { opacity: 0; }
-  @media (max-width: 1023px) { .say { transform: translateY(calc(var(--away, 0) * -10px)); } /* the top line is just above it here */ .chap { top: 84px; translate: none; left: var(--edge); right: var(--edge); width: auto; max-width: 600px; } .chap .card { translate: none; } .chap .n { margin-bottom: 12px; } .chap p { margin-top: 10px; }
-    .chap::before { content: ""; position: absolute; z-index: -1; inset: -90px -50vw auto; height: calc(var(--sayh, 300px) + 100px); background: linear-gradient(var(--night) 0, var(--night) calc(100% - 84px), rgba(8, 9, 14, 0)); opacity: 0; } .stage.scan .chap::before { opacity: 1; } html.scrub .take { --track: 340svh; } }
-  @media (max-width: 719px) { .chap { top: 68px; } .chap h2, .chap .h { font-size: clamp(27px, 7.6vw, 34px); } .chap .row3 { display: none; }
+  @media (max-width: 1023px) { .say { transform: translateY(calc(var(--away, 0) * -10px)); } /* the top line is just above it here */ .chap { top: 84px; translate: none; left: var(--edge); right: var(--edge); width: auto; max-width: 600px; } .chap .card { translate: none; } .chap .n { margin-bottom: 12px; } .chap p { margin-top: 10px; } .chap .re { margin-top: 14px; }
+    .chap::before { content: ""; position: absolute; z-index: -1; inset: -90px -50vw auto; height: calc(var(--caph, 180px) + 130px); opacity: 0; } .stage.scan .chap::before { opacity: 1; } html.scrub .take { --track: 340svh; } }
+  @media (max-width: 719px) { .chap { top: 68px; } .chap .card:has(.n) { padding-left: 42px; } .chap .card .n { position: absolute; left: 0; top: 1px; margin: 0; } .chap h2, .chap .h { font-size: clamp(27px, 7.6vw, 34px); } .chap .row3 { display: none; }
     .go.small { height: 44px; padding: 0 16px 0 18px; } .reel .pp { width: 44px; height: 44px; } .reel { grid-template-columns: 44px 1fr; } .pin { width: 30px; height: 30px; margin: -15px 0 0 -15px; } } /* 15's critic: nothing to press under 44 px on a phone */
   /* until page.js takes over, the first screen is a picture with a caption: nothing on it waits for a script, or says it is loading (15's critic). It keeps the controls' room, so nothing jumps when they come */
   .reel:not(.on) :is(.pp, .beats) { visibility: hidden; } .reel.flat :is(.pp, .beats) { display: none; }
@@ -195,7 +203,7 @@
 <a class="skip" href="#scan">Skip the film</a>
 
 <div class="take" id="take">
-<span class="mark-scan" id="mark-scan"></span>
+<span class="mark-scan" id="mark-scan"></span><span class="stop" style="--p:0"></span><span class="stop" style="--p:.125"></span><span class="stop" style="--p:.24"></span><span class="stop" style="--p:.36"></span><span class="stop" style="--p:.5"></span><span class="stop" style="--p:.62"></span><span class="stop" style="--p:.81"></span><span class="stop" style="--p:1"></span>
 <header class="stage" id="stage" aria-label="HouseOS">
   <div class="top">
     <a class="mark" href="#take" aria-label="HouseOS"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b>House</b><span style="margin-left:-9px">OS</span></a>
@@ -205,6 +213,7 @@
   <canvas id="c" role="img" aria-label="An animation: a phone sweeps a living room, dots of light find its walls, floor and furniture, and the measurement becomes a small two-floor house lit from inside."></canvas>
   <div class="cut" id="cut"></div>
   <div class="veil"></div>
+  <div class="spill"></div>
   <div class="sizes" id="sizes" aria-hidden="true"></div>
   <div class="say" id="say">
     <h1>Your own house, small enough to rearrange.</h1>
@@ -229,14 +238,14 @@
   </div>
   <span class="hint" id="hint" aria-hidden="true"></span>
   <!-- 17: the film's chapters while the scroll bar runs it. The same words are in #scan below for a reader that cannot see them -->
-  <div class="chap" id="chap" aria-hidden="true">
-    <div class="card" data-k="0"><p class="h">How a scan works</p><p>Recent iPhone and iPad Pro models carry a LiDAR sensor: it times light to measure how far away things are. Scroll, and you are holding it.</p></div>
-    <div class="card" data-k="1"><span class="n">1</span><p class="h">Dots</p><p>The sensor measures the distance to everything it can see, a few metres out. Glass sends nothing back, so windows stay dark.</p></div>
-    <div class="card" data-k="2"><span class="n">2</span><p class="h">Edges</p><p>Apple’s RoomPlan fits flat walls to the dots and finds the doors and windows in them. This wall is 5.40&nbsp;m long.</p></div>
-    <div class="card" data-k="3"><span class="n">3</span><p class="h">Boxes</p><p>Each piece of furniture gets a kind and a size. This sofa is 2.10&nbsp;×&nbsp;0.92&nbsp;m, so HouseOS knows what fits in its place.</p></div>
-    <div class="card" data-k="4"><p class="h">That is the whole scan</p><p>A small file of measurements, not a video.</p><div class="row3"><span><i>wall</i>5.40 × 2.50 m</span><span><i>window</i>1.50 × 1.25 m</span><span><i>sofa</i>2.10 × 0.80 × 0.92 m</span></div></div>
-    <div class="card" data-k="5"><p class="h">The file becomes the house</p><p>Every wall, window and piece goes back where the scan found it: three floors and thirteen rooms from 24 KB.</p></div>
-    <div class="card" data-k="6"><p class="h">Then the lamps come on</p><p>The room you scanned lights last. This is the house the page opened on.</p></div>
+  <div class="chap" id="chap">
+    <div class="card" data-k="0" aria-hidden="true"><p class="h">How a scan works</p><p>Recent iPhone and iPad Pro models carry a LiDAR sensor: it times light to measure how far away things are. Scroll, and you are holding it.</p></div>
+    <div class="card" data-k="1" aria-hidden="true"><span class="n">1</span><p class="h">Dots</p><p>The sensor measures the distance to everything it can see, a few metres out. Glass sends nothing back, so windows stay dark.</p></div>
+    <div class="card" data-k="2" aria-hidden="true"><span class="n">2</span><p class="h">Edges</p><p>Apple’s RoomPlan fits flat walls to the dots and finds the doors and windows in them. This wall is 5.40&nbsp;m long.</p></div>
+    <div class="card" data-k="3" aria-hidden="true"><span class="n">3</span><p class="h">Boxes</p><p>Each piece of furniture gets a kind and a size. This sofa is 2.10&nbsp;×&nbsp;0.92&nbsp;m, so HouseOS knows what fits in its place.</p></div>
+    <div class="card" data-k="4" aria-hidden="true"><p class="h">That is the whole scan</p><p>A small file of measurements, not a video.</p><div class="row3"><span><i>wall</i>5.40 × 2.50 m</span><span><i>window</i>1.50 × 1.25 m</span><span><i>sofa</i>2.10 × 0.80 × 0.92 m</span></div></div>
+    <div class="card" data-k="5" aria-hidden="true"><p class="h">The file becomes the house</p><p>Every wall, window and piece goes back where the scan found it: three floors and thirteen rooms from 24 KB.</p></div>
+    <div class="card" data-k="6"><p class="h" aria-hidden="true">Then the lamps come on</p><p aria-hidden="true">The room you scanned lights last. This is the house the page opened on.</p><div class="re"><button class="again" id="again"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.6v2.6h2.6"/></svg>Scan again</button></div></div>
   </div>
   <span class="scrollcue" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M4 9.5 8 13l4-3.5"/></svg>Scroll to run the scan yourself</span>
 </header>

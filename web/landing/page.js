@@ -26,8 +26,9 @@ const alone = q.has('alone'); if (alone) stage.classList.add('alone'); // ?alone
 // 17: where the showroom keeps the house, and a room: what dock.js's inset() returns for a window at least 620 tall. Read off the dock; tools/play-landing.mjs holds the two houses together, to the pixel
 const SHOWROOM = (room) => (innerWidth <= 720 ? { left: 0, right: 0, top: 50, bottom: 214 } : innerWidth <= 1023 ? { left: 24, right: 24, top: 46, bottom: 224 } : { left: 24, right: room ? (innerWidth <= 1100 ? 320 : 332) : 24, top: 46, bottom: 180 });
 let leaving = null; // what the page is leaving for: { room } once it is
-const inset = () => { if (alone) return { left: 0, right: 0, top: 0, bottom: 0 }; if (leaving) { const i = SHOWROOM(leaving.room); return { ...i, right: i.right - (innerWidth - canvas.clientWidth) }; } const s = stage.getBoundingClientRect(), t = $('#say').getBoundingClientRect(), r = $('#reel').getBoundingClientRect(), wide = innerWidth >= 1024; return wide ? { left: Math.round(t.right - s.left + 8), right: Math.max(8, Math.round(t.left - s.left - 64)), top: 56, bottom: 20 } : { left: 0, right: 0, top: Math.round(t.bottom - s.top + 4), bottom: Math.round(s.bottom - r.top + 4) }; };
-const lay = () => { stage.style.setProperty('--sayh', $('#say').offsetHeight + 'px'); const i = inset(); for (const k of ['left', 'right', 'top', 'bottom']) stage.style.setProperty('--f' + k[0], i[k] + 'px'); }; lay(); addEventListener('resize', lay); document.fonts?.ready.then(lay); if (alone) pic.hidden = true;
+const inset = () => { if (alone) return { left: 0, right: 0, top: 0, bottom: 0 }; if (leaving) { const i = SHOWROOM(leaving.room); return { ...i, right: i.right - (innerWidth - canvas.clientWidth) }; } const s = stage.getBoundingClientRect(), wide = innerWidth >= 1024, t = !wide && stage.classList.contains('scan') ? { bottom: $('#chap').getBoundingClientRect().top + chapH() } : $('#say').getBoundingClientRect(), r = $('#reel').getBoundingClientRect(); return wide ? { left: Math.round(t.right - s.left + 8), right: Math.max(8, Math.round(t.left - s.left - 64)), top: 56, bottom: 20 } : { left: 0, right: 0, top: Math.round(t.bottom - s.top + 4), bottom: Math.round(s.bottom - r.top + 4) }; };
+const chapH = () => Math.max(...[...document.querySelectorAll('.chap .card')].map((c) => c.offsetHeight)); // 18: on a phone the chapters are shorter than the opening words, and the film takes the height they leave
+const lay = () => { stage.style.setProperty('--sayh', $('#say').offsetHeight + 'px'); stage.style.setProperty('--caph', chapH() + 'px'); const i = inset(); for (const k of ['left', 'right', 'top', 'bottom']) stage.style.setProperty('--f' + k[0], i[k] + 'px'); }; lay(); addEventListener('resize', lay); document.fonts?.ready.then(lay); if (alone) pic.hidden = true;
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 const BEATS = () => [0, film.T.snap, film.T.pull, film.T.dark, film.T.end];
 function tick() { // the four hairlines fill as the film goes
@@ -56,7 +57,7 @@ let got = null; const fetchPack = async () => { // how much of it is in is drawn
 async function begin(force) {
   try {
     stage.classList.remove('plain', 'rest'); stage.classList.add('loading'); strip.classList.add('on'); pp.hidden = false; strip.classList.remove('flat'); say('Loading the house');
-    for (const f of ['house.js', 'landing/film.js', 'theme.js', '/vendor/three/build/three.module.min.js', '/vendor/three/examples/jsm/loaders/GLTFLoader.js', '/vendor/three/examples/jsm/utils/BufferGeometryUtils.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.append(l); } // asked for together, not one after the other finds it
+    for (const f of ['house.js', 'landing/film.js', 'landing/light.js', 'theme.js', '/vendor/three/build/three.module.min.js', '/vendor/three/examples/jsm/loaders/GLTFLoader.js', '/vendor/three/examples/jsm/utils/BufferGeometryUtils.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.append(l); } // asked for together, not one after the other finds it
     got = fetchPack(); loadTex(); await script('core.js'); const C = window.Core, json = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r.json(); };
     const [scan, sold, show, shapes, look, house, reel] = await Promise.all([json('sample-scan.json'), json('catalog.json'), json('showroom.json'), json('models/fixtures.json'), import('../theme.js'), import('../house.js'), import('./film.js')]);
     kit = reel; THREE = house.THREE; const catalog = C.loadCatalog(sold), home = C.furnish(C.load(scan), show, catalog, false), names = await pack(THREE).catch(() => false); got = null;
@@ -65,10 +66,10 @@ async function begin(force) {
   } catch (e) { console.warn(e); still('failed'); }
 }
 // Once the film is over, on a computer: the showroom's own model files, one more time and at the lowest priority, so that it opens at once. A phone is not sent them unasked.
-// 17: Astra's four pictures the film lights with (docs/design/17-assets.md). Asked for with the house and never waited for: the film is made with whichever have arrived, and draws its own stand-in for the rest
-const tex = {}, loadTex = () => { for (const [k, f] of [['haze', 'haze-512.jpg'], ['graphite', 'matcap-graphite.jpg'], ['glass', 'matcap-glass.jpg'], ['gobo', 'moon-gobo.jpg']]) { const i = new Image(); i.decoding = 'async'; i.onload = () => { tex[k] = i; }; i.src = 'landing/tex/' + f; } };
-const texOf = () => Object.fromEntries(Object.entries(tex).map(([k, i]) => { const t = new THREE.Texture(i); if (k === 'graphite' || k === 'glass') t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return [k, t]; }));
-const onLight = (lit) => stage.style.setProperty('--lit', lit.toFixed(3));
+// Astra's haze (docs/design/17-assets.md): asked for with the house and never waited for: the film draws its own stand-in. The other three pictures of brief 17 went when the phone and the moonlight became real light (light.js)
+const tex = {}, loadTex = () => { for (const [k, f] of [['haze', 'haze-512.jpg']]) { const i = new Image(); i.decoding = 'async'; i.onload = () => { tex[k] = i; }; i.src = 'landing/tex/' + f; } };
+const texOf = () => Object.fromEntries(Object.entries(tex).map(([k, i]) => { const t = new THREE.Texture(i); t.needsUpdate = true; return [k, t]; }));
+const onLight = (lit, flash = 0) => { stage.style.setProperty('--lit', lit.toFixed(3)); stage.style.setProperty('--flash', flash.toFixed(3)); }; // 18: --flash is a lamp striking: it throws a moment of warm light on the words too
 let later = false; const warm = () => { if (!later || !matchMedia('(pointer: fine)').matches) return; for (const f of later) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = f; document.head.append(l); } later = false; };
 async function make(home, catalog, shapes, theme, house, force) {
   view = house.createHouseView({ canvas, labelLayer: null, theme, house: home, catalog, shapes, inset }); await view.start({ asleep: true });
@@ -77,7 +78,7 @@ async function make(home, catalog, shapes, theme, house, force) {
   await view.shaders;
   film = kit.createFilm(view, { say, tags: $('#sizes'), inset, tex: texOf(), onLight }); film.warm(); view.wake(); film.at(0); view.liveOnce(); stage.classList.remove('loading'); stage.classList.add('live'); setTimeout(() => { pic.hidden = true; }, 600); soon();
   if (!q.has('noscrub') && !alone) { track(true); onScroll(); } // the scroll bar can run the film from now on
-  window.__film = film; window.__view = view; window.__bench = () => kit.benchFilm(view, film); window.__rest = () => { rested(); view.invalidate(); }; window.__scrub = { p: () => p, side: () => side, at: (u) => scrollTo({ top: take.offsetTop + u * (take.offsetHeight - stage.offsetHeight), behavior: 'instant' }) }; // for the tools that take pictures
+  window.__film = film; window.__view = view; window.__bench = () => kit.benchFilm(view, film); window.__rest = () => { rested(); view.invalidate(); }; window.__scrub = { p: () => p, side: () => side, at: (u) => { free(); scrollTo({ top: take.offsetTop + u * (take.offsetHeight - stage.offsetHeight), behavior: 'instant' }); } }; // for the tools that take pictures
   view.onDraw = ((draw) => () => { draw?.(); tick(); if (gaps && playing) { const t = performance.now(); if (drew) gaps.push(t - drew); drew = t; } })(view.onDraw);
   if (q.has('t')) { const t = Number(q.get('t')) || 0; film.seek(t); tick(); say(film.caption(t)); state(); return; } // ?t=5200 holds one frame, for pictures
   if (q.has('end')) { window.__rest(); return; }
@@ -86,17 +87,17 @@ async function make(home, catalog, shapes, theme, house, force) {
 // The track is for a device that can follow a hand. The film's own first play is timed: under 22 frames a second (a phone saving its battery still gives 30) the page stays brief 15's, with the plate
 let gaps = [], drew = 0; const slow = () => { const g = gaps?.sort((a, b) => a - b); gaps = null; if (g?.length > 60 && g[g.length >> 1] > 45 && side === 'rest' && scrollY < 8) track(false); };
 pp.addEventListener('click', () => { if (!film || side !== 'rest') return; if (film.over) { wanted = true; return run(0, true); } if (playing) { wanted = false; film.pause(); } else { wanted = true; run(film.time); } });
-beats.forEach((b, k) => b.addEventListener('click', async () => { if (!film) return; if (side === 'scan') return scrollTo({ top: take.offsetTop + pOf(BEATS()[k] + 1) * (take.offsetHeight - stage.offsetHeight), behavior: 'smooth' }); wanted = true; film.pause(); await Promise.resolve(); playing = false; run(BEATS()[k], true); }));
+beats.forEach((b, k) => b.addEventListener('click', async () => { if (!film) return; if (side === 'scan') { free(); return scrollTo({ top: take.offsetTop + pOf(BEATS()[k] + 1) * (take.offsetHeight - stage.offsetHeight), behavior: 'smooth' }); } wanted = true; film.pause(); await Promise.resolve(); playing = false; run(BEATS()[k], true); }));
 
 // ---------- 17: the scroll bar runs the film (docs/design/17-landing-2.md, section 4) ----------
 // The stage is held for a track a few screens long. p is how far down the track the page is, 0 to 1. Above DIP the page is on the lit house ('rest' side): the clock owns the
 // film, and once it has rested the first scroll takes the lamps down. Past DIP it is in the dark room ('scan' side) and p is a place in the film. The film never jumps to that
-// place: it chases it, on a TAU ms ease, no faster than FWD times real time when it is near and twice that when it is seconds behind, so a hard flick on a phone still
-// gets its lamps before the page has moved on, and the snap and the lamps still have their own weight. Crossing DIP is a cut, through night.
+// place: it chases it, on a TAU ms ease, no faster than FWD times real time, so the snap and the lamps have their own weight. Crossing DIP is a cut, through night. 18: so is being
+// left far behind: nobody watches seconds of film rushed through. Night falls, and the film goes on just before the place the hand has reached, or as the lamps come on (leap).
 const take = $('#take'), cut = $('#cut'), cards = [...document.querySelectorAll('.chap .card')];
-const DIP = .1, A1 = .085, B0 = .13, B1 = .58, C1 = .66, D1 = .965, TAU = 110, FWD = 3, BACK = 5;
+const DIP = .1, A1 = .085, B0 = .13, B1 = .58, C1 = .66, D1 = .965, TAU = 110, FWD = 3, BACK = 5, FAR = 3900, FARBACK = 5200, LAMPS = 1.7;
 const clamp01 = (v) => Math.min(1, Math.max(0, v)), lerp = (a, b, u) => a + (b - a) * clamp01(u), smooth = (u) => u * u * (3 - 2 * u);
-let p = 0, side = 'rest', cutting = false, chase = 0, last = 0, wasOver = false, card = -1;
+let p = 0, side = 'rest', cutting = false, chase = 0, last = 0, wasOver = false, card = -1, pace = FWD;
 const map = (p) => { const T = film.T; if (p < DIP) return { side: 'rest', t: lerp(T.end, T.dark - 150, smooth(clamp01(p / A1))) }; // the lamps go down as the page starts to move
   return { side: 'scan', t: p < B0 ? lerp(0, T.anti, (p - DIP) / (B0 - DIP)) : p < B1 ? lerp(T.anti, T.snap, (p - B0) / (B1 - B0)) : p < C1 ? lerp(T.snap, T.pull, (p - B1) / (C1 - B1)) : lerp(T.pull, T.end, (p - C1) / (D1 - C1)) }; };
 const pOf = (t) => { const T = film.T; return t < T.anti ? lerp(DIP, B0, t / T.anti) : t < T.snap ? lerp(B0, B1, (t - T.anti) / (T.snap - T.anti)) : t < T.pull ? lerp(B1, C1, (t - T.snap) / (T.pull - T.snap)) : lerp(C1, D1, (t - T.pull) / (T.end - T.pull)); };
@@ -119,29 +120,43 @@ function onScroll() {
 }
 function step(now) { // one frame of the chase
   chase = 0; if (cutting || !near) return; const want = map(p), dt = Math.min(50, now - last); last = now; if (want.side !== side) return;
-  if (playing) { film.pause(); playing = false; } const t = film.over ? film.T.end : film.time, d = want.t - t;
+  if (playing) { film.pause(); playing = false; } const t = film.over ? film.T.end : film.time, d = want.t - t; if (side === 'scan' && (d > FAR || d < -FARBACK)) return leap(); if (d <= 0) pace = FWD;
   if (Math.abs(d) < 2) { if (want.t >= film.T.end - 1) { if (!film.over) rested(); if (side === 'scan') chapter(6); } else if (d) { film.seek(want.t); say(film.caption(want.t)); } state(); tick(); return; } // there: the house settles and nothing more is drawn
-  view.onPick = null; wasOver = true; wanted = false; const s = d * (1 - Math.exp(-dt / TAU)), lim = (d > 0 ? FWD * (1 + clamp01((d - 1500) / 2500)) : BACK) * dt, to = t + (Math.abs(s) > lim ? Math.sign(d) * lim : Math.abs(s) < .6 ? d : s);
+  view.onPick = null; wasOver = true; wanted = false; const s = d * (1 - Math.exp(-dt / TAU)), lim = (d > 0 ? pace : BACK) * dt, to = t + (Math.abs(s) > lim ? Math.sign(d) * lim : Math.abs(s) < .6 ? d : s);
   film.seek(to); say(side === 'scan' || to < film.T.end ? film.caption(to) : REST()); if (side === 'scan') chapter(CARD(to)); state(); tick(); chase = requestAnimationFrame(step);
+}
+const night = (ms = 200) => cut.animate([{ opacity: 1 }], { duration: ms, easing: 'ease-in', fill: 'forwards' }).finished, dawn = () => cut.animate([{ opacity: 0 }], { duration: calm ? 1 : 460, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' }); // both from wherever it stands
+const nearTo = (t, from) => { const T = film.T; pace = t >= T.dark ? LAMPS : FWD; return t >= T.dark ? T.lights - 60 : Math.max(0, Math.min(T.end, t + (t > from ? -450 : 450))); }; // where the film goes on after a cut: a little before the place the hand has reached, or as the lamps come on
+const past = () => { if (side === 'scan' && p > D1) { rested(); chapter(6); } view.hush(); }; // the page went right past: the house is lit when it comes back, and nothing is drawn for nobody
+async function leap() { // 18: the hand is seconds away: a cut, on the same side
+  cutting = true; view.onPick = null; await night(170); cutting = false; const want = map(p); if (want.side !== side) return cross(want.side);
+  const to = nearTo(want.t, film.time); film.seek(to); say(film.caption(to)); chapter(CARD(to)); state(); tick(); dawn();
+  if (!near) return past(); last = performance.now(); chase ||= requestAnimationFrame(step);
 }
 async function cross(to) { // the cut: night covers the picture, the film is put where the other side starts, night lifts
   if (cutting) return; cutting = true; wanted = false; if (playing) { film.pause(); playing = false; } view.onPick = null; wasOver = true;
-  if (!calm && near) await cut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished;
-  side = to; stage.classList.toggle('scan', to === 'scan'); film.seek(to === 'scan' ? 0 : film.T.dark - 150); chapter(to === 'scan' ? 0 : -1); state(); tick(); say(film.caption(film.time));
-  cut.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 1 : 460, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' }); cutting = false; if (!near) { if (side === 'scan') { rested(); chapter(6); } return view.hush(); } // the page went right past: the house is lit when it comes back, and nothing is drawn for nobody
+  if (!calm && near) await night();
+  side = to; stage.classList.toggle('scan', to === 'scan'); { const w = map(p); pace = FWD; film.seek(to !== 'scan' ? film.T.dark - 150 : w.side === to && w.t > FAR ? nearTo(w.t, 0) : 0); } lay(); if (innerWidth < 1024) film.refit(); /* the two sides leave the house different room */ chapter(to === 'scan' ? CARD(film.time) : -1); state(); tick(); say(film.caption(film.time));
+  dawn(); cutting = false; if (!near) return past();
   if (map(p).side !== side) return cross(map(p).side); last = performance.now(); chase ||= requestAnimationFrame(step);
 }
+// 18: a flick on a phone lands on a chapter (landing.html, .stop). A place that is asked for is not pulled to the nearest of them: free() lets go until the next touch, and from the foot of the scan down the page is free
+const free = () => document.documentElement.classList.add('free'); let auto = 0;
+for (const e of ['touchstart', 'wheel', 'keydown', 'pointerdown']) addEventListener(e, () => { if (auto) { cancelAnimationFrame(auto); auto = 0; } if (e === 'touchstart') document.documentElement.classList.toggle('free', p > .985); }, { passive: true, capture: true });
+// "Scan again", at the foot: the scan from its start, at its own speed. It moves the scroll bar, so any touch, key or turn of the wheel takes over from where it is (heard on the way down: the house keeps a wheel turned over it to itself)
+$('#again').addEventListener('click', () => { if (!film || side !== 'scan' || !film.over) return; free(); const go = (t) => scrollTo({ top: take.offsetTop + pOf(t) * (take.offsetHeight - stage.offsetHeight), behavior: 'instant' }); let t = 0, was = 0; go(1); onScroll();
+  const run = (now) => { auto = requestAnimationFrame(run); if (cutting || film.over || (!t && film.time > 900)) { was = now; return; } t = Math.min(film.T.end + 1, (t || film.time) + Math.min(50, now - (was || now))); was = now; go(Math.max(1, t)); if (t > film.T.end) { cancelAnimationFrame(auto); auto = 0; } }; auto = requestAnimationFrame(run); });
 addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
 document.querySelector('.more')?.addEventListener('click', (e) => { if (!document.documentElement.classList.contains('scrub')) return; e.preventDefault(); $('#mark-scan').scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' }); });
 
 // ---------- 17: leaving for the showroom is one move, not a page that starts cold (section 8) ----------
 // The words step aside while the house goes to where the showroom keeps it, or goes into the room that was tapped, by the showroom's own travel (house.js, go()). That last frame is
 // handed over, and the showroom shows it until its own house is up (web/index.html, web/home.js). While the film is still running there is no lit house to hand over: night covers it, and the
-// showroom opens as it always does. From further down the page, with less motion, or when the stage does not fill the window, a link is a link.
-const FRAME = 'houseos:handoff';
+// showroom opens as it always does. The same when it will open another house. From further down the page, with less motion, or when the stage does not fill the window, a link is a link.
+const FRAME = 'houseos:handoff', ours = () => { try { return localStorage.getItem('house-in-view') !== 'mine'; } catch { return true; } }; // 18: a visitor whose showroom holds their own scan (start.js, SEEN) is not handed a picture of the sample house
 async function leave(href, room) {
   if (leaving) return; const go = () => { location.href = href; }, b = stage.getBoundingClientRect(); if (!film || !seen || calm || document.hidden) return go(); const root = document.documentElement;
-  if (!film.over || cutting || Math.abs(b.top) > 1 || Math.abs(b.height - innerHeight) > 1) { leaving = {}; film.pause(); playing = false; root.classList.add('leaving'); await cut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}); return go(); }
+  if (!ours() || !film.over || cutting || Math.abs(b.top) > 1 || Math.abs(b.height - innerHeight) > 1) { leaving = {}; film.pause(); playing = false; root.classList.add('leaving'); await cut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}); return go(); }
   leaving = { room }; view.onPick = null; view.hint(null); $('#hint').classList.remove('on'); root.classList.add('leaving'); if (room) view.focusRoom(room.id); else view.focusHouse(620);
   const t0 = performance.now(); await new Promise((ok) => { const f = () => (view.resting() || performance.now() - t0 > 2500 ? ok() : requestAnimationFrame(f)); requestAnimationFrame(f); }); // the travel, then the walls that follow it
   try { view.liveOnce(); sessionStorage.setItem(FRAME, JSON.stringify({ at: Date.now(), to: new URL(href, location.href).search, w: innerWidth, h: innerHeight, cw: canvas.clientWidth, frame: canvas.toDataURL('image/jpeg', .86) })); } catch { try { sessionStorage.removeItem(FRAME); } catch {} } go();

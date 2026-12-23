@@ -134,6 +134,8 @@
   {"name": "landing-chapter-4", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}, {"eval": "__scrub.at(0.62)", "wait": 700}, {"waitFor": "canvas[data-settled='1']"}]},
   {"name": "landing-chapter-5", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}, {"eval": "__scrub.at(0.8)", "wait": 700}, {"waitFor": "canvas[data-settled='1']"}]},
   {"name": "landing-chapter-6", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}, {"eval": "__scrub.at(0.95)", "wait": 700}, {"waitFor": "canvas[data-settled='1']"}]},
+  {"name": "landing-again", "path": "/landing.html?end", "sizes": ["1440x900", "768x1024", "390x844", "360x740"], "steps": [{"waitFor": "canvas[data-settled='1']"}, {"eval": "__scrub.at(1)", "wait": 2800}, {"waitFor": "canvas[data-settled='1']"}]},
+  {"name": "landing-strike", "path": "/landing.html?t=11750", "sizes": ["1440x900", "390x844"]},
   {"name": "landing-facts", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}, {"eval": "document.querySelector('.facts').scrollIntoView({ behavior: 'instant', block: 'center' })", "wait": 600}]},
   {"name": "landing-change", "path": "/landing.html?end", "sizes": ["1440x900", "1024x768", "768x1024", "390x844", "360x740"], "steps": [{"waitFor": "canvas[data-settled='1']"}, {"eval": "document.querySelector('#screen').scrollIntoView({ behavior: 'instant', block: 'center' })", "wait": 2600}]},
   {"name": "landing-door", "path": "/landing.html?end", "sizes": ["1440x900", "1024x768", "768x1024", "390x844", "360x740"], "steps": [{"waitFor": "canvas[data-settled='1']"}, {"eval": "document.querySelector('.door').scrollIntoView({ behavior: 'instant', block: 'center' })", "wait": 600}]},
@@ -144,7 +146,7 @@
   {"name": "landing-nojs", "path": "/landing.html", "size": "390x844", "nojs": true},
   {"name": "landing-unfurnished", "path": "/landing.html", "size": "1440x900", "block": "\\.pack|\\.glb", "steps": [{"waitFor": ".stage.plain"}]},
   {"name": "landing-arrive", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}, {"click": ".say .go", "wait": 100}, {"waitFor": "body.ready canvas[data-settled='1']", "wait": 700}]},
-  {"name": "landing-film", "path": "/landing.html?t=0", "sizes": ["1440x900", "390x844"], "film": 14.8, "play": [{"click": "#pp", "wait": 0}]},
+  {"name": "landing-film", "path": "/landing.html?t=0", "sizes": ["1440x900", "390x844"], "film": 15.4, "play": [{"click": "#pp", "wait": 0}]},
   {"name": "landing-track", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}], "film": 12, "play": [{"eval": "(async () => { const go = (a, b, ms) => new Promise((ok) => { const t0 = performance.now(), f = (n) => { const u = Math.min(1, (n - t0) / ms); __scrub.at(a + (b - a) * u); u < 1 ? requestAnimationFrame(f) : ok() }; requestAnimationFrame(f) }); await go(0, 1, 8000); await go(1, 0, 3000) })()", "wait": 0}]},
   {"name": "landing-leave", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}], "film": 2.4, "play": [{"click": ".say .go", "wait": 0}]}
 ]

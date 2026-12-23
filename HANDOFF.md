@@ -361,6 +361,58 @@ nothing off screen; no sideways scroll at 320.
 
 **`tools/shoot.mjs` now takes 302 shots in 11.2 minutes** (it was 271 in 9.8); `factory/checks.json` gives it 20.
 
+## The landing page, third pass: light, and six small faults (brief 18-landing-light)
+
+Read the section above first: the track, the cut and the hand-off work as it says, except where this one differs. There was no separate spec; the pictures decided. `web/house.js` was not touched, and no three.js file was added to the public copy.
+
+**The light** is in `web/landing/light.js` (new, 19 KB). It makes four things; `film.js` places them and says when.
+
+- **`makePhone`**: a rounded metal body with true edges, lit by one made-up studio (`studio()` in the shader: a cool window on the left, a warm lamp on the right). The glass reflects that window, so it slides over the screen as the phone turns.
+  Behind the phone is one quad with its shadow and the light of its screen; the floor and the nearest dots catch the same light (`uSpot`, `uHand`).
+- **`makeMoon`**: a shaft of moonlight from the scanned window (10 steps a pixel), where it lands on the floor, and 420 specks of dust in it.
+- **`makeStrikes`**: a core, a streak, a halo and lit air round each bulb for about a second. The lamp itself goes past full and settles on exactly its resting level.
+- **`makeGrain`**: fine film grain, gone before the film ends.
+
+There is no bloom pass of ours: values over 1 bloom in the finish `house.js` already has. **At rest all of it is hidden, and the house is main's, pixel for pixel**: 0 of 15,552,000 values differ at 2880x1800, 0 of 3,949,920 at 780x1688.
+Dots now have depth (near ones large and soft, far ones dim). `--flash` on the stage (0 to 1, 0 at rest) warms the headline and the page as each lamp strikes. The page's own grain is baked on the night colour (`tex/grain-night.png`), because soft light on near-black does nothing.
+
+**The six faults**
+
+1. **A flick.** On touch screens the track has eight scroll-snap stops (`.stop` in `landing.html`), so a flick lands on a chapter. They must stay close together: Chrome ignores `scroll-snap-stop` in this mode and only pulls to a stop within about a third of the window. From the foot down the page is free.
+   "Scan again" at the foot runs the scan at its own speed; a finger, key or wheel takes over.
+2. **A jump** is a cut (`leap()` in page.js): over 3.9 s ahead or 5.2 s behind, night falls and the film goes on just before the new place, or as the lamps come on. Top speed is 3 again, not 6.
+3. **The upper floor** is laid where it belongs once the camera is far enough back. It is whole and clear of the button at 1024, 1440 and 1920; before, it dropped in from above the frame.
+4. **Phones:** the scan starts 26% down the window, not 43%. The step number shares the heading's line. A resize in mid film also no longer turns the house.
+5. **The hand-off** is skipped when `localStorage['house-in-view']` is `mine`: that visitor gets a plain link.
+6. **The hand-off picture** goes by itself if a script fails, or after 9 s. `home.js` stops that timer.
+
+**Tools.** `make-landing.mjs light` makes the two close strips, and with `BEFORE=http://localhost:<port>` (another copy of the site, running) the side by side. `play-landing.mjs` makes 101 checks. The shots `landing-again` and `landing-strike` are new. Pictures: `docs/design/pictures/18-build-*`.
+
+**Measured on 23 December, this Mac, Chrome without a window**, taking turns with brief 17's page.
+
+| | Brief 17 | Now |
+|---|---|---|
+| 2880x1800, the film, median and 95th percentile of 1,080 frames | 2.9 and 5.1 ms | 3.4 and 5.5 ms |
+| the same, frames over 8.3 ms, a run | 1 to 3 | 1 to 5; worst 11.6 to 14.5 ms |
+| 2880x1800, at 1, 3 and 6 times forwards, 3 and 5 backwards | 1 over of 5,943 | 1 over of 6,195, medians 3.4 |
+| 1440x900 | median 1.4, worst 6.3 ms | median 1.5, worst 7.0 ms |
+| 780x1688 (a phone's size, not a phone) | median 1.4, worst 5.9 ms | median 1.6, worst 6.8 ms |
+| Draw calls in the film | 231 | 234 |
+| Frames drawn at rest, held, scrolled away | 0 | 0 |
+| Words, 9 and 4 Mbit/s | 120 to 124, 240 ms | 116 to 124, 252 ms |
+| The film starts, 9 and 4 Mbit/s | 5.90, 12.86 s | 5.86, 12.80 s |
+| Before the film | 5,765 KB in 31 requests | 5,721 KB in 29 |
+| The page itself, before the words | 38 KB | 41 KB |
+| `web/landing/` with the page | 8.76 MB | 8.72 MB |
+| The showroom's first and later visit | 1,123 and 201 ms | 1,110 and 182 ms |
+
+The late frames are the film's first ones, while the graphics card wakes up and the lit still is fading over them. When it was fully asleep, up to 12 of the first 15 frames took 8 to 13 ms; brief 17's page was less exposed to this because each frame cost half a millisecond less.
+Grain, moonlight and the phone's own camera therefore start a quarter of a second in or later. From there on no frame went over. The full shoot takes 308 shots in 11.1 minutes.
+
+**One check changed:** "never faster than six times" on a full jump now asks for a cut, with the lamps under twice their speed; a nearby place is run to under 3.4 times with no cut. Nothing was dropped.
+
+**Not checked:** a real phone (flicks were made by Chrome's own touch input), Safari, Firefox, a 120 Hz screen, a screen reader.
+
 ## The mark in the dock: a pendant over the word "Ask" (brief 16)
 
 Spec: `docs/design/16-orb.md`. Built pictures: `docs/design/pictures/16-b-*`, named like the designer's `16-pick-*`.
