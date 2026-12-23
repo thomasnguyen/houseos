@@ -13,7 +13,7 @@ never been built or run.
 
 1. `npm install` once. It brings in three.js, which our own server hands to the page, so the app runs with the network off (apart from AI).
 2. For AI, put `AI_PROXY_URL` and `AI_PROXY_TOKEN` in `.env.local` (git ignores it). Or set `ANTHROPIC_API_KEY` to use Claude.
-3. `npm start` (Node 22.9 or later), then open http://localhost:8787. Without either, makeovers use a simple built-in planner.
+3. `npm start` (Node 22.9 or later), then open http://localhost:8787. A visitor on that bare address sees the landing page first; http://localhost:8787/?showroom goes straight in. Without either key, makeovers use a simple built-in planner.
 
 If both are set, the proxy is used; `AI=claude` switches and `AI=off` turns it off. `AI_MODEL` picks another proxy model
 (default `@cf/openai/gpt-oss-120b`, chosen in `docs/ai-results.md`), `CLAUDE_MODEL` another Claude (default `claude-opus-5-6`).
@@ -38,7 +38,7 @@ Models are scaled to the listed size and should face +Z.
 The sample catalog is 35 made-up pieces with our own models. See them all at `/catalog-sheet.html` (`?type=sofa,bed` for a
 close-up, `?turn=180` for the backs). Change a shape in `tools/models/pieces.mjs`, then `npm run models` rebuilds the GLBs
 and `catalog.json`. Wood grain and fabric are added by `web/models/finish.js`, from the finish name on each material.
-After a change to a model run `node tools/make-cards.mjs`, which draws the catalog's pictures again (35 files, about 360 KB).
+After a change to a model run `node tools/make-cards.mjs`, which draws the catalog's pictures again (35 files, about 360 KB), and `node tools/make-landing.mjs pack`.
 The boucle, weave, leather and ash textures come from `tools/make-textures.mjs` (needs ffmpeg).
 
 Furniture found by a scan has no model of its own, so 3D shows the closest shape, stretched to the scanned size. Fixtures
@@ -57,6 +57,7 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `web/models/` | Furniture and fixture models, textures and their sources |
 | `tools/make-models.mjs` | Builds the furniture and fixture models and the catalog |
 | `web/index.html`, `web/home.js` | The showroom: the sample house, its floors and rooms |
+| `web/landing.html`, `web/landing/` | The landing page: its film of a scan (`film.js`), how it behaves (`page.js`), its pictures, clips and the sample house's models in one file |
 | `web/dock.js` | What floats over the house: the dock, the rooms as chips, the card at the right, and where the bar on a picked piece goes |
 | `web/start.js`, `web/build.js` | Opening a scan, switching between the sample house and yours, and the house building itself |
 | `web/house.js`, `web/theme.js` | The night-time 3D house, and every colour, light and timing in it |
@@ -68,6 +69,8 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `ask.js` | Ask AI: prompt, checks and retries for one room |
 | `tools/five-runs.mjs` | Goes through the whole app five times from a fresh start, for `docs/runs.md`. Free unless you pass `--ai` |
 | `tools/try-ai.mjs` | Tries models on 12 requests, writes `docs/ai-results.md` |
+| `tools/make-landing.mjs` | Makes the landing page's stills, clips, share picture and packed models, and times and films it |
+| `tools/play-landing.mjs` | Plays the landing page: loading, the film, the clips, the stills, the front door, a plain file server |
 | `ios/` | LiDAR scanner |
 | `tools/play-dock.mjs` | Plays the interface: sheets, floors, the menu, a refused swap, a scan's build, the page with no 3D |
 | `tools/play-arrange.mjs` | Plays the showroom with a mouse and a finger: move, turn, undo, swap, and checks the total |

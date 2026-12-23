@@ -8,7 +8,7 @@ const PORT = +env.PORT || 8787, KEY = env.ANTHROPIC_API_KEY, MODEL = env.CLAUDE_
 const PROXY = env.AI_PROXY_URL && env.AI_PROXY_TOKEN && { url: env.AI_PROXY_URL.replace(/\/+$/, '') + '/chat/completions', token: env.AI_PROXY_TOKEN };
 const PROXY_MODEL = env.AI_MODEL || '@cf/openai/gpt-oss-120b', SEES = '@cf/meta/llama-4-scout-17b-16e-instruct'; // SEES reads photos
 const can = { proxy: PROXY, claude: KEY }, AI = env.AI ? (can[env.AI] ? env.AI : null) : PROXY ? 'proxy' : KEY ? 'claude' : null;
-const WEB = path.join(__dirname, 'web'), MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' };
+const WEB = path.join(__dirname, 'web'), MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
 // three.js comes from node_modules, and only these files of it.
 const THREE = path.join(__dirname, 'node_modules/three'), VENDOR = new Set(['build/three.module.min.js', 'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/BufferGeometryUtils.js']);
 const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
@@ -86,7 +86,13 @@ http.createServer(async (req, res) => {
     if (lib && !VENDOR.has(lib)) return send(res, 404, { error: 'Not found' });
     const f = lib ? path.join(THREE, lib) : path.join(WEB, url === '/' ? 'index.html' : url);
     if ((!lib && !f.startsWith(WEB + path.sep)) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(res, 404, { error: 'Not found' });
-    send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream');
+    const type = MIME[path.extname(f)] || 'application/octet-stream', size = fs.statSync(f).size, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''); // Safari plays a film only from a server that answers ranges
+    if (m && (m[1] || m[2])) {
+      const from = m[1] ? +m[1] : Math.max(0, size - m[2]), to = m[1] && m[2] ? Math.min(size - 1, +m[2]) : size - 1;
+      if (from > to) { res.writeHead(416, { 'content-range': `bytes */${size}` }); return res.end(); }
+      res.writeHead(206, { 'content-type': type, 'content-range': `bytes ${from}-${to}/${size}`, 'content-length': to - from + 1, 'accept-ranges': 'bytes', 'cache-control': 'no-store' }); return fs.createReadStream(f, { start: from, end: to }).pipe(res);
+    }
+    res.setHeader('accept-ranges', 'bytes'); send(res, 200, fs.readFileSync(f), type);
   } catch (e) { if (e.close) res.setHeader('connection', 'close'); if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'The server had a problem.', code: e.code && e.status ? e.code : 'server' }); if (!e.status) console.error(e); }
 }).listen(PORT, () => {
   console.log(`On this computer: http://localhost:${PORT}`);

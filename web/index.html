@@ -1,8 +1,13 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
+<script>/* the front door: a bare address, reached from outside, opens the landing page first (docs/design/15-landing.md, section 9) */
+(function () { try { var l = location; if (l.search || l.hash || navigator.webdriver) return; if (document.referrer && new URL(document.referrer).origin === l.origin) return; l.replace('landing.html'); } catch (e) {} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HouseOS</title>
+<meta name="description" content="HouseOS turns a phone scan of your home into a lit 3D model in your browser. Move the furniture, swap in pieces that fit, ask for a change.">
+<meta property="og:type" content="website"><meta property="og:title" content="HouseOS"><meta property="og:description" content="Your own house, small enough to rearrange. It starts with a scan from your phone.">
+<meta property="og:image" content="landing/img/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%230d0e16'/%3E%3Cpath d='M4.4 9.4 10 4.6l5.6 4.8v5.4a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1z' fill='none' stroke='%23f4ead9' stroke-width='1.5' stroke-linejoin='round'/%3E%3Crect x='7.2' y='11.8' width='5.6' height='1.7' rx='.85' fill='%23ffb456'/%3E%3C/svg%3E">

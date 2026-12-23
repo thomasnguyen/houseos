@@ -920,6 +920,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     halt: () => { tweens = []; },
     // the night with nothing in it, as a still canvas to lie under this one while it fades
     backdrop: () => { const c = document.createElement('canvas'); c.width = Math.max(1, canvas.width >> 1); c.height = Math.max(1, canvas.height >> 1); stage.visible = false; api.liveOnce(); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); stage.visible = true; api.liveOnce(); return c; },
+    hush: () => { cancelAnimationFrame(raf); raf = 0; }, // drop the frame that is waiting: a house out of view stops at once; invalidate() starts it again. Only the landing page calls it
     sleep: () => { rush(); cancelAnimationFrame(raf); raf = 0; drawing = false; tweens = []; opening = false; canvas.dataset.settled = ''; canvas.style.visibility = 'hidden'; if (labelLayer) labelLayer.style.display = 'none'; for (const t of targets) t.setSize(4, 4); renderer.setSize(4, 4, false); },
     wake: () => { drawing = castersMoved = true; canvas.style.visibility = ''; if (labelLayer) labelLayer.style.display = ''; window.__house = api; resize(); },
     destroy: () => { api.sleep(); watch?.disconnect(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); labelLayer?.remove(); },

@@ -222,6 +222,68 @@ fault), a 140-character reason (two lines on a desktop, five on a phone, nothing
 `tools/ask-stub.mjs` answers a page's requests from `test/ask-replies.json` through today's `ask.js`; everything shown from it is a saved reply. `tools/film.mjs` films the frames the browser itself shows: screenshots taken while
 things move lost half of the line on a phone's page, which no frame on the screen did. `shoot.mjs` knows `ask`, `send`, `answered`, `touch`, `blocked`. `five-runs.mjs` asks in the room now and undoes it; with AI off it asks what the planner can do, and once what it can't.
 
+## The landing page (brief 15-landing)
+
+Spec: `docs/design/15-landing.md`. The page is `web/landing.html`; its scripts, pictures, clips and packed models are in `web/landing/`.
+
+**What is there.** The first screen is a 13.7 s film drawn live in three.js: a phone sweeps the living room, the sweep becomes dots, edges and boxes, those become the house, and the lamps
+come on, the scanned room last. Then the house can be turned, and a room tapped. Below: how a scan works, three recordings of the showroom, and the way in.
+
+- **The film** is one table of times (`T`) and one function `at(t)` in `film.js`. `landing.html?t=3300` holds it at a moment, `?end` shows it at rest.
+- **The front door** is the inline script at the top of `web/index.html`. A person on the bare address goes to the landing page. A query, a hash, a link from inside the site or a driven browser
+  gets the showroom as before. `/?showroom` always opens it.
+- **`house.js`** has one new word, `hush()`, which only the landing page calls. **`server.js`** knows `.mp4` and answers byte ranges.
+- **After any change to a model in `web/models`, run `node tools/make-landing.mjs pack`.** `npm test` fails if the pack is stale; without it the page fetches the models one by one.
+
+**Tools.** `tools/make-landing.mjs` makes everything that is a picture (`pack`, `stills`, `share`, `clips`, `strip`, `pages`, `watch`, `bench`; several at once with commas).
+`tools/play-landing.mjs` plays the page as a visitor, 55 checks in 33 s, also from a plain file server over a copy of `web/`. `test/landing.test.mjs` checks the numbers in the words against the sample scan.
+
+**Measured on 23 December, this Mac, Chrome without a window.** Every frame of the film is timed to a pixel read back, 1,080 frames a run.
+
+| Pixels | Median | 95th percentile | Worst | Over 8.3 ms |
+|---|---|---|---|---|
+| 2880x1800, five runs | 2.9 to 3.0 ms | 4.5 to 5.0 ms | 13.2 to 14.9 ms | 0.09 to 1.2% |
+| 1440x900, five runs | 1.3 to 1.8 ms | 2.7 to 3.3 ms | 11.7 to 12.8 ms | 0.09% in the last four |
+| 780x1688 (a phone's size, not a phone), two runs | 1.3 ms | 2.8 ms | 11.7 to 12.0 ms | 0.09% in the last |
+
+So the film is not free of late frames at 2880x1800: up to 13 in 1,080. At rest, and scrolled away: 0 frames drawn and 0 asked for. Played in real time it showed 819 frames in 13.69 s (60 a second).
+
+| On a slowed line, our server, nothing compressed | 9 Mbit/s, 60 ms | 4 Mbit/s, 150 ms |
+|---|---|---|
+| Words painted | 120 ms | 216 ms |
+| three.js first asked for | 555 ms | 1,244 ms |
+| The film starts | 5.7 s (the designer's: 9.2 s) | 12.6 s |
+| Loaded by then | 5,678 KB in 26 requests | the same |
+
+A still visit (less motion, saving data, no WebGL): 6 requests, 649 to 691 KB at 1440x900, 461 to 464 KB at 390x844, no three.js.
+Largest files: `house.pack` 3,764 KB (the 31 models are 7.7 MB loose), clips 262 to 492 KB each, fetched only in view. All of `web/landing/` with the page: 8.6 MB.
+The showroom's own first visit, with the front door in place: 1,101 ms, later 177 ms (brief 14 measured 1,137 and 185).
+
+**Different from the spec, and why**
+
+The spec says to port the page and film as they are; the task asked for the film to be made better beat for beat. The strips are side by side in `docs/design/pictures/`: `15-film-strip-*` (designer), `15-build-strip-*` (built).
+
+- **The sweep.** Dots now spread out from the phone as its screen comes on, before it turns. The scan runs a little ahead of the phone, less and less, so the last corner is found as it stops. The turn has a longer ease out.
+- **The phone** has a black edge, four corner marks and a line that fills, and a darker picture. Before, it read as a blue card. Its picture is drawn with the frame it belongs to; it was one frame late.
+- **The pull-back.** The upper floor is hidden until the camera leaves the room, then comes down into place. Before, its shadow lay in the room with nothing to explain it. The camera ends on a slow last turn that stops with the light.
+- **The lamps** overshoot a little and settle, with more time between them. The film is 13.7 s because of this.
+- **The models come as one compressed file** with a ring of progress round the play button. That is the 9.2 s to 5.7 s above. It also means the page fetches something the showroom does not, so the
+  showroom's own model files are fetched afterwards, at rest, and only with a mouse. On a phone the showroom loads its models itself.
+- **"Ask for a change"**, not "ask the lamp", in the opening words and step 3: brief 16 is changing that lamp.
+- **Neither optional picture is used** (the hand, the LiDAR dot), by the orchestrator's ruling, and the page does not look for them. The share picture does use Astra's `share-plate.jpg`, with our house over it.
+- With less motion a step shows its clip's last frame, not its first. Under 1024 px a stronger shade lies under the film's controls. Sizes no longer break over two lines. The two facts are equal columns.
+- `bench` times single frames, not batches of 40: a batch hides a slow frame.
+
+**Faults in the staged page, fixed here:** scrolling out and back quickly, or resizing quickly, left the house blank or unfinished; a comment had swallowed the line that sets the film's first frame;
+the tablet's scan picture was cropped, so its numbers pointed at the wrong things.
+
+**Not finished: the three recordings.** They are the designer's and show the old paper lamp and its line "Tap the lamp to ask for a change". Once brief 16 is in this branch:
+`node tools/make-landing.mjs clips`, then `node tools/make-landing.mjs stills,share,strip,pages`, and look at them. The recorder was tried on today's showroom into another folder: six clips in 69 s, 249 to 514 KB.
+It presses `#orb`; if brief 16 renames that, change it in the tool.
+
+**Not checked:** a real phone, Safari, Firefox, a screen reader, a link-preview service. `og:image` is relative; most services want the full address, so write it into `index.html` and `landing.html` when publishing.
+Phones on their side and windows wider than 1920 px were not drawn or checked.
+
 ## House file
 
 `{version: 2, name, floors: [{id, name, rooms: [{id, name, poly, height, openings, items, wall, floor}]}]}`, lowest floor first.

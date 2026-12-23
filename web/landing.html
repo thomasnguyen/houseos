@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HouseOS: scan your home, rearrange it in the browser</title>
+<meta name="description" content="HouseOS turns a phone scan of your home into a lit 3D model in your browser. Move the furniture, swap in pieces that fit, ask for a change.">
+<meta property="og:type" content="website"><meta property="og:title" content="HouseOS"><meta property="og:description" content="Your own house, small enough to rearrange. It starts with a scan from your phone.">
+<meta property="og:image" content="landing/img/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#08090e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%230d0e16'/%3E%3Cpath d='M4.4 9.4 10 4.6l5.6 4.8v5.4a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1z' fill='none' stroke='%23f4ead9' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<style>
+  :root {
+    --night: #08090e; --night-2: #0c0e17; --ink: #f4ead9; --ink-2: rgba(244, 234, 217, .66); --ink-3: rgba(244, 234, 217, .62);
+    --raise: rgba(244, 234, 217, .06); --raise-2: rgba(244, 234, 217, .1); --line: rgba(244, 234, 217, .1); --line-2: rgba(244, 234, 217, .22);
+    --glass-2: rgba(13, 14, 22, .92); --lamp: #ffb456; --shade: #ffc070; --moonlit: #8fb0ff; --on-ink: #14151d;
+    --font: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+    --r-s: 10px; --r-m: 16px; --r-l: 22px; --r-pill: 99px;
+    --ease-glide: cubic-bezier(0.16, 1, 0.3, 1); --ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1.18); --ease-snap: cubic-bezier(0.34, 1.56, 0.64, 1); --ease-travel: cubic-bezier(0.45, 0, 0.15, 1);
+    --dur-instant: 120ms; --dur-quick: 160ms; --dur-base: 220ms; --dur-arrive: 360ms; --dur-stage: 500ms; --dur-hero: 900ms;
+    --edge: clamp(20px, 5vw, 72px); --gutter: max(var(--edge), calc(50vw - 720px + var(--edge))); /* the page's side margin: one column, 1296 wide at most, that the words of every section share */
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--night); color-scheme: dark; scroll-behavior: smooth; }
+  body { margin: 0; background: var(--night); color: var(--ink); font: 500 17px/1.5 var(--font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: hidden; }
+  h1, h2, h3, p, ol, figure { margin: 0; } ol { padding: 0; list-style: none; }
+  a { color: inherit; } button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  img, video { display: block; max-width: 100%; } [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+  .skip { position: absolute; left: 12px; top: -60px; z-index: 9; background: var(--ink); color: var(--on-ink); padding: 10px 14px; border-radius: var(--r-s); font-weight: 600; font-size: 14px; text-decoration: none; }
+  .skip:focus { top: 12px; }
+
+  /* the one way in: cream, as the send button in the app. Nothing on this page is amber */
+  .go { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 22px 0 24px; border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); font-weight: 650; font-size: 16px; letter-spacing: -.005em; text-decoration: none; white-space: nowrap; transition: transform var(--dur-quick) var(--ease-pop), box-shadow var(--dur-base) var(--ease-glide); box-shadow: 0 10px 30px -12px rgba(2, 3, 8, .8); }
+  .go svg { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-glide); }
+  .go:hover { transform: translateY(-1px); box-shadow: 0 16px 36px -12px rgba(2, 3, 8, .9); } .go:hover svg { transform: translateX(3px); }
+  .go:active { transform: scale(.97); transition-duration: var(--dur-instant); }
+  .go.small { height: 38px; padding: 0 14px 0 16px; font-size: 13.5px; gap: 6px; } .go.small svg { width: 15px; height: 15px; }
+
+  /* ---------- the top line ---------- */
+  .top { position: absolute; z-index: 4; left: 0; right: 0; top: 0; height: 68px; padding: 0 var(--gutter); display: flex; align-items: center; justify-content: space-between; }
+  .mark { display: inline-flex; align-items: center; gap: 9px; font-size: 15px; letter-spacing: -.01em; text-decoration: none; } .mark svg { width: 20px; height: 20px; } .mark b { font-weight: 650; } .mark span { font-weight: 400; color: var(--ink-2); }
+
+  /* ---------- 1. the stage: the film is the first screen ---------- */
+  .stage { position: relative; height: 100vh; height: 100svh; min-height: 620px; max-height: 1180px; overflow: hidden; background: linear-gradient(var(--night-2), var(--night)); isolation: isolate; }
+  .stage { --fl: calc(var(--gutter) + min(520px, 40vw) + 8px); --fr: max(8px, calc(var(--gutter) - 64px)); --ft: 56px; --fb: 20px; } /* the rectangle the words leave free; page.js measures it and writes the same four here */
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage .still { position: absolute; left: var(--fl); top: var(--ft); width: calc(100% - var(--fl) - var(--fr)); height: calc(100% - var(--ft) - var(--fb)); max-width: none; }
+  .stage canvas { touch-action: pan-y; cursor: grab; opacity: 0; transition: opacity var(--dur-stage) var(--ease-glide); } .stage.live canvas { opacity: 1; } .stage.playing canvas { cursor: default; }
+  .stage .still { object-fit: contain; -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent); mask-image: radial-gradient(closest-side, #000 80%, transparent); }
+  .stage.alone .say, .stage.alone .reel, .stage.alone .top, .stage.alone .veil, .stage.alone .sizes { visibility: hidden; }
+  .stage .veil { position: absolute; inset: 0; pointer-events: none; z-index: 1; background: linear-gradient(rgba(8, 9, 14, 0) 72%, rgba(8, 9, 14, .9) 96%), linear-gradient(90deg, var(--night) 0, rgba(8, 9, 14, .96) calc(var(--gutter) + min(520px, 40vw) - 30px), rgba(8, 9, 14, 0) calc(var(--gutter) + min(520px, 40vw) + 170px)); transition: opacity var(--dur-hero) var(--ease-glide); } /* words never sit on dots */
+  .sizes { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+  .size { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--ink); background: var(--glass-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 4px 10px 3px; opacity: 0; transition: opacity var(--dur-quick) var(--ease-glide); }
+  .size.on { opacity: 1; animation: size-in var(--dur-arrive) var(--ease-pop) both; }
+  @keyframes size-in { from { opacity: 0; scale: .8; } to { opacity: 1; scale: 1; } }
+
+  .say { position: absolute; z-index: 3; left: var(--gutter); top: 50%; translate: 0 -54%; width: min(520px, 40vw); }
+  h1 { font-size: clamp(34px, 4.45vw, 66px); line-height: 1.02; font-weight: 650; letter-spacing: -.028em; text-wrap: balance; }
+  .say p.lede { margin-top: 22px; font-size: clamp(15.5px, 1.25vw, 18px); line-height: 1.5; color: var(--ink-2); max-width: 30em; text-wrap: pretty; }
+  .say .row { margin-top: 30px; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .more { font-size: 14.5px; font-weight: 600; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line-2); } .more:hover { border-color: var(--ink); }
+  .true { margin-top: 26px; font-size: 13px; line-height: 1.45; color: var(--ink-3); max-width: 31em; }
+
+  /* the film's own line: what is happening, the four beats, play and replay */
+  .reel { position: absolute; z-index: 3; left: var(--gutter); bottom: 30px; width: min(480px, 36vw); display: grid; grid-template-columns: 40px 1fr; column-gap: 14px; row-gap: 8px; align-items: center; }
+  .reel .now { grid-column: 2; font-size: 14.5px; font-weight: 600; min-height: 22px; letter-spacing: -.005em; }
+  .reel .now span { display: inline-block; } .reel .now span.in { animation: now-in var(--dur-arrive) var(--ease-glide) both; } @keyframes now-in { from { opacity: 0; translate: 0 6px; } }
+  .reel .pp { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--raise-2); border: 1px solid var(--line); transition: background var(--dur-quick) var(--ease-glide), transform var(--dur-instant) var(--ease-glide); grid-row: 2; }
+  .reel .pp:hover { background: rgba(244, 234, 217, .16); } .reel .pp:active { transform: scale(.94); } .reel .pp svg { width: 16px; height: 16px; }
+  .stage.loading .reel .pp { position: relative; cursor: default; color: var(--ink-3); } .stage.loading .reel .pp::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; padding: 2px; background: conic-gradient(var(--ink) calc(var(--load, 0) * 1turn), transparent 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; } /* how much of the house is in */
+  .beats { grid-column: 2; display: grid; grid-template-columns: 3fr 2.4fr 3fr 2.4fr; gap: 5px; }
+  .beat { position: relative; padding: 9px 0 0; font-size: 12px; font-weight: 600; color: var(--ink-3); white-space: nowrap; transition: color var(--dur-base) var(--ease-glide); }
+  .beat::before, .beat i { content: ""; position: absolute; left: 0; top: 0; height: 2px; width: 100%; border-radius: 2px; background: var(--line-2); }
+  .beat i { background: var(--ink); transform-origin: 0 50%; transform: scaleX(var(--u, 0)); }
+  .beat[aria-current="true"], .beat:hover { color: var(--ink); }
+  .beat::after { content: ""; position: absolute; inset: -8px 0 -6px; } /* a taller place to press */
+  .reel .note { grid-column: 2; font-size: 11.5px; color: var(--ink-3); line-height: 1.4; }
+  .stage.rest .reel .pp .i-pause, .stage.playing .reel .pp .i-play, .stage.playing .reel .pp .i-again, .stage:not(.rest) .reel .pp .i-again, .stage.rest .reel .pp .i-play { display: none; }
+  .stage:not(.playing):not(.rest) .reel .pp .i-pause { display: none; }
+  .reel.flat { display: block; } .reel.flat .note { margin-top: 6px; }
+  .hint { position: absolute; z-index: 3; pointer-events: none; left: 0; top: 0; font-size: 12.5px; font-weight: 600; background: var(--glass-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 5px 11px 4px; white-space: nowrap; opacity: 0; transition: opacity var(--dur-quick) var(--ease-glide); } .hint.on { opacity: 1; }
+
+  /* ---------- the sections under the stage ---------- */
+  section.band { padding: clamp(72px, 9vw, 136px) var(--gutter) 0; }
+  h2 { font-size: clamp(28px, 3.1vw, 44px); line-height: 1.06; font-weight: 650; letter-spacing: -.024em; text-wrap: balance; }
+  .intro { margin-top: 16px; max-width: 34em; color: var(--ink-2); font-size: clamp(16px, 1.2vw, 18px); text-wrap: pretty; }
+  .cap { font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
+
+  /* 2. how a scan works: one picture of the measurement, three things pointed at */
+  .plate { position: relative; margin-top: clamp(28px, 3.4vw, 48px); border-radius: var(--r-l); overflow: hidden; background: var(--night-2); border: 1px solid var(--line); aspect-ratio: 2 / 1; }
+  .plate img { width: 100%; height: 100%; object-fit: cover; }
+  .pin { position: absolute; left: var(--x); top: var(--y); width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--on-ink); background: var(--ink); box-shadow: 0 0 0 6px rgba(8, 9, 14, .55); }
+  .three { margin-top: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(20px, 3vw, 48px); counter-reset: n; }
+  .three li { counter-increment: n; padding-top: 16px; border-top: 1px solid var(--line-2); display: grid; grid-template-columns: 30px 1fr; column-gap: 12px; align-items: start; }
+  .three li::before { content: counter(n); width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-2); display: grid; place-items: center; font-size: 12px; font-weight: 650; margin-top: 1px; }
+  .three b { display: block; font-size: 17px; font-weight: 650; letter-spacing: -.01em; } .three span { display: block; margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+  .facts { margin-top: clamp(40px, 5vw, 72px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: start; }
+  .file { font-variant-numeric: tabular-nums; border-top: 1px solid var(--line-2); margin-top: 18px; }
+  .file li { display: grid; grid-template-columns: 9em 1fr auto; gap: 12px; padding: 11px 0 10px; border-bottom: 1px solid var(--line); font-size: 15px; } .file li span:first-child { color: var(--ink-2); } .file li span:last-child { color: var(--ink-3); font-size: 13px; align-self: center; }
+  .facts h3 { font-size: 20px; font-weight: 650; letter-spacing: -.015em; line-height: 1.2; } .facts p { color: var(--ink-2); font-size: 16px; margin-top: 10px; max-width: 33em; text-wrap: pretty; }
+
+  /* 3. what you do with it: the real showroom, three short films, one screen */
+  .does { margin-top: clamp(28px, 3.4vw, 48px); display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+  .steps { display: grid; gap: 4px; }
+  .step { position: relative; display: grid; grid-template-columns: 30px 1fr; column-gap: 12px; padding: 18px 0 18px; border-top: 1px solid var(--line-2); width: 100%; color: var(--ink-3); transition: color var(--dur-base) var(--ease-glide); }
+  .step:last-child { border-bottom: 1px solid var(--line-2); }
+  .step .n { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-2); display: grid; place-items: center; font-size: 12px; font-weight: 650; margin-top: 2px; transition: background var(--dur-base) var(--ease-glide), color var(--dur-base) var(--ease-glide); }
+  .step b { display: block; font-size: 19px; line-height: 1.25; font-weight: 650; letter-spacing: -.015em; color: var(--ink-2); transition: color var(--dur-base) var(--ease-glide); } .step span.t { display: block; font-size: 15px; line-height: 1.45; margin-top: 5px; text-wrap: pretty; }
+  .step[aria-selected="true"] { color: var(--ink-2); } .step[aria-selected="true"] b { color: var(--ink); } .step[aria-selected="true"] .n { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .step:hover b { color: var(--ink); }
+  .step i { position: absolute; left: 0; top: -1px; height: 2px; width: 100%; background: var(--ink); transform-origin: 0 50%; transform: scaleX(var(--u, 0)); opacity: 0; } .step[aria-selected="true"] i { opacity: 1; }
+  .screen { position: relative; border-radius: var(--r-l); overflow: hidden; background: var(--night-2); border: 1px solid var(--line); aspect-ratio: 16 / 10; box-shadow: 0 40px 90px -40px rgba(2, 3, 8, .9); }
+  .screen video, .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dur-base) var(--ease-glide); } .screen .on { opacity: 1; }
+  .does + .cap { margin-top: 14px; text-align: right; }
+
+  /* 4. the way in, once more, over a room */
+  .door { position: relative; margin-top: clamp(80px, 10vw, 150px); min-height: min(86vh, 820px); display: grid; align-items: end; overflow: hidden; isolation: isolate; }
+  .door img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; z-index: -2; }
+  .door::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--night) 0, rgba(8, 9, 14, 0) 22%, rgba(8, 9, 14, 0) 46%, rgba(8, 9, 14, .86) 80%, var(--night) 100%); }
+  .door .in { padding: 0 var(--gutter) clamp(56px, 7vw, 96px); width: 100%; display: flex; align-items: end; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+  .door h2 { font-size: clamp(34px, 4.45vw, 66px); line-height: 1.02; letter-spacing: -.028em; max-width: 11em; } .door p { margin-top: 14px; color: var(--ink-2); max-width: 30em; }
+  footer { padding: 26px 0 40px; margin: 0 var(--gutter); display: flex; gap: 12px 32px; justify-content: space-between; flex-wrap: wrap; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--line); }
+
+  /* ---------- widths ---------- */
+  @media (max-width: 1023px) { /* the words go above, the house below */
+    .stage { --fl: 0px; --fr: 0px; --ft: 48%; --fb: 110px; }
+    .say { top: 84px; translate: none; width: auto; right: var(--edge); max-width: 600px; }
+    .say p.lede { margin-top: 14px; } .say .row { margin-top: 20px; } .true { margin-top: 16px; }
+    .stage .veil { background: linear-gradient(rgba(8, 9, 14, 0) calc(100% - 210px), rgba(8, 9, 14, .84) calc(100% - 112px), rgba(8, 9, 14, .97)); } /* the reel stands on it: words never sit on dots here either */
+    .say::before { content: ""; position: absolute; z-index: -1; inset: -90px -50vw -96px; background: linear-gradient(var(--night) 0, var(--night) calc(100% - 84px), rgba(8, 9, 14, 0)); pointer-events: none; }
+    .reel { left: var(--edge); right: var(--edge); width: auto; bottom: 18px; }
+    .facts { grid-template-columns: 1fr; }
+    .does { grid-template-columns: 1fr; } .does .screen { order: -1; }
+  }
+  @media (max-width: 719px) {
+    body { font-size: 16px; } .top { height: 56px; } .say { top: 68px; }
+    h1 { font-size: clamp(31px, 9vw, 40px); } .say p.lede .long { display: none; }
+    .go { height: 48px; font-size: 15.5px; } .more { display: none; } .true { font-size: 12.5px; }
+    .reel { grid-template-columns: 36px 1fr; column-gap: 10px; bottom: 12px; row-gap: 6px; } .reel .pp { width: 36px; height: 36px; } .reel .now { font-size: 13.5px; } .beat { font-size: 11.5px; }
+    .plate { aspect-ratio: 4 / 3; border-radius: var(--r-m); } .pin { left: var(--px); top: var(--py); width: 26px; height: 26px; margin: -13px 0 0 -13px; font-size: 12px; } .three { grid-template-columns: 1fr; gap: 0; } .three li { padding: 14px 0; }
+    .screen { aspect-ratio: 390 / 844; width: min(300px, 78vw); margin: 0 auto; border-radius: 28px; }
+    .door { min-height: 640px; } .door img { object-position: 42% 40%; }
+    .file li { grid-template-columns: 4.6em 1fr auto; font-size: 14.5px; white-space: nowrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+</style>
+
+<a class="skip" href="#scan">Skip the film</a>
+
+<header class="stage" id="stage" aria-label="HouseOS">
+  <div class="top">
+    <a class="mark" href="#stage" aria-label="HouseOS"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b>House</b><span style="margin-left:-9px">OS</span></a>
+    <a class="go small" href="./?showroom">Open the showroom<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
+  </div>
+  <picture id="still"><img class="still" src="landing/img/rest-1600.jpg" srcset="landing/img/rest-800.jpg 800w, landing/img/rest-1600.jpg 1600w" sizes="(max-width: 1023px) 100vw, 60vw" width="1600" height="1600" fetchpriority="high" decoding="sync" alt="A small two-floor house at night, cut open and lit from inside by its own lamps."></picture>
+  <canvas id="c" role="img" aria-label="An animation: a phone sweeps a living room, dots of light find its walls, floor and furniture, and the measurement becomes a small two-floor house lit from inside."></canvas>
+  <div class="veil"></div>
+  <div class="sizes" id="sizes" aria-hidden="true"></div>
+  <div class="say" id="say">
+    <h1>Your own house, small enough to rearrange.</h1>
+    <p class="lede">HouseOS turns a phone scan of your home into a lit 3D model in your browser. <span class="long">Move the furniture, swap in pieces that fit, and ask for a change.</span></p>
+    <div class="row">
+      <a class="go" href="./?showroom">Open the showroom<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
+      <a class="more" href="#scan">How a scan works</a>
+    </div>
+    <p class="true">The showroom is a sample house you can use now. The iPhone scanner is written and has not been released.</p>
+  </div>
+  <div class="reel" id="reel">
+    <p class="now" id="now" aria-live="polite"><span>Loading the house</span></p>
+    <button class="pp" id="pp" aria-label="Play the film">
+      <svg class="i-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3" width="3" height="10" rx="1"/><rect x="9.5" y="3" width="3" height="10" rx="1"/></svg>
+      <svg class="i-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 0 0 .92.5l7.3-4.8a.6.6 0 0 0 0-1L5.92 2.7A.6.6 0 0 0 5 3.2z"/></svg>
+      <svg class="i-again" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.6v2.6h2.6"/></svg>
+    </button>
+    <div class="beats" id="beats" role="group" aria-label="Parts of the film">
+      <button class="beat" data-at="0"><i></i>Sweep</button><button class="beat" data-at="1"><i></i>Measure</button><button class="beat" data-at="2"><i></i>Build</button><button class="beat" data-at="3"><i></i>Lights on</button>
+    </div>
+    <p class="note">Drawn live from our sample scan. It is not a recording of a phone.</p>
+  </div>
+  <span class="hint" id="hint" aria-hidden="true"></span>
+</header>
+
+<main>
+<section class="band" id="scan" aria-labelledby="scan-h">
+  <h2 id="scan-h">How a scan works</h2>
+  <p class="intro">Recent iPhone and iPad Pro models carry a LiDAR sensor: it times light to measure how far away things are. Walk it slowly round a room and you get that room back as measurements.</p>
+  <figure class="plate">
+    <picture><source media="(max-width: 719px)" srcset="landing/img/measured-phone.jpg" width="1200" height="900">
+    <img src="landing/img/measured-1600.jpg" srcset="landing/img/measured-800.jpg 800w, landing/img/measured-1600.jpg 1600w" sizes="(max-width: 1440px) 90vw, 1296px" width="1600" height="800" loading="lazy" decoding="sync" alt="The sample living room as a scan sees it: a grid of blue dots on two walls and the floor, pale lines along the edges and round the dark windows, and a box drawn round the sofa, the coffee table, the armchair, the bookshelf and the sideboard. The lamps and plants are loose clouds of dots."></picture>
+    <span class="pin" style="--x:40%;--y:30%;--px:41%;--py:31%" aria-hidden="true">1</span><span class="pin" style="--x:72%;--y:12.5%;--px:75%;--py:15.5%" aria-hidden="true">2</span><span class="pin" style="--x:30%;--y:60%;--px:27%;--py:60%" aria-hidden="true">3</span>
+  </figure>
+  <ol class="three">
+    <li><div><b>Dots</b><span>The sensor measures the distance to everything it can see, a few metres out. Glass sends nothing back, so windows stay dark.</span></div></li>
+    <li><div><b>Edges</b><span>Apple’s RoomPlan fits flat walls to the dots and finds the doors and windows in them. This wall is 5.40&nbsp;m long.</span></div></li>
+    <li><div><b>Boxes</b><span>Each piece of furniture gets a kind and a size. This sofa is 2.10&nbsp;×&nbsp;0.92&nbsp;m, so HouseOS knows what fits in its place.</span></div></li>
+  </ol>
+  <div class="facts">
+    <div>
+      <h3>What a scan is</h3>
+      <p>A small file of measurements, not a video. These three lines are from the sample scan, which has three floors and thirteen rooms in 24 KB.</p>
+      <ol class="file" aria-label="Three lines of the sample scan">
+        <li><span>wall</span><span>5.40 × 2.50 m</span><span>Living room</span></li>
+        <li><span>window</span><span>1.50 × 1.25 m</span><span>Living room</span></li>
+        <li><span>sofa</span><span>2.10 × 0.80 × 0.92 m</span><span>Living room</span></li>
+      </ol>
+    </div>
+    <div>
+      <h3>What you will need</h3>
+      <p>An iPhone or iPad with LiDAR: the small black dot beside the cameras. Our scanner for it is written and has never run on a phone, so there is nothing to install yet. Today the showroom opens the sample scan, or a scan file if you have one.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="change" aria-labelledby="change-h">
+  <h2 id="change-h">Then it is yours to change</h2>
+  <p class="intro">This is the showroom itself, recorded. Everything in it works today.</p>
+  <div class="does">
+    <div class="steps" role="tablist" aria-label="Three things to do" id="steps">
+      <button class="step" role="tab" aria-selected="true" aria-controls="screen" id="step-0" data-k="0"><i></i><span class="n">1</span><span><b>Go into a room</b><span class="t">The floor above lifts away and the other rooms go dark.</span></span></button>
+      <button class="step" role="tab" aria-selected="false" aria-controls="screen" id="step-1" data-k="1" tabindex="-1"><i></i><span class="n">2</span><span><b>Move a piece, or swap it</b><span class="t">Only pieces that fit that exact spot are offered.</span></span></button>
+      <button class="step" role="tab" aria-selected="false" aria-controls="screen" id="step-2" data-k="2" tabindex="-1"><i></i><span class="n">3</span><span><b>Ask for a change</b><span class="t">“Swap the sofa for something smaller and add a plant, under $700.”</span></span></button>
+    </div>
+    <div class="screen" id="screen" role="tabpanel" aria-labelledby="step-0"></div>
+  </div>
+  <p class="cap">Recorded in the showroom. The catalog is a sample: its prices are made up.</p>
+</section>
+
+<section class="door" aria-labelledby="door-h">
+  <picture><source media="(max-width: 719px)" srcset="landing/img/room-phone.jpg" width="900" height="1200">
+  <img src="landing/img/room-1600.jpg" srcset="landing/img/room-800.jpg 800w, landing/img/room-1600.jpg 1600w, landing/img/room-2400.jpg 2400w" sizes="100vw" width="2400" height="1500" loading="lazy" decoding="sync" alt="The sample living room at night, seen from above: a sofa, two paper lamps, a rug, a TV glowing pink on a dusty rose wall."></picture>
+  <div class="in">
+    <div><h2 id="door-h">Start with the sample house.</h2><p>Two floors, nine rooms, furnished and lit. Yours starts with a scan.</p></div>
+    <a class="go" href="./?showroom">Open the showroom<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
+  </div>
+</section>
+</main>
+<footer><span>HouseOS is a proof of concept.</span><span>The catalog and its prices are samples. The light is drawn, not measured.</span></footer>
+
+<script type="module" src="landing/page.js"></script>
+</html>

@@ -28,3 +28,9 @@
 - **The build sequence:** the order and timing are staged. The rooms, sizes and pieces are the file's own.
 - **The light in an opened scan:** a scan says nothing about lighting. A lamp or TV it found is lit; every room without a lamp gets a ceiling light we add, at
   the middle of the room. Such a light is tagged "added", not "yours", and is not counted among the pieces: "Moving 50 pieces in" is the 50 the sample scan has, and its 13 ceiling lights come in with them.
+- **The film on the landing page:** an illustration of a scan, drawn live from the sample scan. No phone measured the dots: we place them on the surfaces the scan describes and on our own
+  furniture models. The scanner has never run on a device, and the phone in the film is our own slab with a picture we draw on it. The page says beside the film that it is not a recording. The sizes
+  on the labels are the file's own.
+- **The three clips on the landing page:** the real showroom, driven by a script with AI off. The pointer in them is drawn for the camera, and the answer in the third is the built-in planner's, not an AI's.
+- **The picture a shared link shows** (`web/landing/img/share.jpg`): the house is ours, the hand, the phone and the lamp behind it are a generated picture (Astra). It is the only generated picture, and
+  it is not on the page itself. Two more were generated and turned down.

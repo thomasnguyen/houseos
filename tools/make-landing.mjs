@@ -1,0 +1,147 @@
+// Makes everything on the landing page that is a picture or a film of our own app, and the pictures of the page itself.
+//   node tools/make-landing.mjs pack            the sample house's models in one compressed file, web/landing/house.pack (after any change to web/models or the sample house)
+//   node tools/make-landing.mjs stills          web/landing/img: the resting house, the measurement, the living room
+//   node tools/make-landing.mjs share           web/landing/img/share.jpg, the picture a shared link shows (after stills)
+//   node tools/make-landing.mjs clips [room,swap,ask] [wide,phone]    web/landing/clips: the showroom, recorded. AI off, so the built-in planner answers (needs ffmpeg)
+//   node tools/make-landing.mjs strip,pages     docs/design/pictures/15-build-*: the film in 24 frames, the page at five widths, and its stills
+//   node tools/make-landing.mjs watch           the film as it really plays, twelve frames a row a quarter of a second apart, in OUT
+//   node tools/make-landing.mjs bench           how long the film's frames take, and how many are drawn at rest. Run it alone
+// OUT=/tmp/x puts the pictures of the page somewhere else, CLIPS=/tmp/x the recordings. ONLY=1440x900 takes one size. Its own server on a free port. Pictures are JPEG.
+import { execFileSync, spawn } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+import { film } from './film.mjs'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'), WEB = join(ROOT, 'web'), IMG = join(WEB, 'landing/img'), CLIPS = resolve(process.env.CLIPS || join(WEB, 'landing/clips')), OUT = resolve(process.env.OUT || join(ROOT, 'docs/design/pictures'))
+const jobs = (process.argv[2] || '').split(','), want = (k) => jobs.includes(k), wait = (ms) => new Promise((r) => setTimeout(r, ms)), size1 = (s) => !process.env.ONLY || process.env.ONLY === s
+if (!jobs[0]) { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).join('\n')); process.exit(1) }
+for (const d of [OUT, IMG, CLIPS]) mkdirSync(d, { recursive: true })
+const port = await new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) }), base = `http://localhost:${port}`
+const srv = spawn('node', ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: port, AI: 'off' }, stdio: 'ignore' }), tmp = mkdtempSync(join(tmpdir(), 'landing-'))
+const jpg = (path) => ({ path, type: 'jpeg', quality: 80 }), ff = (...a) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...a]), settled = "canvas[data-settled='1']", b64 = (f) => 'data:image/jpeg;base64,' + readFileSync(f).toString('base64')
+let browser, bad = 0
+const fault = (...a) => { bad++; console.log('FAULT', ...a) }
+
+async function open(size, path = '/landing.html?t=0', { dsf, media, ready = true } = {}) {
+  const [width, height] = size.split('x').map(Number), page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dsf || (width < 600 ? 2 : 1), reducedMotion: media || 'no-preference' })
+  page.on('pageerror', (e) => fault(size, e.message)); page.on('response', (r) => { if (r.status() >= 400) fault(size, r.status(), r.url()) })
+  await page.goto(base + path, { waitUntil: 'load' }); if (ready) { await page.waitForFunction(() => window.__film, null, { timeout: 30000 }); await page.waitForTimeout(750) } // 750 ms: the lit picture has faded out under the film
+  return { page, width, height, clip: { x: 0, y: 0, width, height } }
+}
+const hold = async (page, t) => { await page.evaluate((t) => window.__film.seek(t), t); await page.waitForTimeout(80) }
+const still = (page) => page.locator(settled).first().waitFor({ timeout: 60000 })
+const rest = async (page) => { await page.evaluate(() => { if (!window.__film.over) window.__rest() }); await still(page); await page.waitForTimeout(400) }
+// Every picture on the page is in and decoded before the page is photographed: a full-page picture does not scroll, so without this the ones far down are blank
+const pictures = async (page) => { await page.evaluate(async () => { for (const i of document.images) i.loading = 'eager'; await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))) }); const blank = await page.evaluate(() => [...document.images].filter((i) => i.checkVisibility() && !i.naturalWidth).map((i) => i.currentSrc || i.src)); if (blank.length) fault('no picture', blank.join(' ')) }
+
+try {
+  for (let i = 0; ; i++) { try { if ((await fetch(base)).ok) break } catch {} if (i > 60) throw new Error('server did not start'); await wait(100) }
+  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] })
+
+  // ---------- the sample house's models in one file. The format: a line of JSON [[address inside web/, bytes], …], a newline, the files one after another; all of it gzipped ----------
+  if (want('pack')) {
+    const page = await browser.newPage(), urls = new Set(); page.on('request', (r) => { const u = new URL(r.url()).pathname; if (u.endsWith('.glb')) urls.add(u.slice(1)) }) // the ones the house really asks for
+    await page.goto(base + '/?bare'); await still(page); await page.close()
+    const files = [...urls].sort().map((u) => [u, readFileSync(join(WEB, u))]), all = Buffer.concat([Buffer.from(JSON.stringify(files.map(([u, b]) => [u, b.length])) + '\n'), ...files.map(([, b]) => b)]), z = gzipSync(all, { level: 9 })
+    writeFileSync(join(WEB, 'landing/house.pack'), z); console.log(`pack: ${files.length} models, ${(all.length / 1e6).toFixed(2)} MB as they are, ${(z.length / 1e6).toFixed(2)} MB packed`)
+  }
+
+  // ---------- the page's own stills ----------
+  if (want('stills')) {
+    const shot = async (size, dsf, t, file) => { const app = t === 'app', { page, clip } = await open(size, app ? '/?focus=room:Living%20room&bare' : '/landing.html?t=0&alone', { dsf, ready: !app }); if (app) { await still(page); await page.waitForTimeout(400) } else if (t === 'rest') await rest(page); else { await hold(page, t); await still(page) } await page.screenshot({ ...jpg(join(IMG, file)), clip }); await page.close(); console.log('still', file) }
+    await Promise.all([['800x800', 2, 'rest', 'rest-1600.jpg'], ['800x800', 1, 'rest', 'rest-800.jpg'], ['1600x800', 1, 6400, 'measured-1600.jpg']].map((a) => shot(...a)))
+    await Promise.all([['840x630', 1200 / 840, 6400, 'measured-phone.jpg'],  ['800x500', 1, 'app', 'room-800.jpg']].map((a) => shot(...a)))
+    await Promise.all([['1600x1000', 1.5, 'app', 'room-2400.jpg'], ['1600x1000', 1, 'app', 'room-1600.jpg'], ['600x800', 1.5, 'app', 'room-phone.jpg']].map((a) => shot(...a)))
+    ff('-i', join(IMG, 'measured-1600.jpg'), '-vf', 'scale=800:-1:flags=lanczos', '-q:v', '4', join(IMG, 'measured-800.jpg')) // the same picture made smaller: the stage is never under 620 px tall, so one shot at 800 by 400 is a piece of it, and the pins miss
+  }
+
+  // ---------- the picture a shared link shows: our own house and the name, on the generated plate if there is one ----------
+  if (want('share')) {
+    const plate = join(ROOT, '.design/variants/15/astra/share-plate.jpg'), has = !process.env.NOPLATE && existsSync(plate), page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })
+    await page.setContent(`<style>body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: linear-gradient(#0c0e17, #08090e); color: #f4ead9; font: 500 24px/1.4 "Avenir Next", system-ui, sans-serif; -webkit-font-smoothing: antialiased; position: relative; }
+      .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .house { position: absolute; ${has ? 'right: 236px; top: 42px; width: 546px; height: 546px' : 'right: 16px; top: -12px; width: 654px; height: 654px'}; -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent); }
+      .w { position: absolute; left: ${has ? 60 : 72}px; top: 0; bottom: 0; width: ${has ? 420 : 520}px; display: grid; align-content: center; gap: 26px; } .m { display: flex; align-items: center; gap: 12px; font-size: 26px; letter-spacing: -.01em; } .m svg { width: 30px; height: 30px; } .m b { font-weight: 650; } .m span { color: rgba(244,234,217,.66); margin-left: -12px; }
+      h1 { margin: 0; font: 650 ${has ? 51 : 62}px/1.04 "Avenir Next"; letter-spacing: -.028em; } p { margin: 0; color: rgba(244,234,217,.7); font-size: ${has ? 20 : 23}px; }</style>
+      ${has ? `<img class="bg" src="${b64(plate)}">` : ''}<img class="house" src="${b64(join(IMG, 'rest-1600.jpg'))}">
+      <div class="w"><div class="m"><svg viewBox="0 0 20 20"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b>House</b><span>OS</span></div><h1>Your own house, small enough<br>to rearrange.</h1><p>It starts with a scan from your phone.</p></div>`)
+    await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode()))); await page.screenshot({ path: join(IMG, 'share.jpg'), type: 'jpeg', quality: 85 }); await page.close(); console.log('share:', has ? 'on the generated plate' : 'our house alone')
+  }
+
+  // ---------- the three films of the showroom, one at a time so nothing steals their frames. Only the pointer is drawn for the camera ----------
+  if (want('clips')) {
+    const only = process.argv[3]?.split(','), kinds = process.argv[4]?.split(','), ROOM = '/?focus=room:Living%20room', REQUEST = 'Swap the sofa for something smaller and add a plant, under $700'
+    const SIZES = { wide: { width: 1440, height: 900, dsf: 1, out: 1280 }, phone: { width: 390, height: 844, dsf: 2, out: 600 } }
+    const FILMS = {
+      room: { path: '/', play: async (a) => { await a.wait(700); await a.press("#chips [data-room]:has(.t:text-is('Living room'))"); await a.wait(700); await a.rest(); await a.wait(900) } },
+      swap: { path: ROOM, play: async (a) => { await a.wait(500); await a.carry('Armchair', -.6, .5, 1100); await a.wait(700); await a.tap('Sofa'); await a.wait(900); if (a.narrow) { await a.press('#swap'); await a.wait(1100) } await a.press("[data-key='SF-102']"); await a.wait(1900); await a.press('[data-act=keep]'); await a.wait(600); await a.rest(); await a.wait(700) } },
+      ask: { path: ROOM, play: async (a) => { await a.wait(500); await a.press('#orb'); await a.wait(500); await a.page.keyboard.type(REQUEST, { delay: 26 }); await a.wait(350); await a.press('#go'); await a.answered(); await a.wait(600); await a.rest(); await a.wait(1400) } },
+    }
+    for (const [name, clip] of Object.entries(FILMS)) for (const [size, z] of Object.entries(SIZES)) {
+      if ((only && only[0] !== 'all' && !only.includes(name)) || (kinds && !kinds.includes(size))) continue
+      const page = await browser.newPage({ viewport: { width: z.width, height: z.height }, deviceScaleFactor: z.dsf }); page.on('pageerror', (e) => fault(name, size, e.message))
+      await page.addInitScript(() => { try { localStorage.setItem('showroom-picked', '1'); localStorage.setItem('showroom-turned', '1'); sessionStorage.setItem('showroom-opened', '1') } catch {} })
+      await page.goto(base + clip.path, { waitUntil: 'load' }); await still(page); await page.waitForTimeout(500)
+      await page.evaluate((touch) => { const d = document.createElement('div'), n = touch ? 34 : 22; d.style.cssText = `position:fixed;z-index:99999;left:0;top:0;width:${n}px;height:${n}px;margin:-${n / 2}px 0 0 -${n / 2}px;border-radius:50%;background:rgba(244,234,217,.3);border:1.5px solid rgba(244,234,217,.92);box-shadow:0 2px 10px rgba(2,3,8,.5);pointer-events:none;opacity:0;transition:opacity .2s, scale .12s`; document.body.append(d)
+        addEventListener('pointermove', (e) => { d.style.opacity = 1; d.style.transform = `translate(${e.clientX}px, ${e.clientY}px)` }, true); addEventListener('pointerdown', () => { d.style.scale = .78 }, true); addEventListener('pointerup', () => { d.style.scale = 1 }, true) }, size === 'phone')
+      let at = [z.width * .62, z.height * .5]; await page.mouse.move(...at)
+      const glide = async (to, ms = 420) => { const from = at, n = Math.max(6, Math.round(ms / 16)), t0 = Date.now(); for (let k = 1; k <= n; k++) { const u = k / n, e = u * u * (3 - 2 * u); await page.mouse.move(from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e); await page.waitForTimeout(Math.max(0, t0 + ms * k / n - Date.now())) } at = to }
+      const spot = (n, o) => page.evaluate(([n, o]) => { const h = window.__house, r = window.Core.findRoom(h.house, h.focus.room).room; return h.whereIs(r.items.find((i) => i.name === n || i.sku === n).id, ...o) }, [n, o]), click = async () => { await wait(140); await page.mouse.down(); await wait(90); await page.mouse.up() }
+      const a = { page, narrow: z.width <= 1023, wait, rest: () => still(page), tap: async (n) => { await glide(await spot(n, [.5])); await click() },
+        press: async (sel) => { const b = await page.locator(sel).first().boundingBox(); await glide([b.x + b.width / 2, b.y + b.height / 2]); await click() },
+        carry: async (n, dx, dz, ms) => { const p = await spot(n, [.3]), q = await spot(n, [.3, dx, dz]); await glide(p); await wait(160); await page.mouse.down(); await wait(size === 'phone' ? 420 : 120); await glide(q, ms); await wait(180); await page.mouse.up() },
+        answered: () => page.waitForFunction(() => { const on = (e) => !!e && e.checkVisibility({ visibilityProperty: true }); return document.querySelector('#lampline.fail') || on(document.querySelector('.lways')) || (on(document.querySelector('#anscard')) && /^(Changed|Nothing)/.test(document.querySelector('#ans-title').textContent)) }, null, { timeout: 60000 }) }
+      const f = await film(page, { quality: 90 }); await clip.play(a); const frames = await f.stop(), end = frames.at(-1).t + 400, dir = mkdtempSync(join(tmp, 'clip-')), N = Math.ceil(end / 1000 * 30), to = join(CLIPS, `${name}-${size}`), scale = `scale=${z.out}:-2:flags=lanczos`
+      for (let k = 0; k < N; k++) copyFileSync((frames.filter((x) => x.t <= k * 1000 / 30 + 1).at(-1) ?? frames[0]).file, join(dir, `${String(k).padStart(5, '0')}.jpg`))
+      ff('-framerate', '30', '-i', join(dir, '%05d.jpg'), '-vf', scale, '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '27', '-preset', 'slow', '-movflags', '+faststart', '-an', to + '.mp4')
+      ff('-i', frames[0].file, '-vf', scale, '-q:v', '4', to + '.jpg'); ff('-i', frames.at(-1).file, '-vf', scale, '-q:v', '4', to + '-end.jpg')
+      ff('-framerate', '30', '-i', join(dir, '%05d.jpg'), '-vf', `select=not(mod(n\\,${Math.max(1, Math.floor(N / 12))})),scale=${size === 'phone' ? 240 : 480}:-1,tile=${size === 'phone' ? '12x1' : '4x3'}`, '-frames:v', '1', '-q:v', '4', join(tmpdir(), `landing-clip-${name}-${size}.jpg`)) // to look at
+      console.log('clip', name, size, `${frames.length} frames, ${(end / 1000).toFixed(1)} s`); await page.close()
+    }
+  }
+
+  // ---------- the film, frame by frame: each held at its time, so a strip is the same every run ----------
+  if (want('strip')) await Promise.all([['1440x900', 4], ['390x844', 8]].filter(([s]) => size1(s)).map(async ([size, cols]) => {
+    const [width, height] = size.split('x').map(Number), l = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1 }), loading = join(OUT, `15-build-loading-${size}.jpg`) // what is up while the house loads: the models are held back
+    await l.route(/\.glb|\.pack/, () => {}); await l.goto(base + '/landing.html', { waitUntil: 'load' }); await l.evaluate(() => document.querySelector('img.still').decode()); await l.waitForTimeout(700); await l.screenshot({ ...jpg(loading) }); await l.close()
+    const { page, clip } = await open(size), end = await page.evaluate(() => window.__film.T.end), files = [loading]
+    for (const t of [0, 700, 1250, 2100, 3000, 3900, 4400, 4850, 5300, 5600, 6000, 6900, 7700, 8000, 8400, 9000, 9700, 10500, 11500, 12200, end]) { await hold(page, t); const f = join(tmp, `${size}-${String(t).padStart(5, '0')}.jpg`); await page.screenshot({ ...jpg(f), clip }); files.push(f) }
+    await rest(page); const last = join(OUT, `15-build-rest-${size}.jpg`); await page.screenshot({ ...jpg(last), clip }); files.push(last, last); await page.close()
+    const list = join(tmp, size + '.txt'); writeFileSync(list, files.map((f) => `file '${f}'\nduration 1`).join('\n')); ff('-f', 'concat', '-safe', '0', '-i', list, '-vf', `scale=${width < 600 ? 390 : 720}:-1,tile=${cols}x${24 / cols}:padding=4:color=0x05060a`, '-frames:v', '1', '-q:v', '4', join(OUT, `15-build-strip-${size}.jpg`)); console.log('strip', size)
+  }))
+
+  // ---------- the film as it plays, from the frames the browser showed ----------
+  if (want('watch')) for (const size of ['1440x900', '390x844'].filter(size1)) {
+    const { page, width } = await open(size, '/landing.html?t=0'), f = await film(page), t0 = Date.now(); await page.click('#pp'); await page.waitForFunction(() => window.__film.over, null, { timeout: 30000 }); const ms = Date.now() - t0, frames = await f.stop(), dir = mkdtempSync(join(tmp, 'watch-')), n = Math.floor(ms / 250)
+    for (let k = 0; k < n; k++) copyFileSync((frames.filter((x) => x.t <= k * 250 + 1).at(-1) ?? frames[0]).file, join(dir, `${String(k).padStart(3, '0')}.jpg`))
+    const crop = width < 600 ? 'crop=iw:ih*.56:0:ih*.44' : 'crop=iw*.62:ih:iw*.38:0'; for (const [part, from] of [['a', 0], ['b', 24], ['c', 48]]) if (from < n) ff('-start_number', String(from), '-i', join(dir, '%03d.jpg'), '-vf', `${crop},scale=420:-1,tile=6x4:padding=3`, '-frames:v', '1', '-q:v', '4', join(OUT, `15-watch-${size}-${part}.jpg`))
+    console.log('watched', size, frames.length, 'frames shown in', ms, 'ms'); await page.close()
+  }
+
+  // ---------- the whole page at the five widths, its first screen while the film plays, and the two stills ----------
+  if (want('pages')) {
+    const whole = async (size) => {
+      const { page } = await open(size, '/landing.html?end'); await still(page); await pictures(page); await page.waitForTimeout(400); const file = join(OUT, `15-build-page-${size}.jpg`)
+      // A full-page picture changes the window's size for a moment, and the live house can be caught between two frames. So each panel is looked at in the picture, and it is taken again if one is bare (a bare one is a tenth of this many bytes)
+      const bare = async () => { for (const sel of ['#c', '.plate', '#screen', '.door']) { const r = await page.evaluate((sel) => { const b = document.querySelector(sel).getBoundingClientRect(), k = devicePixelRatio, half = sel === '#c' ? b.width * .4 : 0; return [b.width - half, b.height, b.left + half, b.top + scrollY].map((v) => Math.round(v * k)) }, sel), cut = join(tmp, `${size}${sel}.jpg`); ff('-i', file, '-vf', `crop=${r.join(':')}`, '-q:v', '4', cut); if (statSync(cut).size < r[0] * r[1] * .025) return sel } return '' }
+      let left = 4, gap; do { await still(page); await page.waitForTimeout(300); await page.screenshot({ ...jpg(file), fullPage: true }); gap = await bare() } while (gap && --left); if (gap) fault(size, gap, 'is bare in the picture')
+      const m = await page.evaluate(() => [document.documentElement.scrollHeight, document.documentElement.scrollWidth - innerWidth]); if (m[1] > 0) fault(size, 'scrolls sideways by', m[1]); console.log('page', size, m[0], 'px tall'); await page.close()
+      const b = await open(size, '/landing.html?t=4300'); await b.page.waitForTimeout(200); await b.page.screenshot({ ...jpg(join(OUT, `15-build-first-${size}.jpg`)), clip: b.clip }); await b.page.close()
+    }
+    const quiet = async (size, name, path, media) => { const { page, clip } = await open(size, path, { media, ready: false }); await page.evaluate(() => document.querySelector('img.still').decode()); await page.waitForTimeout(400); await page.screenshot({ ...jpg(join(OUT, `15-build-${name}-${size}.jpg`)), clip }); await page.close(); console.log('still', name, size) }
+    for (const s of ['1440x900', '1024x768', '768x1024', '390x844', '360x740'].filter(size1)) await whole(s)
+    await Promise.all(['1440x900', '390x844'].filter(size1).flatMap((s) => [quiet(s, 'reduced', '/landing.html', 'reduce'), quiet(s, 'no3d', '/landing.html?no3d')]))
+    if (size1('1920x1080')) { const { page, clip } = await open('1920x1080', '/landing.html?t=4300'); await page.screenshot({ ...jpg(join(OUT, '15-build-first-1920x1080.jpg')), clip }); await page.close() }
+  }
+
+  // ---------- how fast: every frame on its own, ended by a pixel read, so the clock stops when the graphics card has really finished ----------
+  if (want('bench')) for (const [size, dsf] of [['1440x900', 2], ['1440x900', 1], ['390x844', 2]].filter(([s]) => size1(s))) {
+    const { page } = await open(size, '/landing.html?t=0', { dsf }), r = await page.evaluate(() => window.__bench()); const idle = await page.evaluate(async () => { window.__rest(); await window.__view.settled(); const s = window.__view.stat, n = [s.drawn, s.frames]; await new Promise((ok) => setTimeout(ok, 2000)); return [s.drawn - n[0], s.frames - n[1]] })
+    console.log('bench', size, 'x' + dsf, JSON.stringify(r), 'at rest, in two seconds:', idle[0], 'frames drawn,', idle[1], 'asked for'); await page.close()
+  }
+} finally { await browser?.close(); srv.kill() }
+process.exit(bad ? 1 : 0)
