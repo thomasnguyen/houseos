@@ -1,4 +1,4 @@
-# House makeover
+# HouseOS
 
 Walk through a lit two-floor sample house in 3D, open any room in the workbench, ask AI for a makeover, and get a shopping list.
 Or open a scan of your own house, from "Your own scan" on the first page: it builds itself in front of you from the file's real rooms and
@@ -56,7 +56,8 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `web/view3d.js` | Cutaway 3D view |
 | `web/models/` | Furniture and fixture models, textures and their sources |
 | `tools/make-models.mjs` | Builds the furniture and fixture models and the catalog |
-| `web/index.html`, `web/home.js` | The showroom: the sample house, its floors and rooms, the side panel |
+| `web/index.html`, `web/home.js` | The showroom: the sample house, its floors and rooms |
+| `web/dock.js` | What floats over the house: the dock, the rooms as chips, the card at the right, and where the bar on a picked piece goes |
 | `web/start.js`, `web/build.js` | Opening a scan, switching between the sample house and yours, and the house building itself |
 | `web/house.js`, `web/theme.js` | The night-time 3D house, and every colour, light and timing in it |
 | `web/arrange.js` | Moving, turning, locking, undoing and swapping a piece in the showroom |

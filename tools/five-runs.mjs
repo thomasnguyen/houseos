@@ -45,10 +45,10 @@ for (const [k, run] of RUNS.entries()) {
       const s = Date.now(); try { const a = await route.fetch({ timeout: 130000, maxRetries: 0 }); c.status = a.status(); c.seconds = +((Date.now() - s) / 1000).toFixed(1); c.answer = await a.json().catch(() => null); await route.fulfill({ response: a }) } catch (e) { c.failed = e.message.split('\n')[0]; await route.abort().catch(() => {}) }
     })
     const shot = (name) => page.screenshot({ path: join(out, `run${n}-${name}.png`) }), text = (s) => page.locator(s).first().innerText(), rest = () => page.waitForFunction(() => document.querySelector('canvas').dataset.settled === '1', null, { timeout: 30000 })
-    const level = (l) => page.waitForFunction((l) => document.body.classList.contains('lv-' + l), l, { timeout: 10000 }), list = phone ? '#chips' : '#list'
-    t = Date.now(); await page.goto(base + '/'); await rest(); step('Showroom open and at rest', `${await text('#title')}, ${await text('#sub')}`)
-    await page.locator(`${list} [data-floor="${run.floor}"]`).click(); await level('floor'); await rest(); step('Go to the floor', await text('#title'))
-    await page.locator(`${list} [data-room]`, { hasText: run.room }).click(); await level('room'); await rest(); step('Go into the room', `${await text('#title')}, ${await text('#sub')}`); await shot('room')
+    const level = (l) => page.waitForFunction((l) => document.body.classList.contains('lv-' + l), l, { timeout: 10000 }), list = '#chips', here = async () => `${await text('#path [aria-current="page"] .t')}, ${await page.locator('#meta').textContent()}`
+    t = Date.now(); await page.goto(base + '/'); await rest(); step('Showroom open and at rest', await here())
+    await page.locator(`${list} [data-floor="${run.floor}"]`).click(); await level('floor'); await rest(); step('Go to the floor', await text('#path [aria-current="page"] .t'))
+    await page.locator(`${list} [data-room]`, { hasText: run.room }).click(); await level('room'); await rest(); step('Go into the room', await here()); await shot('room')
     t = Date.now(); await page.locator('#ask').fill(run.ask); await page.locator('#send').click(); await page.waitForURL('**/workbench.html*'); await page.waitForFunction(() => document.querySelector('#ask').value && document.querySelector('#room').value)
     const landed = await page.evaluate(() => ({ room: document.querySelector('#room').selectedOptions[0].text, ask: document.querySelector('#ask').value, tab: document.querySelector('nav [aria-selected=true]').textContent, budget: document.querySelector('#budget').value }))
     r.landed = landed; step('Send the request, land in the workbench', `${landed.tab} tab, ${landed.room}, “${landed.ask}”, budget $${landed.budget}`)
@@ -60,7 +60,7 @@ for (const [k, run] of RUNS.entries()) {
     step('Design my room', `${r.options.length} options from the ${r.by}`); if (!S.opts.length) throw new Error('no options: ' + r.message)
     await page.waitForTimeout(1500); await shot('makeover')
     t = Date.now(); await page.locator('[data-t=shop]').click(); r.shop = await text('#shop'); step('Open the shopping list', (r.shop.match(/Total\s+(\$[\d,]+)/) || [])[1] ?? 'nothing to buy'); await shot('shop')
-    t = Date.now(); await page.locator('#home').click(); await page.waitForURL((u) => u.pathname === '/'); await page.waitForFunction(() => document.querySelector('canvas').dataset.settled === '1'); await level('room'); step('Back to the sample house', `${await text('#title')}, ${await text('#sub')}`); await shot('back')
+    t = Date.now(); await page.locator('#home').click(); await page.waitForURL((u) => u.pathname === '/'); await page.waitForFunction(() => document.querySelector('canvas').dataset.settled === '1'); await level('room'); step('Back to the sample house', await here()); await shot('back')
     r.ok = !errors.length
   } catch (e) { r.ok = false; r.broke = e.message.split('\n')[0] } finally { await ctx?.close(); srv.kill(); rmSync(profile, { recursive: true, force: true }) }
   console.log(`run ${n}: ${r.ok ? 'ok' : 'BROKE ' + (r.broke ?? errors.join('; '))}. ${r.by ?? ''} ${calls.length} call(s), ${calls.filter((c) => c.stopped).length} stopped. ${r.message ?? ''}`)

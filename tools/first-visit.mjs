@@ -5,7 +5,23 @@
 // which can't return before the graphics card has drawn it. Three new browsers each, the middle one is the figure.
 import { chromium } from 'playwright-core'
 
+import assert from 'node:assert/strict'
+
 const url = process.argv[2] ?? 'http://localhost:8787/'
+// From a room to a room on another floor is one click, by mouse and by finger, and the page says the product's name.
+{
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] })
+  try {
+    for (const [width, height, finger] of [[1440, 900, false], [390, 844, true]]) {
+      const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: finger, isMobile: finger })).newPage(), room = () => page.evaluate(() => window.Core.findRoom(window.__house.house, window.__house.focus.room)?.room.name)
+      await page.goto(new URL('/?focus=room:Living%20room', url).href); await page.waitForSelector("canvas[data-settled='1']")
+      assert.equal(await room(), 'Living room'); assert.equal(await page.title(), 'HouseOS'); assert.equal(await page.locator('#mark').innerText(), 'HouseOS')
+      const chip = page.locator('#chips [data-room]', { hasText: "Kids' room" }); await (finger ? chip.tap() : chip.click())
+      assert.equal(await room(), "Kids' room", 'one click'); await page.waitForFunction(() => window.__house.resting()); assert.equal(await room(), "Kids' room"); assert.equal(await page.locator('#path [aria-current="page"] .t').innerText(), "Kids' room")
+      console.log(`living room to the kids' room upstairs in one ${finger ? 'tap' : 'click'} at ${width}x${height}`)
+    }
+  } finally { await browser.close() }
+}
 for (const cold of [true, false]) {
   const all = []
   for (let k = 0; k < 3; k++) {

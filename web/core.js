@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = make();
   else root.Core = make();
 })(typeof self !== 'undefined' ? self : this, function () {
+  const NAME = 'HouseOS'; // the product's name, typed here and in the two pages' <title>, nowhere else
   const TYPES = ['sofa', 'armchair', 'chair', 'coffee table', 'dining table', 'nightstand', 'desk', 'shelf', 'sideboard', 'bed', 'lamp', 'rug', 'tv', 'plant', 'fixture'];
   const BACK_TO_WALL = new Set(['sofa', 'shelf', 'sideboard', 'bed', 'tv', 'desk', 'nightstand', 'fixture']);
   const DOOR_CLEAR = 0.75, BODY = 0.25, TOL = 0.03;
@@ -361,7 +362,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
 
   // ---------- opening a scan in the showroom ----------
   // A scan file is untrusted. readScan() gives { house, notes } or { refused: { kind, head, body } }, in the words the page shows.
-  const MOST = { bytes: 20e6, rooms: 40, pieces: 600, corners: 200, across: 100 }, BACK = 'It needs walls from the House makeover scanner or Apple RoomPlan.';
+  const MOST = { bytes: 20e6, rooms: 40, pieces: 600, corners: 200, across: 100 }, BACK = `It needs walls from the ${NAME} scanner or Apple RoomPlan.`;
   const refusal = (kind, n) => ({ kind, ...{
     not: { head: "That file isn't a room scan.", body: BACK },
     empty: { head: 'This scan has no rooms yet.', body: 'Finish at least one room in the scanner, then open it again.' },
@@ -692,5 +693,17 @@ Reply with JSON only, in this shape:
     if (good.length) return back(good);
     const e = new Error('No layout passed the fit check.'); e.unfit = true; throw e;
   }
-  return { movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
+  // ---------- the first screen's layout (docs/design/14-ui.md) ----------
+  // Which floors get a row of room chips, top floor first: at most three, the floor in view (k, null at house level) and its neighbours.
+  function rowsShown(floors, k, most = 3) {
+    const n = Math.min(floors, most), top = k == null ? floors - 1 : Math.min(floors - 1, Math.max(n - 1, k + 1));
+    return Array.from({ length: n }, (_, i) => top - i);
+  }
+  // Where the bar of a picked piece goes, in screen pixels. x, y: the top centre of the piece. y0, y1: the highest and lowest the piece
+  // reaches. w, h: the bar. left, right, top, bottom: what it must stay inside. Above the piece, or under it when there is no height for that.
+  function barSpot({ x, y, y0, y1, w, h, left, right, top, bottom }) {
+    const mid = Math.max(left + w / 2, Math.min(right - w / 2, x)), above = Math.min(y, y0 + 26) - 16 - h, under = above < top;
+    return { x: mid - w / 2, y: Math.max(top, Math.min(bottom - h, under ? y1 + 14 : above)), under, tip: Math.min(w - 22, Math.max(22, x - (mid - w / 2))) };
+  }
+  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
 });

@@ -83,6 +83,14 @@ house.floors.forEach(f => { const b = C.bounds(f.rooms); near(b.x0, 0); near(b.z
     const say = (to) => { const s = C.slide(lr, chair.id, to, chair); return s.why && C.reason(floorOf(lr), lr, s.why, s.asked); }; assert.equal(say({ x: 7.02, z: 5.92 }), 'The coffee table is in the way.'); assert.equal(say({ x: 11, z: 6 }), "That's through the wall."); assert.equal(say({ x: 5.4, z: 3.9 }), 'That blocks the door to the entry hall.'); assert.equal(say({ x: 7, z: 3.9 }), null); }
   assert.equal(C.inWords('55-inch TV'), '55-inch TV'); assert.equal(C.inWords('Wool rug, berry'), 'wool rug');
 }
+// The product's name is one string, and the words that carry it say it
+{ assert.equal(C.NAME, 'HouseOS'); const r = C.readScan('{"a":1}'); assert(/walls from the HouseOS scanner or Apple RoomPlan\./.test(JSON.stringify(r)), JSON.stringify(r));
+  const fs = require('fs'), path = require('path'); for (const f of ['index.html', 'workbench.html']) assert(fs.readFileSync(path.join(__dirname, '../web', f), 'utf8').includes(`<title>${C.NAME}</title>`), f); for (const f of [...fs.readdirSync(path.join(__dirname, '../web')).filter((f) => /\.(js|html)$/.test(f)).map((f) => 'web/' + f), 'server.js']) assert(!/house makeover/i.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f + ' says the old name'); }
+// Rows of rooms over the dock: the floor in view with its neighbours, top floor first, never more than three
+assert.deepEqual(C.rowsShown(1, null), [0]); assert.deepEqual(C.rowsShown(2, 0), [1, 0]); assert.deepEqual(C.rowsShown(3, 1), [2, 1, 0]); assert.deepEqual(C.rowsShown(5, null), [4, 3, 2]); assert.deepEqual(C.rowsShown(5, 0), [2, 1, 0]); assert.deepEqual(C.rowsShown(5, 2), [3, 2, 1]); assert.deepEqual(C.rowsShown(5, 4), [4, 3, 2]);
+// The bar on a picked piece: over it, pointing at it, always inside its frame, and under the piece when there is no height above
+{ const f = { w: 400, h: 48, left: 8, right: 1000, top: 52, bottom: 700 }, at = (x, y, y0 = y, y1 = y + 120) => C.barSpot({ x, y, y0, y1, ...f }); assert.deepEqual(at(500, 400), { x: 300, y: 336, under: false, tip: 200 }); assert.equal(at(500, 60).under, true); assert.equal(at(500, 60).y, 194);
+  for (let x = -300; x <= 1500; x += 37) for (let y = -200; y <= 900; y += 41) { const p = at(x, y); assert(p.x >= f.left && p.x + f.w <= f.right && p.y >= f.top && p.y + f.h <= f.bottom && p.tip >= 22 && p.tip <= f.w - 22, `${x}, ${y}: ${JSON.stringify(p)}`); } }
 // Same scan with walls listed backwards
 const back = read('one-room.json'); back.walls.reverse(); near(C.area(C.roomsOf(C.load(back))[0].poly), C.area(room.poly));
 // Clockwise room files keep their openings in place

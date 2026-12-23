@@ -1,4 +1,4 @@
-# House makeover: handoff notes
+# HouseOS (the house makeover app): handoff notes
 
 Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked 3D, ask Claude for a makeover, get a shopping list. The spec is `PRD.md`; read it first.
 
@@ -21,7 +21,7 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 - `web/view3d.js`: Three.js cutaway view. three comes from `node_modules` through `server.js`. Draws one room today.
 - `web/index.html`, `web/home.js`: the showroom, the first page. It hands a request to the workbench by address (`workbench.html?house=sample|mine&tab=makeover&room=<id>&ask=<text>`); it never starts a makeover itself.
 - `web/house.js`, `web/theme.js`: the showroom's 3D (`DESIGN.md` section 4). It draws only while something moves, then settles and stops. Useful addresses: `/?still`, `/?focus=room:Kitchen`, `/?az=130`, `/?floors=all`, `/?open=1500`, `/?debug` (prints shader errors, which are off otherwise).
-- `web/start.js`: the switch "Sample house | Your own scan", the start step, dropping a file, refusals, and which house is in view. Each house has its own view and canvas; the one out of sight sleeps (`sleep()`, `wake()` in `house.js`). `readScan()` in `core.js` decides what a file is and writes every message.
+- `web/dock.js`: what floats over the house (section "HouseOS" below). `web/start.js`: which house is in view (the menu behind the ⌃⌄ in the dock), the start step, dropping a file, refusals, and which house is in view. Each house has its own view and canvas; the one out of sight sleeps (`sleep()`, `wake()` in `house.js`). `readScan()` in `core.js` decides what a file is and writes every message.
 - `web/build.js`: the build sequence, on one clock (`buildTimes()` in `core.js`). Time it with `(await import('./build.js')).benchBuild(window.__house)`; it was about 3 ms a frame at 2880x1800 on 22 December.
 - `web/showroom.json`: the pieces, wall colours and lamps `furnish()` in `core.js` adds to the sample scan.
 - `web/workbench.html`, `web/app.js`: the workbench, which was the first page before. No build step or framework in either.
@@ -31,16 +31,61 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 - **The AI instructions changed:** `makeoverPrompt` now tells the AI that catalog pieces already in the room count towards the budget, what they cost, and how much is left to add. The check afterwards always counted them; the AI wasn't told. The built-in planner counts them too, and when they alone are over the budget it adds nothing and says so. **The new sentence has not been tried with the real AI.**
 - **Storage may be blocked or full.** Every read and write of `localStorage` and `sessionStorage` is guarded: the page works and doesn't remember. An opened scan then lasts until the page closes and can't be handed to the workbench; the page says both.
 - Each house's view has its own arranger (`view.arranger`), so what is selected and the steps to undo stay with their house. `view.hold` moves a held piece; `view.steer` is the build taking the camera. `node tools/play-arrange.mjs --only built` plays arranging in houses built from a scan.
-- **Arranging a piece** (spec: `docs/design/05-arrange.md`) happens in the showroom, at room level. `core.js` decides (`slide`, `land`, `turnPiece`, `fits`, `swapPiece`, `makeHistory`), `web/arrange.js` holds what is selected, tried and undoable and fills the panel, `web/house.js` draws it (`lift`, `hold`, `drop`, `turn`, `swap`). `node tools/play-arrange.mjs` plays it all at both sizes (about 85 s, or half with `--only sample` or `--only built`); `--bench` adds frame times, `__house.bench({ drag: true })` moves one piece a frame.
-- Since the first round (these differ from the numbers in the 05 spec): in a swap the old piece stays solid until the new one has faded in over it, so the spot is never empty and the footprint light stays on; the shadow under a held piece is drawn by the footprint sheet itself (`up` in its shader); `Core.fits` lists only what `swapPiece` accepts there and counts the rest in `cut`; a piece still loading when the visitor moves on is dropped; the catalog pictures get a plain fill light so their colours are true, and the "yours" card is drawn in the room's own material. On a phone a catalog name leaves out its colour.
+- **Arranging a piece** (spec: `docs/design/05-arrange.md`) happens in the showroom, at room level. `core.js` decides (`slide`, `land`, `turnPiece`, `fits`, `swapPiece`, `makeHistory`), `web/arrange.js` holds what is selected, tried and undoable and fills the bar on the piece and the "Things that fit here" card, `web/house.js` draws it (`lift`, `hold`, `drop`, `turn`, `swap`). `node tools/play-arrange.mjs` plays it all at both sizes (about 85 s, or half with `--only sample` or `--only built`); `--bench` adds frame times, `__house.bench({ drag: true })` moves one piece a frame.
+- Since the first round (these differ from the numbers in the 05 spec): in a swap the old piece stays solid until the new one has faded in over it, so the spot is never empty and the footprint light stays on; the shadow under a held piece is drawn by the footprint sheet itself (`up` in its shader); `Core.fits` lists only what `swapPiece` accepts there and counts the rest in `cut`; a piece still loading when the visitor moves on is dropped; the catalog pictures get a plain fill light so their colours are true, and the "yours" card is drawn in the room's own material.
 - A TV moves with the sideboard it stands on, and a table lamp or laptop with its table: `Core.group`. Tapping such a lamp picks the piece under it. A swapped-in piece remembers the one you owned in `item.mine`.
-- Not built: levels in the address, Back and a one-step way next door (brief 08), moving a piece to another room, keeping an arrangement across a reload.
-- `tools/first-visit.mjs` times the first picture, for a first and a later visit.
+- Not built: levels in the address and Back, moving a piece to another room, keeping an arrangement across a reload.
+- `tools/first-visit.mjs` times the first picture, for a first and a later visit, and checks that a room on another floor is one click away.
 - Left undone in the showroom: the side rail at the top of the stairs is closed all the way, so nobody could step off (its last 0.8 m should be open; that is a fix to the `stairs-top` model), and the TV's moving picture was cut because it kept the living room from settling.
 - `.design/variants/direction/A/house-kit.js` has two lines swallowed by a comment, so it never adds the floor slab. `web/house.js` does.
 - `server.js`: static files plus `/api/ask`, `/api/makeover` and `/api/estimate`, which build the prompt on the server and call the AI: the proxy when it's set, or Claude. The only file that reads the keys.
 - `ask.js`: Ask AI for one room. The prompt, applying and checking each change, and up to two retries. No network code, so tests play saved replies.
 - `ios/`: SwiftUI shell around the web app, plus the RoomPlan scanner. The page posts `"scan"` to `webkit.messageHandlers.roomScanner`; the app replies with `window.receiveScan(json)`.
+
+## HouseOS: the interface over the house (brief 14-ui)
+
+Spec: `docs/design/14-ui.md`; rules: `DESIGN.md` sections 1 to 9. The name is `Core.NAME`; only the two pages' `<title>` repeat it.
+
+**What is there.** No side rail. The house fills the window. Over it: the name (goes to the whole house); the dock (floor stack, path, which
+house, composer, undo and redo, total); every room as a chip, one row a floor; one card at the right (new pieces, things that fit, or the start step),
+a sheet under 1024 px; and a bar on the picked piece with Turn, Lock, Swap.
+
+- `web/dock.js` draws the dock, chips, new-pieces list and menu, and places the bar. `home.js` calls `paint()` (words) and `lay()` (measuring) from `draw()`;
+  `arrange.js` fills the bar and the catalog; `start.js` the start card and the menu.
+- The bar follows in the house's own frames: `api.onDraw?.()` at the end of `placeLabels()`, the only line added to `house.js`. No loop, timer or observer of our own runs at rest.
+- `Core.barSpot` places the bar, `Core.rowsShown` picks the rows of chips. Both have tests.
+- The camera keeps clear what `inset()` in `dock.js` says: `B` (chips and dock) below, the card at the right. `B` is held through the start step and the build.
+
+**Measured on 22 December, this Mac, 2880x1800, Chrome** (`node tools/play-arrange.mjs --only none --bench`):
+
+| What | Time a frame |
+|---|---|
+| The house alone (WebGL): orbiting the room / dragging a piece / orbiting the house | 3.67 / 4.24 / 2.67 ms |
+| The whole frame, glass included: orbiting with the sofa picked, the bar on it and the card open | 4.46 ms (five runs, 4.21 to 4.63) |
+| The same with no blur / with nothing over the house | 3.99 / 3.98 ms |
+| Frames drawn in a second at rest (house; room with the card open; sofa picked with the bar; phone sheet open, emulated) | 0 |
+
+The budget is 8.3 ms, so all the blur stays. The whole-frame figure counts frames of a Chrome that does not wait for the screen. Not measured on a real phone.
+
+**Different from the spec, and why**
+
+- **A phone on its side** (600 to 1023 px wide, up to 560 high): besides one row of chips, the dock stays one row and the card stays at the right. As a sheet it hid the house.
+  At house level that one row holds the floors' names.
+- **Menus are 98.5 percent solid**, not 95: they cannot blur what is behind them (they sit in the dock, which has a blur of its own) and the chips showed through.
+- **A house of four floors or more:** the stack never grows taller than three or four slabs did (the spec's 48/n spilled out of the dock on a phone).
+- **On a phone** the names of the floors share one column as wide as the longest (up to 110 px). A fixed piece shows its name and sentence in the bar, not a lone ✕.
+- **The start step with your own scan in view** goes back to that scan, not to the sample house.
+- **A room makeovers skip** keeps its composer: it says "Makeovers skip this room." and Send does nothing.
+- **During the build** the card's strip is given back, so the house is centred; the camera eases over when the card arrives. A staged phone scan keeps its "Sample" tag in the dock.
+- "Already here" counts your pieces and adds "· n added" for lights we put in.
+
+**Not built:** the ask cards of section 7g (brief 07). Sending still opens the workbench with the words filled in.
+
+**Not checked:** a real phone (all phone figures and pictures are emulated), Safari and Firefox, a screen reader. The refused swap in `tools/shots.json` is forced by a stub, because
+`Core.fits` hides pieces that would be refused. On a 667 px wide phone on its side a long room name is cut in the path (its chip shows it whole).
+
+**Tools.** The played runs read the new homes and assert what they did before, plus: the bar shows during the 0-frame check, and the sheet with the dock stays under half a phone.
+`tools/shots.json`: `sizes` takes one shot at several sizes, named like `docs/design/pictures/14-b-*`; `shoot.mjs --size 390x844` limits them. `test/long-house.json` is a made-up house of five floors, one with eleven rooms.
 
 ## House file
 
