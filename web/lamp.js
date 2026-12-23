@@ -1,4 +1,4 @@
-// The lamp: a paper lantern in the middle of the dock (docs/design/07-ask.md). Press it, say what you want, and the room changes
+// The lamp: a pendant lamp over the word Ask, in the middle of the dock (docs/design/07-ask.md). Press it, say what you want, and the room changes
 // where it stands: the wait, each change with its reason, the answer, before and after, and one undo for all of it.
 // core.js decides what may land, house.js plays it, arrange.js keeps it as one step. Nothing in here runs while nothing is asked.
 import { set, sheet } from './dock.js';
@@ -21,30 +21,24 @@ const AGAIN = 'Nothing has changed. Send it again, or let the built-in planner t
   load: ['A new piece did not load.', 'Check the connection and send it again. Nothing has changed.'],
 }, CODES = ['timeout', 'offline', 'key', 'busy', 'ai_error', 'server', 'bad_answer', 'bad_request']; // CODES: what server.js can say went wrong
 
-// a paper globe seen from a little above: ribs, a cap, a bulb inside, the moon on its shoulder. A picture: it moves only by CSS, and only while it works
-function lantern() {
-  const R = 30, CX = 36, CY = 37, T = 24 * Math.PI / 180, ribs = [];
-  for (let d = -70; d <= 70; d += 10) { const p = d * Math.PI / 180, r = R * Math.cos(p), y = CY - R * Math.sin(p) * Math.cos(T), ry = r * Math.sin(T); ribs.push(`M${(CX - r).toFixed(2)} ${y.toFixed(2)}A${r.toFixed(2)} ${ry.toFixed(2)} 0 0 0 ${(CX + r).toFixed(2)} ${y.toFixed(2)}`); }
-  const capY = CY - R * Math.sin(78 * Math.PI / 180) * Math.cos(T), capR = R * Math.cos(78 * Math.PI / 180) + 2.2;
-  return `<svg class="lantern" viewBox="0 0 72 72" aria-hidden="true"><defs>
-    <radialGradient id="lg-paper" cx="50%" cy="52%" r="50%"><stop offset="0" stop-color="#fff4dc"/><stop offset=".34" stop-color="#f9deaa"/><stop offset=".64" stop-color="#eebb78"/><stop offset=".86" stop-color="#bd8347"/><stop offset="1" stop-color="#74492a"/></radialGradient>
-    <radialGradient id="lg-bulb" cx="50%" cy="52%" r="50%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".28" stop-color="#fff0cf" stop-opacity=".92"/><stop offset=".62" stop-color="#ffd596" stop-opacity=".38"/><stop offset="1" stop-color="#ffc070" stop-opacity="0"/></radialGradient>
-    <radialGradient id="lg-swirl" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fffaf0" stop-opacity=".95"/><stop offset=".5" stop-color="#ffe2b0" stop-opacity=".45"/><stop offset="1" stop-color="#ffc070" stop-opacity="0"/></radialGradient>
-    <radialGradient id="lg-round" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#1c1009" stop-opacity="0"/><stop offset=".86" stop-color="#1c1009" stop-opacity=".2"/><stop offset="1" stop-color="#1c1009" stop-opacity=".62"/></radialGradient>
-    <linearGradient id="lg-moon" x1="12%" y1="8%" x2="62%" y2="66%"><stop offset="0" stop-color="#8fb0ff" stop-opacity=".85"/><stop offset=".5" stop-color="#8fb0ff" stop-opacity=".12"/><stop offset="1" stop-color="#8fb0ff" stop-opacity="0"/></linearGradient>
-    <clipPath id="lg-clip"><circle cx="${CX}" cy="${CY}" r="${R}"/></clipPath></defs>
-    <g class="paper"><circle cx="${CX}" cy="${CY}" r="${R}" fill="url(#lg-paper)"/>
-      <g clip-path="url(#lg-clip)"><path d="${ribs.join('')}" fill="none" stroke="#7a4a22" stroke-opacity=".26" stroke-width=".6"/><path d="${ribs.join('')}" fill="none" stroke="#fff6e4" stroke-opacity=".2" stroke-width=".5" transform="translate(0 .8)"/></g></g>
-    <g clip-path="url(#lg-clip)"><circle class="bulb" cx="${CX}" cy="${CY + 1}" r="23" fill="url(#lg-bulb)"/><g class="swirl"><circle cx="${CX + 9}" cy="${CY - 3}" r="13" fill="url(#lg-swirl)"/></g></g>
-    <circle cx="${CX}" cy="${CY}" r="${R}" fill="url(#lg-round)"/>
-    <circle cx="${CX}" cy="${CY}" r="${R - .6}" fill="none" stroke="url(#lg-moon)" stroke-width="1.3"/>
-    <ellipse cx="${CX}" cy="${capY.toFixed(2)}" rx="${capR.toFixed(2)}" ry="${(capR * Math.sin(T)).toFixed(2)}" fill="#1b120c" stroke="#e9d9bd" stroke-opacity=".5" stroke-width=".8"/>
-  </svg><svg class="ring" viewBox="0 0 88 88" aria-hidden="true"><circle class="rest" cx="44" cy="44" r="42"/><circle id="clock" cx="44" cy="44" r="42" pathLength="75" stroke-dasharray="0 75"/></svg><span class="tip" aria-hidden="true">Ask for a change<kbd>/</kbd></span>`;
+// a pendant lamp, on, and its light falls on the word. A picture: it moves only by CSS, and only while it works
+function mark() {
+  return `<svg class="pendant" viewBox="0 0 72 72" aria-hidden="true"><defs>
+    <linearGradient id="pd-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd596" stop-opacity=".62"/><stop offset=".5" stop-color="#ffb866" stop-opacity=".24"/><stop offset="1" stop-color="#ffb866" stop-opacity="0"/></linearGradient>
+    <radialGradient id="pd-halo"><stop offset="0" stop-color="#ffd596" stop-opacity=".6"/><stop offset="1" stop-color="#ffc070" stop-opacity="0"/></radialGradient>
+    <linearGradient id="pd-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98f52"/><stop offset=".55" stop-color="#f6cf94"/><stop offset="1" stop-color="#fff0cf"/></linearGradient>
+    <linearGradient id="pd-moon" x1="12%" y1="8%" x2="62%" y2="66%"><stop offset="0" stop-color="#8fb0ff" stop-opacity=".7"/><stop offset=".45" stop-color="#8fb0ff" stop-opacity=".08"/><stop offset="1" stop-color="#8fb0ff" stop-opacity="0"/></linearGradient>
+    <clipPath id="pd-clip"><circle cx="36" cy="36" r="39.6"/></clipPath><filter id="pd-soft" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="1.4"/></filter></defs>
+    <circle cx="36" cy="36" r="39.5" fill="none" stroke="url(#pd-moon)" stroke-width="1.1"/>
+    <g clip-path="url(#pd-clip)"><path class="beam" d="M27.5 22h17L70 78H2z" fill="url(#pd-beam)" filter="url(#pd-soft)"/><circle class="halo" cx="36" cy="24" r="17" fill="url(#pd-halo)"/>
+      <path d="M36-4.5V11" stroke="#f4ead9" stroke-opacity=".55" stroke-width="1.4"/><path class="shade" d="M34.2 10.2h3.6v2.6h-3.6zM25.5 22.6a10.5 11 0 0 1 21 0z" fill="url(#pd-shade)"/>
+      <ellipse class="bulb" cx="36" cy="22.8" rx="7.2" ry="2.3" fill="#fffaf0"/></g>
+  </svg><b class="word" aria-hidden="true">Ask</b><svg class="ring" viewBox="0 0 88 88" aria-hidden="true"><circle class="rest" cx="44" cy="44" r="42"/><circle id="clock" cx="44" cy="44" r="42" pathLength="75" stroke-dasharray="0 75"/></svg><span class="tip" aria-hidden="true">Ask for a change<kbd>/</kbd></span>`;
 }
 
 // draw(calm): home.js draws the page. at(): what is in view. view(), hands(): the house in view, and arrange.js for it
 export function createLamp({ start, dock, at, draw, view, hands, catalog, money, esc, count }) {
-  const orb = $('#orb'), dockEl = $('#dock'), line = $('#lampline'), say = $('#say'), go = $('#go'), stopEl = $('#stop'), run = $('#lrun'), onward = $('#lmore'), scope = $('#scope'), alt = $('#lalt'), box = $('#lbox'), sec = $('#lsec'), card = $('#anscard'), bodyEl = $('#ans-body'); orb.innerHTML = lantern(); const ring = $('#clock');
+  const orb = $('#orb'), dockEl = $('#dock'), line = $('#lampline'), say = $('#say'), go = $('#go'), stopEl = $('#stop'), run = $('#lrun'), onward = $('#lmore'), scope = $('#scope'), alt = $('#lalt'), box = $('#lbox'), sec = $('#lsec'), card = $('#anscard'), bodyEl = $('#ans-body'); orb.innerHTML = mark(); const ring = $('#clock');
   let state = 'rest', scoped = '', chosen = null, told = '', kept = null, req = null, waiting = null, answer = null, lit = null, kb = 0;
   // state: rest | ask | working | ready | landing | answered | fail. chosen: a room tapped under "Which room?". told: what the line says until the words change.
   // kept: the room a stopped or failed request was for, while its words are the same. req: the request that is out or landing. waiting: one whose answer is in and not seen yet
@@ -99,7 +93,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
     if (!on) { scoped = ''; ring.setAttribute('stroke-dasharray', '0 75'); } keys(talk); label(); dock.fit(); if (had && document.activeElement === body && on) line.focus?.({ preventScroll: true });
   }
   const name = (a) => (a.piece ? `Ask for a change to the ${C.inWords(a.piece.name)}` : a.room ? `Ask for a change in ${the(a.room)}` : 'Ask for a change');
-  function label() { orb.setAttribute('aria-label', state === 'working' ? 'Working. Show what was asked' : waiting ? `The ${low(waiting.room)} is ready` : name(at().house ? aim() : {})); }
+  function label() { orb.setAttribute('aria-label', state === 'working' ? 'Ask: working. Show what was asked' : waiting ? `Ask: the ${low(waiting.room)} is ready` : name(at().house ? aim() : {})); }
   function open() {
     if (state !== 'rest' || start.busy || !view() || view().held) return; if (waiting) return ready(); health(); mode('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
   }
@@ -242,7 +236,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
     },
     paint() { if (answer) { drawAnswer(); if (state === 'answered') short(); } },
     after() { const h = dockEl.offsetHeight; if (lit && dockEl._h !== h) { dockEl._h = h; $('#os').style.setProperty('--dock-h', h + 'px'); } render(); label(); if (answer && !card.hidden) more(); },
-    hint(level) { if (answer?.before) return 'This is the room before. Nothing is undone.'; if (level !== 'room' && !sheet()) return ''; try { return localStorage.getItem('showroom-asked') ? '' : 'Tap the lamp to ask for a change'; } catch { return ''; } }, get open() { return state !== 'rest'; },
+    hint(level) { if (answer?.before) return 'This is the room before. Nothing is undone.'; if (level !== 'room' && !sheet()) return ''; try { return localStorage.getItem('showroom-asked') ? '' : `Tap Ask to change ${level === 'room' && C.furnishable(at().room) ? 'this' : 'a'} room`; } catch { return ''; } }, get open() { return state !== 'rest'; },
     // the camera sets off (starting), or is there
     travel(f, starting) {
       const me = req || waiting; if (starting) { if (state === 'landing' && me && f.room !== me.room.id) finish(); if (answer && f.room !== answer.room.id) { look(); } if (state === 'ask' || state === 'fail') { mode('rest'); chosen = null; } return; }

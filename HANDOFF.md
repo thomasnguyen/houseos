@@ -114,11 +114,11 @@ was moved), one camera move in a build, every floor and room of a five-floor hou
 Spec: `docs/design/07-ask.md`. It replaces sections 4.5, 4.6 and 7g of `14-ui.md`. Built pictures: `docs/design/pictures/07-b-*`, named like the designer's `07-*`.
 
 **What is there.** (A) No figure at house and floor level, only "List". In a room the dock shows that room's own sum of new pieces with "Sample prices" under it; the house's
-sum is only in the list, which the visitor opens. (B) A paper lantern at the centre of the dock. It opens a line in the place of the room chips. (C) A request is answered in the room:
+sum is only in the list, which the visitor opens. (B) A lamp at the centre of the dock (a paper lantern then, a pendant over the word "Ask" since brief 16). It opens a line in the place of the room chips. (C) A request is answered in the room:
 its lamps drop and breathe, Stop, the changes land one at a time with their reasons, an answer card with Show before and Undo all, and a sentence for every failure. The showroom
 no longer sends anyone to the workbench with a request.
 
-- `web/lamp.js` (new): the lantern, the line and every state of a request (rest, ask, working, ready, landing, answered, fail).
+- `web/lamp.js` (new): the lamp, the line and every state of a request (rest, ask, working, ready, landing, answered, fail).
 - `web/core.js`: `mentions` (which room a sentence is about), `limitIn`, `takeAnswer` (reads the server's answer and trusts none of it), `landChanges`, `sums`, `planAnswer` and `planTries` (the built-in
   planner and the examples it can do). `holds()` also remembers wall and floor, so one undo restores them.
 - `web/arrange.js`: a room is held still while its request is out; one request is one step of undo.
@@ -191,7 +191,7 @@ the answers, the times, which model spoke, and whether one undo put the room bac
   its own row: in the drawn place it was three lines and stuck out.
 - **A phone on its side:** the sums scroll with the list. With them fixed under it there was no height left for the changes.
 - **One sentence more:** "A new piece did not load. Check the connection and send it again. Nothing has changed."
-- **Changes without a swap** open with "One at a time, and the lamps come back up last." A room with no movable piece says "Ask the lamp for what you would like in this room."
+- **Changes without a swap** open with "One at a time, and the lamps come back up last." A room with no movable piece says "Tap Ask and say what you would like in this room."
 - **Rows for a piece taken out, a wall or a floor are not buttons.** There is nothing to go to.
 - **Another house, or the start step, stops the request.** While an answer waits for its room, undo is off for that room only.
 - **The tally pressed while an answer shows** puts the answer away and shows the room's list.
@@ -217,7 +217,7 @@ fault), a 140-character reason (two lines on a desktop, five on a phone, nothing
 
 **Not verified:** a real answer in the showroom; a real phone; a real phone keyboard (the line and dock rise above it when `visualViewport` is made to shrink, which is all headless Chrome can show); Safari, Firefox, a screen reader.
 
-**Tools.** `tools/play-ask.mjs` (new, 47 runs, about 105 s, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
+**Tools.** `tools/play-ask.mjs` (new, 49 runs, about 2 minutes, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
 44 px to a finger, money by level, nothing running at rest.
 `tools/ask-stub.mjs` answers a page's requests from `test/ask-replies.json` through today's `ask.js`; everything shown from it is a saved reply. `tools/film.mjs` films the frames the browser itself shows: screenshots taken while
 things move lost half of the line on a phone's page, which no frame on the screen did. `shoot.mjs` knows `ask`, `send`, `answered`, `touch`, `blocked`. `five-runs.mjs` asks in the room now and undoes it; with AI off it asks what the planner can do, and once what it can't.
@@ -283,6 +283,30 @@ It presses `#orb`; if brief 16 renames that, change it in the tool.
 
 **Not checked:** a real phone, Safari, Firefox, a screen reader, a link-preview service. `og:image` is relative; most services want the full address, so write it into `index.html` and `landing.html` when publishing.
 Phones on their side and windows wider than 1920 px were not drawn or checked.
+
+
+## The mark in the dock: a pendant over the word "Ask" (brief 16)
+
+Spec: `docs/design/16-orb.md`. Built pictures: `docs/design/pictures/16-b-*`, named like the designer's `16-pick-*`.
+
+**What changed.** `mark()` in `web/lamp.js` replaces the paper lantern, with one block of CSS in `web/index.html`. Place, sizes (70, 58, 56 px), keys, roles and behaviour are as they were. The hints say
+"Tap Ask…" instead of "the lamp", and the button's name starts with "Ask" in every state. A failed request puts the lamp out until the words change. Three words in `DESIGN.md`'s tokens.
+`tools/play-ask.mjs` has two new runs: nothing runs after a failure, at both sizes.
+
+**`.dock.lit { z-index: 5; }` is needed, and does one thing more.** It keeps the line's shadow off the lamp. The bar, the slot and the line lie as before. But while a request is out, the "Which house" menu used to open
+behind the line, its rows out of reach (seen at 1024, 844, 768 and 390 wide); now it opens in front.
+
+**Different from the spec**
+
+- **No CSS `filter` inside the SVG.** Safari's engine ignores it there: the shade stayed lit after a failure and the beam had hard edges. The blur is now an SVG filter, and the failed shade has its three colours written out
+  (`#4a3e31`, `#60584b`, `#68655e`, the spec's brightness .42 and saturate .5 worked out). In Chrome the picture is the designer's.
+- **"a room" where there is no "this room".** The spec's "Tap Ask to change this room" also showed at house and floor level on a phone, and in rooms makeovers skip (Entry hall, Powder room). There it says "Tap Ask to change a room".
+
+**Left as it was, though no longer true:** the row "The lamp, working" in `DESIGN.md` still tells of a light circling inside the paper. The spec gives no edit for it. Now: beam and halo breathe .68 to 1, 68 half-cycles, and the ring fills.
+
+**Seen on the way, not from this change:** in headless Chrome with four pages loading side by side, the house now and then never comes to rest (3 of 64 loads of the page before this change, 2 of 38 after). Cause not found.
+
+**Not verified:** a real iPhone or Safari itself (only Playwright's WebKit, 1440 wide, at rest, working and failed), Firefox (the house did not come to rest there in 40 s, headless), a screen reader, voice control.
 
 ## House file
 
