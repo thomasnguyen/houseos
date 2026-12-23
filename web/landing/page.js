@@ -1,4 +1,4 @@
-// The landing page's own behaviour (docs/design/15-landing.md): it loads the house after the first paint, plays the film while the
+// The landing page's own behaviour (docs/design/15-landing.md and 17-landing-2.md): it loads the house after the first paint, plays the film while the
 // stage is in view, stops it when it is not, and at rest lets the visitor turn the house and open a room in the showroom.
 // The words, the links and the pictures work without any of this.
 const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.search), stage = $('#stage'), canvas = $('#c'), now = $('#now'), pp = $('#pp'), beats = [...document.querySelectorAll('.beat')];
@@ -7,9 +7,9 @@ const REST = () => innerWidth < 720 ? 'Drag to turn it, or tap a room to go in.'
 const say = (t) => { if (now.dataset.t === t) return; now.dataset.t = t; const s = document.createElement('span'); s.textContent = t; s.className = 'in'; now.replaceChildren(s); };
 
 // ---------- the still: what shows first, and all that shows for reduced motion, a slow line, no WebGL, or a failure ----------
-const pic = $('#still'), strip = $('#reel'), note = document.querySelector('.reel .note'), NOTE = note.textContent;
+const pic = $('#still'), strip = $('#reel'), note = document.querySelector('.reel .note'), NOTE = note.dataset.live;
 function still(why) {
-  stage.classList.remove('live', 'playing', 'loading'); stage.classList.add('rest', 'plain'); soon(); canvas.hidden = true; pic.hidden = false; $('#beats').hidden = true; lay();
+  track(false); strip.classList.add('on'); stage.classList.remove('live', 'playing', 'loading', 'scan'); stage.style.removeProperty('--lit'); stage.style.removeProperty('--away'); stage.classList.add('rest', 'plain'); soon(); canvas.hidden = true; pic.hidden = false; $('#beats').hidden = true; lay();
   const ask = why === 'calm' || why === 'light'; note.textContent = why === 'light' ? 'A picture of our sample house. The film draws it live and loads about 5 MB.' : 'A picture of our sample house, as the showroom draws it.';
   say('A sample house, lit by its own lamps'); pp.hidden = !ask; strip.classList.toggle('flat', pp.hidden);
   if (ask) { pp.setAttribute('aria-label', 'Play the film'); stage.classList.remove('rest'); pp.onclick = () => { pp.onclick = null; canvas.hidden = false; $('#beats').hidden = false; note.textContent = NOTE; begin(true); }; }
@@ -20,20 +20,24 @@ const webgl = () => { try { const c = document.createElement('canvas'); const gl
 const soon = () => { for (const i of document.querySelectorAll('img[loading=lazy]')) i.loading = 'eager'; };
 
 // ---------- the film ----------
-let view = null, film = null, kit = null, playing = false, seen = true, wanted = true, THREE = null;
+let view = null, film = null, kit = null, playing = false, seen = true, near = true, wanted = true, THREE = null;
 // the part of the stage the words leave free: the house is framed in it, and the film is centred on it
 const alone = q.has('alone'); if (alone) stage.classList.add('alone'); // ?alone: the stage with no words on it, for the tool that makes the stills
-const inset = () => { if (alone) return { left: 0, right: 0, top: 0, bottom: 0 }; const s = stage.getBoundingClientRect(), t = $('#say').getBoundingClientRect(), r = $('#reel').getBoundingClientRect(), wide = innerWidth >= 1024; return wide ? { left: Math.round(t.right - s.left + 8), right: Math.max(8, Math.round(t.left - s.left - 64)), top: 56, bottom: 20 } : { left: 0, right: 0, top: Math.round(t.bottom - s.top + 4), bottom: Math.round(s.bottom - r.top + 4) }; };
-const lay = () => { const i = inset(); for (const k of ['left', 'right', 'top', 'bottom']) stage.style.setProperty('--f' + k[0], i[k] + 'px'); }; lay(); addEventListener('resize', lay); document.fonts?.ready.then(lay); if (alone) pic.hidden = true;
+// 17: where the showroom keeps the house, and a room: what dock.js's inset() returns for a window at least 620 tall. Read off the dock; tools/play-landing.mjs holds the two houses together, to the pixel
+const SHOWROOM = (room) => (innerWidth <= 720 ? { left: 0, right: 0, top: 50, bottom: 214 } : innerWidth <= 1023 ? { left: 24, right: 24, top: 46, bottom: 224 } : { left: 24, right: room ? (innerWidth <= 1100 ? 320 : 332) : 24, top: 46, bottom: 180 });
+let leaving = null; // what the page is leaving for: { room } once it is
+const inset = () => { if (alone) return { left: 0, right: 0, top: 0, bottom: 0 }; if (leaving) { const i = SHOWROOM(leaving.room); return { ...i, right: i.right - (innerWidth - canvas.clientWidth) }; } const s = stage.getBoundingClientRect(), t = $('#say').getBoundingClientRect(), r = $('#reel').getBoundingClientRect(), wide = innerWidth >= 1024; return wide ? { left: Math.round(t.right - s.left + 8), right: Math.max(8, Math.round(t.left - s.left - 64)), top: 56, bottom: 20 } : { left: 0, right: 0, top: Math.round(t.bottom - s.top + 4), bottom: Math.round(s.bottom - r.top + 4) }; };
+const lay = () => { stage.style.setProperty('--sayh', $('#say').offsetHeight + 'px'); const i = inset(); for (const k of ['left', 'right', 'top', 'bottom']) stage.style.setProperty('--f' + k[0], i[k] + 'px'); }; lay(); addEventListener('resize', lay); document.fonts?.ready.then(lay); if (alone) pic.hidden = true;
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 const BEATS = () => [0, film.T.snap, film.T.pull, film.T.dark, film.T.end];
 function tick() { // the four hairlines fill as the film goes
   if (!film) return; const t = film.over ? film.T.end : film.time, B = BEATS(); beats.forEach((b, k) => { const u = Math.min(1, Math.max(0, (t - B[k]) / (B[k + 1] - B[k]))); b.style.setProperty('--u', u.toFixed(4)); b.setAttribute('aria-current', String(t >= B[k] && (t < B[k + 1] || k === 3))); });
 }
-function state() { stage.classList.toggle('playing', playing); stage.classList.toggle('rest', !!film?.over); pp.setAttribute('aria-label', film?.over ? 'Play the film again' : playing ? 'Pause the film' : 'Play the film'); }
-async function run(from) { // play while the stage is in view; rest when the last lamp is up
-  if (!film || film.over || playing) return; playing = true; state(); const done = await film.play(from); playing = false;
-  if (done) { film.end(); tick(); say(REST()); warm(); view.onPick = (room) => { location.href = './?focus=room:' + encodeURIComponent(room.name); }; }
+function state() { stage.classList.toggle('playing', playing || !!chase); stage.classList.toggle('rest', !!film?.over && !chase); pp.setAttribute('aria-label', film?.over ? 'Play the film again' : playing ? 'Pause the film' : 'Play the film'); }
+const rested = () => { film.rest(); tick(); say(REST()); warm(); view.onPick = (room) => leave('./?focus=room:' + encodeURIComponent(room.name), room); state(); slow(); }; // 17: the film rests and is kept: the scroll bar, or the button, takes it up again
+async function run(from, again = false) { // play while the stage is in view; rest when the last lamp is up
+  if (!film || (film.over && !again) || playing || side !== 'rest') return; view.onPick = null; playing = true; state(); const done = await film.play(from); playing = false;
+  if (done) rested();
   state();
 }
 // The house's 31 models come as one compressed file, half their size (tools/make-landing.mjs pack), and are handed to three.js as if it had
@@ -51,9 +55,9 @@ let got = null; const fetchPack = async () => { // how much of it is in is drawn
 };
 async function begin(force) {
   try {
-    stage.classList.remove('plain', 'rest'); stage.classList.add('loading'); pp.hidden = false; strip.classList.remove('flat'); say('Loading the house');
+    stage.classList.remove('plain', 'rest'); stage.classList.add('loading'); strip.classList.add('on'); pp.hidden = false; strip.classList.remove('flat'); say('Loading the house');
     for (const f of ['house.js', 'landing/film.js', 'theme.js', '/vendor/three/build/three.module.min.js', '/vendor/three/examples/jsm/loaders/GLTFLoader.js', '/vendor/three/examples/jsm/utils/BufferGeometryUtils.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.append(l); } // asked for together, not one after the other finds it
-    got = fetchPack(); await script('core.js'); const C = window.Core, json = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r.json(); };
+    got = fetchPack(); loadTex(); await script('core.js'); const C = window.Core, json = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r.json(); };
     const [scan, sold, show, shapes, look, house, reel] = await Promise.all([json('sample-scan.json'), json('catalog.json'), json('showroom.json'), json('models/fixtures.json'), import('../theme.js'), import('../house.js'), import('./film.js')]);
     kit = reel; THREE = house.THREE; const catalog = C.loadCatalog(sold), home = C.furnish(C.load(scan), show, catalog, false), names = await pack(THREE).catch(() => false); got = null;
     try { await make(home, catalog, shapes, look.theme, house, force); } finally { THREE.Cache.enabled = false; THREE.Cache.clear(); }
@@ -61,24 +65,94 @@ async function begin(force) {
   } catch (e) { console.warn(e); still('failed'); }
 }
 // Once the film is over, on a computer: the showroom's own model files, one more time and at the lowest priority, so that it opens at once. A phone is not sent them unasked.
+// 17: Astra's four pictures the film lights with (docs/design/17-assets.md). Asked for with the house and never waited for: the film is made with whichever have arrived, and draws its own stand-in for the rest
+const tex = {}, loadTex = () => { for (const [k, f] of [['haze', 'haze-512.jpg'], ['graphite', 'matcap-graphite.jpg'], ['glass', 'matcap-glass.jpg'], ['gobo', 'moon-gobo.jpg']]) { const i = new Image(); i.decoding = 'async'; i.onload = () => { tex[k] = i; }; i.src = 'landing/tex/' + f; } };
+const texOf = () => Object.fromEntries(Object.entries(tex).map(([k, i]) => { const t = new THREE.Texture(i); if (k === 'graphite' || k === 'glass') t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return [k, t]; }));
+const onLight = (lit) => stage.style.setProperty('--lit', lit.toFixed(3));
 let later = false; const warm = () => { if (!later || !matchMedia('(pointer: fine)').matches) return; for (const f of later) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = f; document.head.append(l); } later = false; };
 async function make(home, catalog, shapes, theme, house, force) {
-  view = house.createHouseView({ canvas, labelLayer: null, theme, house: home, catalog, shapes, inset }); await view.start({ asleep: true }); await view.shaders;
-  film = kit.createFilm(view, { say, tags: $('#sizes'), inset }); film.warm(); view.wake(); film.at(0); view.liveOnce(); stage.classList.remove('loading'); stage.classList.add('live'); setTimeout(() => { pic.hidden = true; }, 600); soon();
-  window.__film = film; window.__view = view; window.__bench = () => kit.benchFilm(view, film); window.__rest = () => { film.end(); tick(); state(); say(REST()); view.invalidate(); }; // for the tools that take pictures
-  view.onDraw = ((draw) => () => { draw?.(); tick(); })(view.onDraw);
+  view = house.createHouseView({ canvas, labelLayer: null, theme, house: home, catalog, shapes, inset }); await view.start({ asleep: true });
+  // 15's critic: a model that did not load is drawn as a plain block (house.js, modelShop). A house of blocks is not shown: the picture of the real one is
+  const blocks = view.floors.flatMap((f) => f.rooms.flatMap((r) => r.pieces)).filter((p) => !p.userData.item.kind && p.children[0]?.isMesh && p.children[0].material === view.mats.matte); if (blocks.length) { view.sleep(); view = null; throw new Error(`${blocks.length} models did not load`); }
+  await view.shaders;
+  film = kit.createFilm(view, { say, tags: $('#sizes'), inset, tex: texOf(), onLight }); film.warm(); view.wake(); film.at(0); view.liveOnce(); stage.classList.remove('loading'); stage.classList.add('live'); setTimeout(() => { pic.hidden = true; }, 600); soon();
+  if (!q.has('noscrub') && !alone) { track(true); onScroll(); } // the scroll bar can run the film from now on
+  window.__film = film; window.__view = view; window.__bench = () => kit.benchFilm(view, film); window.__rest = () => { rested(); view.invalidate(); }; window.__scrub = { p: () => p, side: () => side, at: (u) => scrollTo({ top: take.offsetTop + u * (take.offsetHeight - stage.offsetHeight), behavior: 'instant' }) }; // for the tools that take pictures
+  view.onDraw = ((draw) => () => { draw?.(); tick(); if (gaps && playing) { const t = performance.now(); if (drew) gaps.push(t - drew); drew = t; } })(view.onDraw);
   if (q.has('t')) { const t = Number(q.get('t')) || 0; film.seek(t); tick(); say(film.caption(t)); state(); return; } // ?t=5200 holds one frame, for pictures
   if (q.has('end')) { window.__rest(); return; }
-  wanted = true; if (seen || force) run(0); else state();
+  wanted = true; if (map(p).side === 'scan') { state(); onScroll(); } else if (seen || force) run(0); else state(); // opened part way down the track: the scroll bar has the film
 }
-pp.addEventListener('click', () => { if (!film) return; if (film.over) return again(); if (playing) { wanted = false; film.pause(); } else { wanted = true; run(film.time); } });
-beats.forEach((b, k) => b.addEventListener('click', async () => { if (!film) return; if (film.over) await again(false); wanted = true; film.pause(); await Promise.resolve(); playing = false; run(BEATS()[k]); }));
-async function again(go = true) { // the film once more: the house is put back to sleep and a new film is made over it
-  playing = false; view.sleep(); film = kit.createFilm(view, { say: (t) => say(t), tags: $('#sizes'), inset }); view.onPick = null; view.wake(); film.at(0); view.liveOnce(); window.__film = film; state(); if (go) { wanted = true; run(0); }
+// The track is for a device that can follow a hand. The film's own first play is timed: under 22 frames a second (a phone saving its battery still gives 30) the page stays brief 15's, with the plate
+let gaps = [], drew = 0; const slow = () => { const g = gaps?.sort((a, b) => a - b); gaps = null; if (g?.length > 60 && g[g.length >> 1] > 45 && side === 'rest' && scrollY < 8) track(false); };
+pp.addEventListener('click', () => { if (!film || side !== 'rest') return; if (film.over) { wanted = true; return run(0, true); } if (playing) { wanted = false; film.pause(); } else { wanted = true; run(film.time); } });
+beats.forEach((b, k) => b.addEventListener('click', async () => { if (!film) return; if (side === 'scan') return scrollTo({ top: take.offsetTop + pOf(BEATS()[k] + 1) * (take.offsetHeight - stage.offsetHeight), behavior: 'smooth' }); wanted = true; film.pause(); await Promise.resolve(); playing = false; run(BEATS()[k], true); }));
+
+// ---------- 17: the scroll bar runs the film (docs/design/17-landing-2.md, section 4) ----------
+// The stage is held for a track a few screens long. p is how far down the track the page is, 0 to 1. Above DIP the page is on the lit house ('rest' side): the clock owns the
+// film, and once it has rested the first scroll takes the lamps down. Past DIP it is in the dark room ('scan' side) and p is a place in the film. The film never jumps to that
+// place: it chases it, on a TAU ms ease, no faster than FWD times real time when it is near and twice that when it is seconds behind, so a hard flick on a phone still
+// gets its lamps before the page has moved on, and the snap and the lamps still have their own weight. Crossing DIP is a cut, through night.
+const take = $('#take'), cut = $('#cut'), cards = [...document.querySelectorAll('.chap .card')];
+const DIP = .1, A1 = .085, B0 = .13, B1 = .58, C1 = .66, D1 = .965, TAU = 110, FWD = 3, BACK = 5;
+const clamp01 = (v) => Math.min(1, Math.max(0, v)), lerp = (a, b, u) => a + (b - a) * clamp01(u), smooth = (u) => u * u * (3 - 2 * u);
+let p = 0, side = 'rest', cutting = false, chase = 0, last = 0, wasOver = false, card = -1;
+const map = (p) => { const T = film.T; if (p < DIP) return { side: 'rest', t: lerp(T.end, T.dark - 150, smooth(clamp01(p / A1))) }; // the lamps go down as the page starts to move
+  return { side: 'scan', t: p < B0 ? lerp(0, T.anti, (p - DIP) / (B0 - DIP)) : p < B1 ? lerp(T.anti, T.snap, (p - B0) / (B1 - B0)) : p < C1 ? lerp(T.snap, T.pull, (p - B1) / (C1 - B1)) : lerp(T.pull, T.end, (p - C1) / (D1 - C1)) }; };
+const pOf = (t) => { const T = film.T; return t < T.anti ? lerp(DIP, B0, t / T.anti) : t < T.snap ? lerp(B0, B1, (t - T.anti) / (T.snap - T.anti)) : t < T.pull ? lerp(B1, C1, (t - T.snap) / (T.pull - T.snap)) : lerp(C1, D1, (t - T.pull) / (T.end - T.pull)); };
+const CARD = (t) => { const T = film.T; return t < T.sweep + 200 ? 0 : t < T.sweep + 1350 ? 1 : t < T.sweep + 2500 ? 2 : t < T.snap ? 3 : t < T.pull + 300 ? 4 : t < T.dark ? 5 : 6; };
+function chapter(k) { if (k === card) return; const old = cards[card]; if (old) { old.classList.remove('on'); old.classList.add('off'); setTimeout(() => old.classList.remove('off'), 180); } card = k; if (cards[k]) { cards[k].classList.remove('off'); cards[k].classList.add('on'); } }
+// The track comes in (or goes) above whatever is being read: that stays where it is on the screen. After a reload or Back, the page goes to where it was left, which it could not do while it was shorter
+let moved = false; for (const e of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(e, () => { moved = true; }, { once: true, passive: true });
+const LEFT = 'houseos:left', back = () => { try { const y = Number(sessionStorage.getItem(LEFT)); sessionStorage.removeItem(LEFT); return performance.getEntriesByType('navigation')[0]?.type === 'navigate' ? 0 : y; } catch { return 0; } };
+addEventListener('pagehide', () => { try { if (document.documentElement.classList.contains('scrub')) sessionStorage.setItem(LEFT, String(Math.round(scrollY))); } catch {} });
+function track(on) {
+  const root = document.documentElement; if (root.classList.contains('scrub') === on) return; const read = scrollY > stage.offsetHeight * .6 && ['.facts', '#change', '.door'].map($).find((e) => e.getBoundingClientRect().bottom > 0), y = read ? read.getBoundingClientRect().top : 0, left = on ? back() : 0;
+  root.style.overflowAnchor = 'none'; root.classList.toggle('scrub', on); if (on && !moved && left > 0) scrollTo({ top: left, behavior: 'instant' }); else if (read) scrollBy({ top: read.getBoundingClientRect().top - y, behavior: 'instant' }); requestAnimationFrame(() => { root.style.overflowAnchor = ''; });
 }
-// nothing draws when the stage is out of view. Out and back in quickly comes as two changes in one call: the last one is how things are
-new IntersectionObserver((all) => { const e = all.at(-1); seen = e.intersectionRatio > .35; if (!film) return; if (!seen) { if (playing) film.pause(true); else view.hush?.(); return; } // out of view: the film holds and not one more frame is drawn
-  if (!film.over && !playing && wanted) run(film.time); else if (canvas.dataset.settled !== '1') view.invalidate(); }, { threshold: [0, .35, .6] }).observe(stage);
+function onScroll() {
+  if (!document.documentElement.classList.contains('scrub')) return; const len = take.offsetHeight - stage.offsetHeight; p = len > 0 ? clamp01((scrollY - take.offsetTop) / len) : 0;
+  stage.style.setProperty('--away', clamp01(p / (A1 * .8)).toFixed(3)); if (!film) return;
+  const want = map(p); if (want.side !== side) return cross(want.side);
+  if (side === 'rest' && !film.over && !wasOver) return; // the clock still has the film: it plays on while the page starts to move
+  if (side === 'rest' && p === 0 && film.over) return; if (!chase) { last = performance.now(); chase = requestAnimationFrame(step); }
+}
+function step(now) { // one frame of the chase
+  chase = 0; if (cutting || !near) return; const want = map(p), dt = Math.min(50, now - last); last = now; if (want.side !== side) return;
+  if (playing) { film.pause(); playing = false; } const t = film.over ? film.T.end : film.time, d = want.t - t;
+  if (Math.abs(d) < 2) { if (want.t >= film.T.end - 1) { if (!film.over) rested(); if (side === 'scan') chapter(6); } else if (d) { film.seek(want.t); say(film.caption(want.t)); } state(); tick(); return; } // there: the house settles and nothing more is drawn
+  view.onPick = null; wasOver = true; wanted = false; const s = d * (1 - Math.exp(-dt / TAU)), lim = (d > 0 ? FWD * (1 + clamp01((d - 1500) / 2500)) : BACK) * dt, to = t + (Math.abs(s) > lim ? Math.sign(d) * lim : Math.abs(s) < .6 ? d : s);
+  film.seek(to); say(side === 'scan' || to < film.T.end ? film.caption(to) : REST()); if (side === 'scan') chapter(CARD(to)); state(); tick(); chase = requestAnimationFrame(step);
+}
+async function cross(to) { // the cut: night covers the picture, the film is put where the other side starts, night lifts
+  if (cutting) return; cutting = true; wanted = false; if (playing) { film.pause(); playing = false; } view.onPick = null; wasOver = true;
+  if (!calm && near) await cut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished;
+  side = to; stage.classList.toggle('scan', to === 'scan'); film.seek(to === 'scan' ? 0 : film.T.dark - 150); chapter(to === 'scan' ? 0 : -1); state(); tick(); say(film.caption(film.time));
+  cut.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 1 : 460, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' }); cutting = false; if (!near) { if (side === 'scan') { rested(); chapter(6); } return view.hush(); } // the page went right past: the house is lit when it comes back, and nothing is drawn for nobody
+  if (map(p).side !== side) return cross(map(p).side); last = performance.now(); chase ||= requestAnimationFrame(step);
+}
+addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
+document.querySelector('.more')?.addEventListener('click', (e) => { if (!document.documentElement.classList.contains('scrub')) return; e.preventDefault(); $('#mark-scan').scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' }); });
+
+// ---------- 17: leaving for the showroom is one move, not a page that starts cold (section 8) ----------
+// The words step aside while the house goes to where the showroom keeps it, or goes into the room that was tapped, by the showroom's own travel (house.js, go()). That last frame is
+// handed over, and the showroom shows it until its own house is up (web/index.html, web/home.js). While the film is still running there is no lit house to hand over: night covers it, and the
+// showroom opens as it always does. From further down the page, with less motion, or when the stage does not fill the window, a link is a link.
+const FRAME = 'houseos:handoff';
+async function leave(href, room) {
+  if (leaving) return; const go = () => { location.href = href; }, b = stage.getBoundingClientRect(); if (!film || !seen || calm || document.hidden) return go(); const root = document.documentElement;
+  if (!film.over || cutting || Math.abs(b.top) > 1 || Math.abs(b.height - innerHeight) > 1) { leaving = {}; film.pause(); playing = false; root.classList.add('leaving'); await cut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}); return go(); }
+  leaving = { room }; view.onPick = null; view.hint(null); $('#hint').classList.remove('on'); root.classList.add('leaving'); if (room) view.focusRoom(room.id); else view.focusHouse(620);
+  const t0 = performance.now(); await new Promise((ok) => { const f = () => (view.resting() || performance.now() - t0 > 2500 ? ok() : requestAnimationFrame(f)); requestAnimationFrame(f); }); // the travel, then the walls that follow it
+  try { view.liveOnce(); sessionStorage.setItem(FRAME, JSON.stringify({ at: Date.now(), to: new URL(href, location.href).search, w: innerWidth, h: innerHeight, cw: canvas.clientWidth, frame: canvas.toDataURL('image/jpeg', .86) })); } catch { try { sessionStorage.removeItem(FRAME); } catch {} } go();
+}
+for (const a of document.querySelectorAll('a.go')) a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return; e.preventDefault(); leave(a.getAttribute('href')); });
+addEventListener('pageshow', (e) => { if (!e.persisted || !leaving) return; leaving = null; document.documentElement.classList.remove('leaving'); cut.getAnimations().forEach((a) => a.cancel()); if (!film) return; if (film.over) { view.focusHouse(1); rested(); } else { view.invalidate(); onScroll(); if (side === 'rest' && !wasOver) { wanted = true; run(film.time); } } }); // Back, to a page the browser had kept
+// Nothing draws when the stage is out of view. The clock's film waits when less than a third of it shows; the scroll bar's goes on catching up until none does.
+// Thrown right past the track, the house is lit by the time it is seen again. Out and back in quickly comes as two changes in one call: the last one is how things are
+new IntersectionObserver((all) => { const e = all.at(-1); seen = e.intersectionRatio > .35; near = e.isIntersecting; if (!film || leaving) return; if (!seen && playing) film.pause(true);
+  if (!near) { if (side === 'scan' && p > D1 && !film.over) { rested(); chapter(6); } return view.hush(); } if (!seen && side === 'rest') return view.hush();
+  if (seen && !film.over && !playing && wanted) run(film.time); else if (canvas.dataset.settled !== '1') view.invalidate(); onScroll(); }, { threshold: [0, .35, .6] }).observe(stage);
 document.addEventListener('visibilitychange', () => { if (!film || film.over) return; if (document.hidden && playing) film.pause(true); else if (!document.hidden && seen && wanted && !playing) run(film.time); });
 // the wheel scrolls the page, it never zooms the house; a resize takes the frame again
 stage.addEventListener('wheel', (e) => e.stopPropagation(), { capture: true, passive: true });
@@ -112,4 +186,4 @@ let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = s
 
 // ---------- start ----------
 const light = q.has('light') || !!navigator.connection && (navigator.connection.saveData || /2g|3g/.test(navigator.connection.effectiveType || '')); // a visitor saving data, or on a slow line, is asked before 5 MB of house is fetched
-if (q.has('no3d') || !webgl()) still('none'); else if (calm) still('calm'); else if (light && !q.has('t') && !q.has('end')) still('light'); else { const go = () => begin(); if (document.readyState === 'complete') requestAnimationFrame(go); else addEventListener('load', () => requestAnimationFrame(go), { once: true }); }
+if (q.has('no3d') || !webgl()) still('none'); else if (calm) still('calm'); else if (light && !q.has('t') && !q.has('end')) still('light'); else { note.textContent = NOTE; say('Loading the house'); stage.classList.add('loading'); strip.classList.add('on'); const go = () => begin(); if (document.readyState === 'complete') requestAnimationFrame(go); else addEventListener('load', () => requestAnimationFrame(go), { once: true }); }

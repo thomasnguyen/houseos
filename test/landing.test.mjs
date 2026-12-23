@@ -15,6 +15,12 @@ assert(living.openings.some((o) => o.type === 'window' && page.includes(`<span>$
 has(`${WORDS[scan.floors.length]} floors and ${WORDS[rooms.length]} rooms in ${Math.round(statSync(join(WEB, 'sample-scan.json')).size / 1024)} KB`)
 const home = C.furnish(scan, json('showroom.json'), C.loadCatalog(json('catalog.json')), false); has(`${WORDS[home.floors.length].replace(/^./, (c) => c.toUpperCase())} floors, ${WORDS[C.roomsOf(home).length]} rooms, furnished and lit`)
 
+// the chapters say it again while the scroll bar runs the film: the same words, the same numbers
+const said = page.match(/<div class="chap"[\s\S]*?\n  <\/div>/)[0], sofaRow = `<i>sofa</i>${m(sofa.w)} × ${m(sofa.h)} × ${m(sofa.d)} m`; assert.equal((said.match(/class="card"/g) || []).length, 7, 'seven chapters')
+for (const t of [`This wall is ${m(wall.len)} m long`, `This sofa is ${m(sofa.w)} × ${m(sofa.d)} m`, `<i>wall</i>${m(wall.len)} × ${m(living.height)} m`, sofaRow, `${WORDS[scan.floors.length]} floors and ${WORDS[rooms.length]} rooms from ${Math.round(statSync(join(WEB, 'sample-scan.json')).size / 1024)} KB`]) assert(said.includes(t), `the chapters no longer say “${t}”, or it is no longer true`)
+assert(living.openings.some((o) => o.type === 'window' && said.includes(`<i>window</i>${m(o.width)} × ${m(o.h)} m`)), 'the window in the chapters')
+for (const [, t] of said.matchAll(/<\/p><p>([^<]*)<\/p>/g)) if (/sensor measures|RoomPlan|piece of furniture/.test(t)) assert(page.replace(said, '').includes(`<span>${t}</span>`), `a reader who cannot see the film is not told “${t}”`)
+
 // what it may not say
 for (const no of [/app store/i, /testflight/i, /\bdownload/i, /get the app/i, /available (now|on)/i, /google play/i]) assert(!no.test(page), `the page says ${no}`)
 has('has not been released'); has('there is nothing to install yet'); has('It is not a recording of a phone.'); has('its prices are made up')
@@ -24,9 +30,16 @@ const raw = gunzipSync(readFileSync(join(WEB, 'landing/house.pack'))), cut = raw
 for (const [name, bytes] of list) { assert.match(name, /^models\/[\w/-]+\.glb$/); assert(raw.subarray(at, at += bytes).equals(readFileSync(join(WEB, name))), `${name} has changed: run node tools/make-landing.mjs pack`) } assert.equal(at, raw.length)
 
 // every file it names is there, nothing comes from another site, and nothing is written into the page as HTML
+for (const f of [...page.matchAll(/url\((landing\/[^)]+)\)/g)].map((x) => x[1]).concat([...script.matchAll(/'([a-z][\w-]+\.jpg)'/g)].map((x) => 'landing/tex/' + x[1]))) { assert(existsSync(join(WEB, f)), f); assert(statSync(join(WEB, f)).size < 30e3, `${f} is heavy`) }
 for (const f of [...page.matchAll(/(?:src|srcset|content)="(landing\/[^"]+)"/g)].flatMap((x) => x[1].split(',').map((s) => s.trim().split(' ')[0]))) assert(existsSync(join(WEB, f)), f)
 for (const k of ['room', 'swap', 'ask']) for (const s of ['wide', 'phone']) for (const e of ['.mp4', '.jpg', '-end.jpg']) { const f = `landing/clips/${k}-${s}${e}`; assert(existsSync(join(WEB, f)), f); assert(statSync(join(WEB, f)).size < 700e3, `${f} is heavy`) }
 assert(!/https?:\/\/(?!www\.w3\.org)/.test(page.replace(/<!--.*?-->/gs, '') + script), 'something from another site'); assert(!/innerHTML|insertAdjacentHTML|document\.write/.test(script + readFileSync(join(WEB, 'landing/film.js'), 'utf8')))
+// before any script runs, or when none does, it says nothing it cannot keep
+assert(/id="now"[^>]*><span>A sample house, lit by its own lamps</.test(page) && !/Loading the house/.test(page), 'the caption is true without a script')
+// the hand-off: where the page puts the house is where the dock keeps it. The sides and the top are read from dock.js here; the foot is measured on the page, so tools/play-landing.mjs compares the two cameras
+{ const dock = readFileSync(join(WEB, 'dock.js'), 'utf8'), keeps = dock.match(/return phone\(\) \? (\{ left: 0, right: 0, top: 50), bottom: b \+ 6 \} : (\{ left: 24, right: card \? \(innerWidth <= 1100 \? 320 : 332\) : 24, top: 46), bottom: b \+ 10 \}/); assert(keeps, 'the dock keeps its house somewhere else now: change SHOWROOM in landing/page.js with it')
+  const mine = script.match(/const SHOWROOM = .*/)[0]; assert(mine.includes(keeps[1] + ', bottom: 214 }') && mine.includes(keeps[2].replace('card', 'room') + ', bottom: 180 }') && mine.includes('innerWidth <= 720 ?') && mine.includes('innerWidth <= 1023 ?'), 'SHOWROOM in landing/page.js') }
+for (const k of ['houseos:handoff', "'handoff'"]) assert(front.includes(k)); assert(script.includes("'houseos:handoff'"))
 // the front door runs before anything is fetched, and lets every address with a query or a hash through
 const door = front.match(/<meta charset="utf-8">\n<script>\/\* the front door[\s\S]*?<\/script>/); assert(door, 'the front door is the first thing in index.html')
 const go = (o, ref = '') => { let to = ''; new Function('location', 'navigator', 'document', 'URL', door[0].replace(/^[\s\S]*?<script>|<\/script>$/g, ''))({ search: '', hash: '', origin: 'https://a.b', replace: (u) => { to = u }, ...o }, { webdriver: o.tool }, { referrer: ref }, URL); return to }

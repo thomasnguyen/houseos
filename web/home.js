@@ -57,7 +57,8 @@ addEventListener('keydown', (e) => { // Escape goes one step at a time; the menu
 addEventListener('resize', () => { if (house) draw(); });
 
 // ---------- start ----------
-const plain = (html) => { $('#poster').src = 'poster.jpg'; $('#wait').hidden = true; $('#plain').innerHTML = html; dock.plain(); };
+const handed = $('#handoff'); // the landing page's last frame, if the visitor came through it (index.html)
+const plain = (html) => { handed?.remove(); $('#poster').src = 'poster.jpg'; $('#wait').hidden = true; $('#plain').innerHTML = html; dock.plain(); };
 let late;
 try {
   late = setTimeout(() => { $('#wait').hidden = false; }, 600);
@@ -72,7 +73,8 @@ try {
     v.arranger = arrange.createArranger({ view: v, house, catalog, look: theme.piece, draw, dock, set, money, esc }); Object.assign(v.arranger.ask, lamp.ears); return v; }, v = make(house, $('#c'), $('#tags'));
     // the opening plays on the first look only; ?open=1500 plays it anyway, that many milliseconds late, so a film can catch the dark house
     const first = once('sessionStorage', 'showroom-opened') || start.own;
-    await v.start({ open: first || q.has('open'), wait: 200 + (Number(q.get('open')) || 0) }); view = v; clearTimeout(late); $('#wait').hidden = true; draw(); dock.arrive();
+    await v.start({ open: (first && !handed) || q.has('open'), wait: 200 + (Number(q.get('open')) || 0) }); view = v; clearTimeout(late); $('#wait').hidden = true; draw(); dock.arrive();
+    if (handed) { const lift = () => { if (!v.resting()) return requestAnimationFrame(lift); handed.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in-out', fill: 'forwards' }).finished.finally(() => handed.remove()); }; requestAnimationFrame(() => requestAnimationFrame(lift)); } // our own house is under it, in the same place
     start.stage(v, make);
     if (view.focus.level === 'house' && !start.busy && once('localStorage', 'showroom-turned')) { turn = true; quiet(); $('#c').addEventListener('pointerdown', () => { turn = false; quiet(); }, { once: true }); }
   } catch (e) { console.warn(e); clearTimeout(late); view = null; start.failed(); plain('<p>This browser can’t draw the 3D house. The plan view still works.</p><a class="btn main" href="workbench.html">Open the plan view</a>'); }

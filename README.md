@@ -57,7 +57,7 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `web/models/` | Furniture and fixture models, textures and their sources |
 | `tools/make-models.mjs` | Builds the furniture and fixture models and the catalog |
 | `web/index.html`, `web/home.js` | The showroom: the sample house, its floors and rooms |
-| `web/landing.html`, `web/landing/` | The landing page: its film of a scan (`film.js`), how it behaves (`page.js`), its pictures, clips and the sample house's models in one file |
+| `web/landing.html`, `web/landing/` | The landing page: its film of a scan (`film.js`), how it behaves (`page.js`), its pictures, clips, the textures the film is lit with (`tex/`) and the sample house's models in one file |
 | `web/dock.js` | What floats over the house: the dock, the rooms as chips, the card at the right, and where the bar on a picked piece goes |
 | `web/start.js`, `web/build.js` | Opening a scan, switching between the sample house and yours, and the house building itself |
 | `web/house.js`, `web/theme.js` | The night-time 3D house, and every colour, light and timing in it |
@@ -70,7 +70,8 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `tools/five-runs.mjs` | Goes through the whole app five times from a fresh start, for `docs/runs.md`. Free unless you pass `--ai` |
 | `tools/try-ai.mjs` | Tries models on 12 requests, writes `docs/ai-results.md` |
 | `tools/make-landing.mjs` | Makes the landing page's stills, clips, share picture and packed models, and times and films it |
-| `tools/play-landing.mjs` | Plays the landing page: loading, the film, the clips, the stills, the front door, a plain file server |
+| `tools/play-landing.mjs` | Plays the landing page: loading, the film, the scroll bar, the clips, the stills, the way into the showroom, a plain file server |
+| `tools/make-public.mjs` | Makes the copy to put on a plain file server: `web/` and three.js's three files, with the share picture's full address. Uploads nothing |
 | `ios/` | LiDAR scanner |
 | `tools/play-dock.mjs` | Plays the interface: sheets, floors, the menu, a refused swap, a scan's build, the page with no 3D |
 | `tools/play-arrange.mjs` | Plays the showroom with a mouse and a finger: move, turn, undo, swap, and checks the total |

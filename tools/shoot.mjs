@@ -9,7 +9,7 @@
 // "ask": a request to the lamp is answered in the browser's place by tools/ask-stub.mjs: {"name": a saved conversation}, {"error": [status, code, words]}, {"offline": true}, "ms": wait first,
 // "ai": false for a server without AI. {send: words} opens the lamp, types and sends; {answered: true} waits until the answer is in and the house stands still.
 // "touch": the page is held in a hand. "blocked": the browser keeps nothing (no localStorage).
-// "no3d": a browser that cannot draw the house.
+// "no3d": a browser that cannot draw the house. "nojs": one that runs no scripts.
 // "block": a pattern of addresses that fail to load, for pictures of what happens then.
 // "film": seconds → also saves <name>-strip.jpg, frames read left to right, for anything that moves. "play": steps that run while the film does. "clip": [x, y, w, h], the part of the page to film. "every": n → every nth frame, six across, for a move that is over in a moment.
 import { spawn, execFileSync } from 'node:child_process'
@@ -43,7 +43,7 @@ try {
   const take = async (s) => {
     busy.add(s.name)
     const [width, height] = s.size.split('x').map(Number)
-    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1, ...(s.touch && width < 1024 ? { hasTouch: true } : {}) })
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1, ...(s.nojs ? { javaScriptEnabled: false } : {}), ...(s.touch && width < 1024 ? { hasTouch: true } : {}) })
     if (s.ask) await stub(page, () => s.ask, { ai: s.ask.ai !== false })
     if (s.blocked) await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError') } }))
     page.on('pageerror', (e) => bad.push(`${s.name}: ${e.message}`))

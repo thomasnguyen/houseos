@@ -30,7 +30,8 @@
   the middle of the room. Such a light is tagged "added", not "yours", and is not counted among the pieces: "Moving 50 pieces in" is the 50 the sample scan has, and its 13 ceiling lights come in with them.
 - **The film on the landing page:** an illustration of a scan, drawn live from the sample scan. No phone measured the dots: we place them on the surfaces the scan describes and on our own
   furniture models. The scanner has never run on a device, and the phone in the film is our own slab with a picture we draw on it. The page says beside the film that it is not a recording. The sizes
-  on the labels are the file's own.
+  on the labels are the file's own. The scroll bar runs this same illustration; nobody's scan is being replayed.
+- **Five textures the film is lit with** (`web/landing/tex/`): grain, haze, the sheen on the phone's metal and glass, and moonlight through a window. They are generated (Astra). None is shown as a picture of the product or of a home.
+- **The house carried from the landing page into the showroom:** for a moment the showroom shows the landing page's last frame, a picture of the same house from the same place, until its own is drawn.
 - **The three clips on the landing page:** the real showroom, driven by a script with AI off. The pointer in them is drawn for the camera, and the answer in the third is the built-in planner's, not an AI's.
-- **The picture a shared link shows** (`web/landing/img/share.jpg`): the house is ours, the hand, the phone and the lamp behind it are a generated picture (Astra). It is the only generated picture, and
-  it is not on the page itself. Two more were generated and turned down.
+- **The picture a shared link shows** (`web/landing/img/share.jpg`): the house is ours, the dark backdrop behind it is a generated picture (Astra), an empty table at night, toned down until little of it shows. There is no hand, phone or person in it, and it is not on the page itself.

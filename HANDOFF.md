@@ -284,14 +284,82 @@ the tablet's scan picture was cropped, so its numbers pointed at the wrong thing
 Now Ask closes that sheet and shows the line; a picked piece stays picked, and an answer that came in under the list is shown, not thrown away. Eight new runs in `tools/play-ask.mjs` (`--only "Ask over"`) play it at
 390 and 768; all eight fail on the old code.
 
-**`tools/shoot.mjs` takes 9.8 minutes for all 271 shots; `factory/checks.json` gives it 12.** The landing shots had taken it to 12.9, and the factory's stop looked like a browser crash. It now takes five stills at a time, not three,
+**`tools/shoot.mjs` takes 9.8 minutes for all 271 shots; `factory/checks.json` gave it 12 at the time.** The landing shots had taken it to 12.9, and the factory's stop looked like a browser crash. It now takes five stills at a time, not three,
 and says so in `faults.json` when it is stopped from outside. More shots need a higher `timeoutMin`.
 
 **If the played tools time out, look at whether the Mac is asleep.** On battery with the screen off it wakes for under a minute at a time, and `caffeinate -d` does not wake it. `caffeinate -diu -t 2400` beside them does.
 
-**Not checked:** a real phone, Safari, Firefox, a screen reader, a link-preview service. `og:image` is relative; most services want the full address, so write it into `index.html` and `landing.html` when publishing.
+**Not checked:** a real phone, Safari, Firefox, a screen reader, a link-preview service. `og:image` is relative here; `tools/make-public.mjs` writes the full address (brief 17).
 Phones on their side and windows wider than 1920 px were not drawn or checked.
 
+
+## The landing page, second pass: the scroll bar runs the film (brief 17-landing-2)
+
+Spec: `docs/design/17-landing-2.md`. Read the section above first: the film, the packed models and the front door are brief 15's and still work as it says. Where the two differ, this one is right.
+
+**What is new.** Scroll down from the resting house and its lamps go out one by one. After a moment of night the phone is there, and the scroll bar runs the scan: seven short chapters, forwards or backwards, ending with the lamps.
+The headline is moon blue while the house is dark and turns cream as the lamps come on. "Open the showroom", or a tap on a room, glides the house to where the showroom keeps it, and the showroom opens on that very picture.
+
+- **The track.** `html.scrub` makes `#take` 400svh tall (340svh under 1024 px) with the stage stuck to the window. The class is set only when the film can run. Without it (less motion, saving data, no WebGL, a failed load, no script,
+  a computer whose first film ran slower than 45 ms a frame) the page has brief 15's still plate in `#scan` instead. `?noscrub` shows that page with the film. `__scrub.at(0.4)` puts the track at a place.
+- **The film chases the scroll bar, on the clock** (page.js): a 110 ms ease, forwards at most 3 times real speed, up to 6 times when it is more than 1.5 s behind, backwards at most 5 times. It stops drawing when it arrives.
+- **Two sides of a cut.** Up to 0.10 of the track is the resting house going dark; after it is the scan. `cross()` changes sides behind a night that falls and lifts.
+- **`film.rest()` keeps the film's things and hides them**, so scrolling can wake it. `film.end()` still removes them.
+- **The hand-off.** `leave()` in page.js uses the showroom's own camera moves (`focusHouse`, `focusRoom`), waits for the house to rest, and puts a JPEG of it in `sessionStorage['houseos:handoff']` with the time, the address and the window's size.
+  A script in `index.html` shows it if all three fit and it is under 10 s old, and removes the key either way. `home.js` then skips the opening and fades the picture once its own house is drawn. With no key, nothing in the showroom changes.
+  In the middle of the film, with less motion or from further down the page, it is a plain link.
+- **`SHOWROOM()` in page.js repeats the space the dock takes (`inset()` in dock.js).** Change one, change both: `npm test` compares them and `play-landing` compares the two cameras.
+- **`web/house.js` was not touched.**
+- **Five small textures** in `web/landing/tex/` (93 KB) light the film: grain, haze, two for the phone, moonlight through a window. The film does not wait for them; anything late is drawn in code. `make-landing.mjs tex` copies them from
+  `.design/variants/17/astra/`.
+
+**Publishing.** `node tools/make-public.mjs <folder> [address]` makes the public copy: `web/` and the three three.js files. It writes the full address of the share picture into both pages, because link previews need one.
+`web/` itself keeps the relative address, so a local run never points at the public site. Default address: https://houseos.example. It uploads nothing.
+
+**Tools.** `make-landing.mjs` has new jobs: `tex`, `scroll` (the track under a fast wheel and a thumb), `leave`. `tools/play-landing.mjs` now makes 89 checks; `--only hand` plays the hand-off. `shots.json` knows `"nojs"`.
+Pictures: `docs/design/pictures/17-build-*`.
+
+**Measured on 23 December, this Mac, Chrome without a window**, each frame timed to a pixel read back.
+
+| Pixels | Frames | Median | 95th percentile | Over 8.3 ms |
+|---|---|---|---|---|
+| 2880x1800, the film (`bench`) | 1,080 | 2.9 ms | 4.9 ms | 2, worst 12.6 ms |
+| 2880x1800, at 1, 3 and 6 times forwards, 3 and 5 times backwards | 5,943 | 3.0 to 3.7 ms | 5.4 to 6.1 ms | 1, worst 11.8 ms |
+| 1440x900, the film | 1,080 | 1.4 ms | 3.2 ms | 0, worst 6.3 ms |
+| 780x1688 (a phone's size, not a phone) | 1,080 | 1.4 ms | 2.8 ms | 0, worst 5.9 ms |
+
+The late frame in the second row, and in four more runs, is the film's very first, drawn after the graphics card has been idle, while the picture is still black. At rest, held half way down, and scrolled away: 0 frames drawn, 0 asked for.
+Real scrolling (slow, a flick, back, keys, touch at 390x844): every frame on the screen's beat, 16.7 ms, worst 16.8.
+
+| Brief 15 and this page, taking turns on a slowed line | 9 Mbit/s, 60 ms | 4 Mbit/s, 150 ms |
+|---|---|---|
+| Words painted, 15 | 104 to 116 ms | 220 ms |
+| Words painted, now | 112 to 124 ms | 256 ms |
+| The film starts, 15 | 5.75 s | 12.6 s |
+| The film starts, now | 5.90 s | 12.9 s |
+
+Weight: before the words, the page itself, 38 KB (was 27). Before the film, 5,802 KB in 31 requests (was 5,678 in 26). `web/landing/` with the page, 8.76 MB (was 8.64). A still visit: 7 requests, 685 to 727 KB at 1440x900, 496 to 500 KB at 390x844.
+The showroom's own first visit: 1,102 ms, later 174 ms (1,110 and 187 before, measured the same hour).
+
+**Different from the spec, and why**
+
+- **The speed limit rises to 6 times.** At 3, someone who flicked to the end had scrolled past before the lamps came on.
+- **A slow computer is one over 45 ms a frame, not 24.** A phone saving power shows 30 frames a second and would have lost the track.
+- **The showroom's numbers** in the spec were a guess at the bottom edge (96 and 118). They are 180 for the house, 224 on a tablet, 214 on a phone, read from the dock.
+- **A tapped room is travelled to before the page changes**; the spec sent the whole house's picture to a room's page.
+- **Leaving in the middle of the film** lets night fall for 200 ms first. A plain link cut hard.
+- **The grain** came so faint that it could not be seen; the tool makes it stronger and halves its size.
+- **On phones the headline rises 10 px as it fades, not 36**: it ran into the top line.
+
+**Brief 15's small faults, fixed:** the caption no longer hangs on "Loading the house" when a script fails; buttons are at least 44 px on phones; missing furniture files give the still, not an empty house; a fast flick past the film draws
+nothing off screen; no sideways scroll at 320.
+
+**Checks that changed.** None was dropped. (1) "Nothing moves by itself" now ignores animations tied to the scroll bar, which the browser calls running though they stand still. (2) "The film left nothing in the scene" is asked after
+`film.end()`; at rest it now asks that nothing of the film is visible. (3) The wheel, drag and stopping checks run word for word on `?noscrub`, with new ones for the track beside them. (4) The shot `landing-scan` shows the track; its old picture is `landing-plate`.
+
+**Not checked:** a real phone, Safari, Firefox, a 120 Hz screen, a screen reader, a link-preview service.
+
+**`tools/shoot.mjs` now takes 302 shots in 11.2 minutes** (it was 271 in 9.8); `factory/checks.json` gives it 20.
 
 ## The mark in the dock: a pendant over the word "Ask" (brief 16)
 

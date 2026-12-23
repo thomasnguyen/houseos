@@ -2,8 +2,10 @@
 //   node tools/make-landing.mjs pack            the sample house's models in one compressed file, web/landing/house.pack (after any change to web/models or the sample house)
 //   node tools/make-landing.mjs stills          web/landing/img: the resting house, the measurement, the living room
 //   node tools/make-landing.mjs share           web/landing/img/share.jpg, the picture a shared link shows (after stills)
+//   node tools/make-landing.mjs tex             web/landing/tex: the pictures the film is lit with, copied from where they were delivered, and the page's grain made strong enough to see
 //   node tools/make-landing.mjs clips [room,swap,ask] [wide,phone]    web/landing/clips: the showroom, recorded. AI off, so the built-in planner answers (needs ffmpeg)
-//   node tools/make-landing.mjs strip,pages     docs/design/pictures/15-build-*: the film in 24 frames, the page at five widths, and its stills
+//   node tools/make-landing.mjs strip,pages     docs/design/pictures/17-build-*: the film in 24 frames, the page at five widths as a visitor passes through it, and its stills
+//   node tools/make-landing.mjs scroll,leave    the track under a fast wheel and a thumb, and the way into the showroom, from the frames the browser showed
 //   node tools/make-landing.mjs watch           the film as it really plays, twelve frames a row a quarter of a second apart, in OUT
 //   node tools/make-landing.mjs bench           how long the film's frames take, and how many are drawn at rest. Run it alone
 // OUT=/tmp/x puts the pictures of the page somewhere else, CLIPS=/tmp/x the recordings. ONLY=1440x900 takes one size. Its own server on a free port. Pictures are JPEG.
@@ -62,14 +64,22 @@ try {
 
   // ---------- the picture a shared link shows: our own house and the name, on the generated plate if there is one ----------
   if (want('share')) {
-    const plate = join(ROOT, '.design/variants/15/astra/share-plate.jpg'), has = !process.env.NOPLATE && existsSync(plate), page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })
+    const plate = join(ROOT, '.design/variants/17/astra/share-plate-2.jpg'), has = !process.env.NOPLATE && existsSync(plate), page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })
     await page.setContent(`<style>body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: linear-gradient(#0c0e17, #08090e); color: #f4ead9; font: 500 24px/1.4 "Avenir Next", system-ui, sans-serif; -webkit-font-smoothing: antialiased; position: relative; }
-      .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .house { position: absolute; ${has ? 'right: 236px; top: 42px; width: 546px; height: 546px' : 'right: 16px; top: -12px; width: 654px; height: 654px'}; -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent); }
-      .w { position: absolute; left: ${has ? 60 : 72}px; top: 0; bottom: 0; width: ${has ? 420 : 520}px; display: grid; align-content: center; gap: 26px; } .m { display: flex; align-items: center; gap: 12px; font-size: 26px; letter-spacing: -.01em; } .m svg { width: 30px; height: 30px; } .m b { font-weight: 650; } .m span { color: rgba(244,234,217,.66); margin-left: -12px; }
-      h1 { margin: 0; font: 650 ${has ? 51 : 62}px/1.04 "Avenir Next"; letter-spacing: -.028em; } p { margin: 0; color: rgba(244,234,217,.7); font-size: ${has ? 20 : 23}px; }</style>
+      .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .house { position: absolute; right: 16px; top: -12px; width: 654px; height: 654px; -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent); }
+      .bg { filter: brightness(.8) saturate(.75); } /* the plate's pool of light is a little strong: our own lamps are the brightest thing here */
+      .w { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px; display: grid; align-content: center; gap: 26px; } .m { display: flex; align-items: center; gap: 12px; font-size: 26px; letter-spacing: -.01em; } .m svg { width: 30px; height: 30px; } .m b { font-weight: 650; } .m span { color: rgba(244,234,217,.66); margin-left: -12px; }
+      h1 { margin: 0; font: 650 62px/1.04 "Avenir Next"; letter-spacing: -.028em; } p { margin: 0; color: rgba(244,234,217,.7); font-size: 23px; }</style>
       ${has ? `<img class="bg" src="${b64(plate)}">` : ''}<img class="house" src="${b64(join(IMG, 'rest-1600.jpg'))}">
       <div class="w"><div class="m"><svg viewBox="0 0 20 20"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b>House</b><span>OS</span></div><h1>Your own house, small enough<br>to rearrange.</h1><p>It starts with a scan from your phone.</p></div>`)
     await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode()))); await page.screenshot({ path: join(IMG, 'share.jpg'), type: 'jpeg', quality: 85 }); await page.close(); console.log('share:', has ? 'on the generated plate' : 'our house alone')
+  }
+
+  // ---------- Astra's textures (docs/design/17-assets.md). The grain came nearly flat: 5.7 levels of spread moved the night colour by one. At half the size its spread is set to 15, which is seen, and the tile still meets itself ----------
+  if (want('tex')) {
+    const from = join(ROOT, '.design/variants/17/astra'), to = join(WEB, 'landing/tex'); mkdirSync(to, { recursive: true }); for (const f of ['haze-512.jpg', 'matcap-graphite.jpg', 'matcap-glass.jpg', 'moon-gobo.jpg']) copyFileSync(join(from, f), join(to, f))
+    const half = ['-i', join(from, 'grain-512.jpg'), '-vf', 'scale=256:256:flags=area,format=gray'], px = execFileSync('ffmpeg', ['-loglevel', 'error', ...half, '-f', 'rawvideo', '-']), mean = px.reduce((s, v) => s + v, 0) / px.length, sd = Math.sqrt(px.reduce((s, v) => s + (v - mean) ** 2, 0) / px.length)
+    ff(...half.slice(0, 3), half[3] + `,lut=y='clip((val-${mean.toFixed(3)})*${(15 / sd).toFixed(3)}+127.5,16,240)'`, '-q:v', '6', join(to, 'grain-256.jpg')); console.log(`tex: 5 files, the grain's spread ${sd.toFixed(1)} raised to 15, ${(statSync(join(to, 'grain-256.jpg')).size / 1024).toFixed(0)} KB`)
   }
 
   // ---------- the three films of the showroom, one at a time so nothing steals their frames. Only the pointer is drawn for the camera ----------
@@ -106,36 +116,51 @@ try {
 
   // ---------- the film, frame by frame: each held at its time, so a strip is the same every run ----------
   if (want('strip')) await Promise.all([['1440x900', 4], ['390x844', 8]].filter(([s]) => size1(s)).map(async ([size, cols]) => {
-    const [width, height] = size.split('x').map(Number), l = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1 }), loading = join(OUT, `15-build-loading-${size}.jpg`) // what is up while the house loads: the models are held back
+    const [width, height] = size.split('x').map(Number), l = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1 }), loading = join(OUT, `17-build-loading-${size}.jpg`) // what is up while the house loads: the models are held back
     await l.route(/\.glb|\.pack/, () => {}); await l.goto(base + '/landing.html', { waitUntil: 'load' }); await l.evaluate(() => document.querySelector('img.still').decode()); await l.waitForTimeout(700); await l.screenshot({ ...jpg(loading) }); await l.close()
     const { page, clip } = await open(size), end = await page.evaluate(() => window.__film.T.end), files = [loading]
-    for (const t of [0, 700, 1250, 2100, 3000, 3900, 4400, 4850, 5300, 5600, 6000, 6900, 7700, 8000, 8400, 9000, 9700, 10500, 11500, 12200, end]) { await hold(page, t); const f = join(tmp, `${size}-${String(t).padStart(5, '0')}.jpg`); await page.screenshot({ ...jpg(f), clip }); files.push(f) }
-    await rest(page); const last = join(OUT, `15-build-rest-${size}.jpg`); await page.screenshot({ ...jpg(last), clip }); files.push(last, last); await page.close()
-    const list = join(tmp, size + '.txt'); writeFileSync(list, files.map((f) => `file '${f}'\nduration 1`).join('\n')); ff('-f', 'concat', '-safe', '0', '-i', list, '-vf', `scale=${width < 600 ? 390 : 720}:-1,tile=${cols}x${24 / cols}:padding=4:color=0x05060a`, '-frames:v', '1', '-q:v', '4', join(OUT, `15-build-strip-${size}.jpg`)); console.log('strip', size)
+    for (const t of [0, 700, 1250, 2100, 3000, 3900, 4400, 4850, 5300, 5600, 6000, 6900, 7700, 8000, 8400, 9000, 9700, 10500, 11500, 12500, end]) { await hold(page, t); const f = join(tmp, `${size}-${String(t).padStart(5, '0')}.jpg`); await page.screenshot({ ...jpg(f), clip }); files.push(f) }
+    await rest(page); const last = join(OUT, `17-build-rest-${size}.jpg`); await page.screenshot({ ...jpg(last), clip }); files.push(last, last); await page.close()
+    const list = join(tmp, size + '.txt'); writeFileSync(list, files.map((f) => `file '${f}'\nduration 1`).join('\n')); ff('-f', 'concat', '-safe', '0', '-i', list, '-vf', `scale=${width < 600 ? 390 : 720}:-1,tile=${cols}x${24 / cols}:padding=4:color=0x05060a`, '-frames:v', '1', '-q:v', '4', join(OUT, `17-build-strip-${size}.jpg`)); console.log('strip', size)
   }))
 
   // ---------- the film as it plays, from the frames the browser showed ----------
   if (want('watch')) for (const size of ['1440x900', '390x844'].filter(size1)) {
     const { page, width } = await open(size, '/landing.html?t=0'), f = await film(page), t0 = Date.now(); await page.click('#pp'); await page.waitForFunction(() => window.__film.over, null, { timeout: 30000 }); const ms = Date.now() - t0, frames = await f.stop(), dir = mkdtempSync(join(tmp, 'watch-')), n = Math.floor(ms / 250)
     for (let k = 0; k < n; k++) copyFileSync((frames.filter((x) => x.t <= k * 250 + 1).at(-1) ?? frames[0]).file, join(dir, `${String(k).padStart(3, '0')}.jpg`))
-    const crop = width < 600 ? 'crop=iw:ih*.56:0:ih*.44' : 'crop=iw*.62:ih:iw*.38:0'; for (const [part, from] of [['a', 0], ['b', 24], ['c', 48]]) if (from < n) ff('-start_number', String(from), '-i', join(dir, '%03d.jpg'), '-vf', `${crop},scale=420:-1,tile=6x4:padding=3`, '-frames:v', '1', '-q:v', '4', join(OUT, `15-watch-${size}-${part}.jpg`))
+    const crop = width < 600 ? 'crop=iw:ih*.56:0:ih*.44' : 'crop=iw*.62:ih:iw*.38:0'; for (const [part, from] of [['a', 0], ['b', 24], ['c', 48]]) if (from < n) ff('-start_number', String(from), '-i', join(dir, '%03d.jpg'), '-vf', `${crop},scale=420:-1,tile=6x4:padding=3`, '-frames:v', '1', '-q:v', '4', join(OUT, `17-watch-${size}-${part}.jpg`))
     console.log('watched', size, frames.length, 'frames shown in', ms, 'ms'); await page.close()
   }
 
   // ---------- the whole page at the five widths, its first screen while the film plays, and the two stills ----------
   if (want('pages')) {
+    // The page is photographed as a visitor passes through it: the track at eight places, then the rest in slices, each taken while it is in the middle of the window. One tall picture of
+    // it would show the track as five screens of night, and every section that rises with the scroll as not yet there
     const whole = async (size) => {
-      const { page } = await open(size, '/landing.html?end'); await still(page); await pictures(page); await page.waitForTimeout(400); const file = join(OUT, `15-build-page-${size}.jpg`)
-      // A full-page picture changes the window's size for a moment, and the live house can be caught between two frames. So each panel is looked at in the picture, and it is taken again if one is bare (a bare one is a tenth of this many bytes)
-      const bare = async () => { for (const sel of ['#c', '.plate', '#screen', '.door']) { const r = await page.evaluate((sel) => { const b = document.querySelector(sel).getBoundingClientRect(), k = devicePixelRatio, half = sel === '#c' ? b.width * .4 : 0; return [b.width - half, b.height, b.left + half, b.top + scrollY].map((v) => Math.round(v * k)) }, sel), cut = join(tmp, `${size}${sel}.jpg`); ff('-i', file, '-vf', `crop=${r.join(':')}`, '-q:v', '4', cut); if (statSync(cut).size < r[0] * r[1] * .025) return sel } return '' }
-      let left = 4, gap; do { await still(page); await page.waitForTimeout(300); await page.screenshot({ ...jpg(file), fullPage: true }); gap = await bare() } while (gap && --left); if (gap) fault(size, gap, 'is bare in the picture')
-      const m = await page.evaluate(() => [document.documentElement.scrollHeight, document.documentElement.scrollWidth - innerWidth]); if (m[1] > 0) fault(size, 'scrolls sideways by', m[1]); console.log('page', size, m[0], 'px tall'); await page.close()
-      const b = await open(size, '/landing.html?t=4300'); await b.page.waitForTimeout(200); await b.page.screenshot({ ...jpg(join(OUT, `15-build-first-${size}.jpg`)), clip: b.clip }); await b.page.close()
+      const { page, width, height } = await open(size, '/landing.html?end'), files = [], keep = async (y, h) => { const f = join(tmp, `${size}-page-${String(files.length).padStart(2, '0')}.jpg`); await page.screenshot({ ...jpg(f), clip: { x: 0, y, width, height: h } }); files.push(f) }
+      await still(page); await pictures(page); for (const u of [0, .05, .12, .22, .4, .62, .74, 1]) { await page.evaluate((u) => window.__scrub.at(u), u); await page.waitForTimeout(400); await still(page); await page.waitForTimeout(500); await keep(0, height) }
+      const { from, all } = await page.evaluate(() => { const t = document.querySelector('#take'); return { from: t.offsetTop + t.offsetHeight, all: document.documentElement.scrollHeight } }), h = Math.round(height / 3)
+      for (let y = from; y < all; y += h) { const top = Math.round(Math.min(all - height, Math.max(0, y - h))); await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), top); await page.waitForTimeout(220); await keep(y - top, Math.min(h, all - y)) }
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) fault(size, 'scrolls sideways by', wide); await page.close()
+      ff(...files.flatMap((f) => ['-i', f]), '-filter_complex', `vstack=inputs=${files.length},scale=${Math.min(960, width * 2)}:-2`, '-frames:v', '1', '-q:v', '4', join(OUT, `17-build-page-${size}.jpg`)); console.log('page', size, all, 'px tall')
+      const b = await open(size, '/landing.html?t=4300'); await b.page.waitForTimeout(200); await b.page.screenshot({ ...jpg(join(OUT, `17-build-first-${size}.jpg`)), clip: b.clip }); await b.page.close()
     }
-    const quiet = async (size, name, path, media) => { const { page, clip } = await open(size, path, { media, ready: false }); await page.evaluate(() => document.querySelector('img.still').decode()); await page.waitForTimeout(400); await page.screenshot({ ...jpg(join(OUT, `15-build-${name}-${size}.jpg`)), clip }); await page.close(); console.log('still', name, size) }
-    for (const s of ['1440x900', '1024x768', '768x1024', '390x844', '360x740'].filter(size1)) await whole(s)
+    const quiet = async (size, name, path, media) => { const { page, clip } = await open(size, path, { media, ready: false }); await page.evaluate(() => document.querySelector('img.still').decode()); await page.waitForTimeout(400); await page.screenshot({ ...jpg(join(OUT, `17-build-${name}-${size}.jpg`)), clip }); await page.close(); console.log('still', name, size) }
+    await Promise.all([['1440x900', '360x740'], ['1024x768', '768x1024'], ['390x844']].map(async (l) => { for (const s of l.filter(size1)) await whole(s) }))
     await Promise.all(['1440x900', '390x844'].filter(size1).flatMap((s) => [quiet(s, 'reduced', '/landing.html', 'reduce'), quiet(s, 'no3d', '/landing.html?no3d')]))
-    if (size1('1920x1080')) { const { page, clip } = await open('1920x1080', '/landing.html?t=4300'); await page.screenshot({ ...jpg(join(OUT, '15-build-first-1920x1080.jpg')), clip }); await page.close() }
+    if (size1('1920x1080')) { const { page, clip } = await open('1920x1080', '/landing.html?t=4300'); await page.screenshot({ ...jpg(join(OUT, '17-build-first-1920x1080.jpg')), clip }); await page.close() }
+  }
+
+  // ---------- the track under a hand in a hurry, and the way into the showroom: real wheel and touch input, and the frames the browser showed ----------
+  const tiles = (frames, times, size, name, cols) => { const dir = mkdtempSync(join(tmp, 'tiles-')); times.forEach((t, k) => copyFileSync((frames.filter((x) => x.t <= t + 1).at(-1) ?? frames[0]).file, join(dir, `${String(k).padStart(2, '0')}.jpg`))); ff('-i', join(dir, '%02d.jpg'), '-vf', `scale=${size === '390x844' ? 300 : 640}:-1,tile=${cols}x${times.length / cols}:padding=4:color=0x05060a`, '-frames:v', '1', '-q:v', '4', join(OUT, `17-build-${name}-${size}.jpg`)); console.log(name, size, frames.length, 'frames shown') }
+  if (want('scroll')) for (const size of ['1440x900', '390x844'].filter(size1)) {
+    const { page } = await open(size, '/landing.html?end'), cdp = await page.context().newCDPSession(page), thumb = size === '390x844'; await still(page); const f = await film(page), t0 = Date.now()
+    if (thumb) for (let k = 0; k < 6; k++) { await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: 560, yDistance: -430, speed: 2400, gestureSourceType: 'touch', preventFling: false }); await wait(160) } else { await page.mouse.move(1000, 450); for (let k = 0; k < 135; k++) { cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 1000, y: 450, deltaX: 0, deltaY: 27 }).catch(() => {}); await wait(Math.max(0, t0 + (k + 1) * 16 - Date.now())) } }
+    await wait(1500); const ms = Date.now() - t0, n = thumb ? 16 : 20; tiles(await f.stop(), Array.from({ length: n }, (_, k) => ms * k / (n - 1)), size, 'scroll-strip', thumb ? 8 : 4); await page.close()
+  }
+  if (want('leave')) for (const [size, room] of [['1440x900', ''], ['390x844', ''], ['1440x900', 'Living room']].filter(([s]) => size1(s))) {
+    const { page } = await open(size, '/landing.html?end'); await still(page); const f = await film(page), t0 = Date.now(); if (room) await page.evaluate((n) => { window.__view.onPick(window.__view.floors.flatMap((f) => f.rooms).find((r) => r.room.name === n).room) }, room); else await page.click('.say .go')
+    await page.waitForURL(/showroom|focus/); const gone = Date.now() - t0; await page.waitForSelector('body.ready'); const up = Date.now() - t0; await still(page); await wait(300); const end = Date.now() - t0; tiles(await f.stop(), [0, 160, 320, 520, gone - 20, up - 60, up + 260, end], size, room ? 'leave-room-strip' : 'leave-strip', size === '390x844' ? 8 : 4); console.log(`  the page left after ${gone} ms, the dock rose at ${up}`); await page.close()
   }
 
   // ---------- how fast: every frame on its own, ended by a pixel read, so the clock stops when the graphics card has really finished ----------

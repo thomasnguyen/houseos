@@ -313,6 +313,8 @@
 
 <canvas id="c" aria-label="The sample house in 3D: two floors, lit from inside"></canvas>
 <img class="poster" id="poster" alt="The sample house at night: two floors, lit from inside">
+<script>/* coming from the landing page: its last frame, the house already where this page keeps it, stands here until our own house is drawn (landing/page.js, leave(); home.js takes it away) */
+(function () { try { var k = 'houseos:handoff', h = sessionStorage.getItem(k); sessionStorage.removeItem(k); h = JSON.parse(h); if (!h || Date.now() - h.at > 1e4 || h.to !== location.search || h.w !== innerWidth || h.h !== innerHeight || !/^data:image\/jpeg;/.test(h.frame)) return; var i = new Image(); i.id = 'handoff'; i.alt = ''; i.decoding = 'sync'; i.style.cssText = 'position:fixed;left:0;top:0;height:100%;pointer-events:none;width:' + Number(h.cw) + 'px'; i.src = h.frame; document.getElementById('poster').after(i); } catch (e) {} })();</script>
 <div class="os" id="os">
   <button class="mark" id="mark" data-level="house"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b></b></button>
   <p class="wait" id="wait" role="status" hidden>Opening the showroom</p>
