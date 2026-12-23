@@ -1,7 +1,7 @@
 // Goes through the whole app five times, each from a fresh start: a new server, a new empty browser profile.
 //   node tools/five-runs.mjs --out /tmp/five-runs                          AI off, free
 //   node tools/five-runs.mjs --out /tmp/five-runs --ai <path to .env.local>   real AI: costs money, one request a run at most
-// The page may ask the AI up to three times for one makeover. Only the first gets through here; the rest are answered "stopped".
+// Each run asks for one change in one room. One /api/ask gets through (the server itself may ask the model up to three times); any more are answered "stopped".
 // Writes runs.json (steps, times, what the AI answered) and pictures to --out. --only 2 does one run.
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -49,20 +49,18 @@ for (const [k, run] of RUNS.entries()) {
     t = Date.now(); await page.goto(base + '/'); await rest(); step('Showroom open and at rest', await here())
     await page.locator(`${list} [data-floor="${run.floor}"]`).click(); await level('floor'); await rest(); step('Go to the floor', await text('#path [aria-current="page"] .t'))
     await page.locator(`${list} [data-room]`, { hasText: run.room }).click(); await level('room'); await rest(); step('Go into the room', await here()); await shot('room')
-    t = Date.now(); await page.locator('#ask').fill(run.ask); await page.locator('#send').click(); await page.waitForURL('**/workbench.html*'); await page.waitForFunction(() => document.querySelector('#ask').value && document.querySelector('#room').value)
-    const landed = await page.evaluate(() => ({ room: document.querySelector('#room').selectedOptions[0].text, ask: document.querySelector('#ask').value, tab: document.querySelector('nav [aria-selected=true]').textContent, budget: document.querySelector('#budget').value }))
-    r.landed = landed; step('Send the request, land in the workbench', `${landed.tab} tab, ${landed.room}, “${landed.ask}”, budget $${landed.budget}`)
-    if (landed.room !== run.room || landed.ask !== run.ask || landed.tab !== 'Makeover') throw new Error('the request landed in the wrong place')
-    await page.waitForTimeout(1200); await shot('handed-over'); t = Date.now()
-    await page.locator('#run').click(); await page.waitForTimeout(400); r.waiting = await text('#prog'); await page.waitForFunction(() => !document.querySelector('#run').disabled, null, { timeout: 140000 })
-    const S = await page.evaluate(() => JSON.parse(localStorage.getItem('room-makeover-sample'))); r.message = await text('#prog'); r.by = S.opts.length ? (r.message ? 'built-in planner' : 'AI') : 'nobody'
-    r.options = S.opts.map((o) => ({ title: o.title, summary: o.summary, wall: o.room.wall, floor: o.room.floor, spend: Core.spend(o.room), added: o.room.items.filter((i) => i.sku).map((i) => i.name), gone: S.original.items.filter((i) => !o.room.items.some((x) => x.id === i.id)).map((i) => i.name), moved: o.room.items.filter((i) => S.original.items.some((x) => x.id === i.id && (Math.abs(x.x - i.x) > .01 || Math.abs(x.z - i.z) > .01 || Math.abs(x.rot - i.rot) > .01))).map((i) => i.name), problems: Core.check(o.room, { baseline: S.original }).map((p) => p.text) }))
-    step('Design my room', `${r.options.length} options from the ${r.by}`); if (!S.opts.length) throw new Error('no options: ' + r.message)
-    await page.waitForTimeout(1500); await shot('makeover')
-    t = Date.now(); await page.locator('[data-t=shop]').click(); r.shop = await text('#shop'); step('Open the shopping list', (r.shop.match(/Total\s+(\$[\d,]+)/) || [])[1] ?? 'nothing to buy'); await shot('shop')
-    t = Date.now(); await page.locator('#home').click(); await page.waitForURL((u) => u.pathname === '/'); await page.waitForFunction(() => document.querySelector('canvas').dataset.settled === '1'); await level('room'); step('Back to the sample house', await here()); await shot('back')
+    // the request is answered in the room: the wait, the changes landing, the answer, the list, and one undo that puts it all back
+    const holds = () => page.evaluate((n) => JSON.stringify(Core.holds(Core.roomsOf(window.__house.house).find((r) => r.name === n))), run.room), before = await holds()
+    t = Date.now(); await page.locator('#orb').click(); await page.locator('#say').fill(run.ask); const about = await text('#scope'); if (about !== run.room) throw new Error(`the request is about ${about}`); await page.locator('#go').click(); await page.waitForTimeout(400); r.waiting = await text('#lrun'); await shot('sent')
+    await page.waitForFunction(() => document.querySelector('#lampline.fail') || document.querySelector('.lways')?.checkVisibility() || (!document.querySelector('#anscard').hidden && /^(Changed|Nothing)/.test(document.querySelector('#ans-title').textContent)), null, { timeout: 140000 })
+    if (await page.locator('#lampline.fail').count()) { r.message = await text('#lrun'); r.by = 'nobody'; throw new Error('no answer: ' + r.message) } await rest(); await shot('answered'); if (await page.locator('[data-ans=sheet]').count()) { await page.locator('[data-ans=sheet]').click(); await page.waitForTimeout(600); await shot('sheet') }
+    r.message = await text('#ans-title'); r.answer = await text('#anscard'); r.by = /From the built-in planner/.test(r.answer) ? 'built-in planner' : 'AI'; const was = JSON.parse(before), now = JSON.parse(await holds()), like = (l) => l.map((i) => i.name)
+    r.change = { wall: [was.wall, now.wall], floor: [was.floor, now.floor], added: like(now.items.filter((i) => !was.items.some((x) => x.id === i.id))), gone: like(was.items.filter((i) => !now.items.some((x) => x.id === i.id))), moved: like(now.items.filter((i) => was.items.some((x) => x.id === i.id && (Math.abs(x.x - i.x) > .01 || Math.abs(x.z - i.z) > .01 || Math.abs(x.rot - i.rot) > .01)))), spend: Core.spend(now), problems: await page.evaluate((n) => Core.check(Core.roomsOf(window.__house.house).find((r) => r.name === n)).map((p) => p.text), run.room) }
+    step('Ask, and the room changes', `${r.message}, from the ${r.by}`); if (r.change.problems.length) throw new Error('the room does not pass check(): ' + r.change.problems.join('; '))
+    if (await page.locator('[data-ans=undo]:visible').count()) { t = Date.now(); await page.locator('[data-ans=undo]:visible').click(); await page.waitForTimeout(500); await rest(); if (await holds() !== before) throw new Error('undo did not put the room back exactly'); step('Undo all', await here()); await shot('undone') }
+    t = Date.now(); await page.locator('#anscard .x:visible').click().catch(() => {}); await page.locator('#stack [data-level=house], #path .first .to').first().click(); await level('house'); await rest(); await page.locator('#tally').click(); await page.waitForTimeout(500); r.shop = await text('#newcard'); step('Back to the house, open the list', (r.shop.match(/Whole house\s+(\$[\d,]+)/) || [])[1] ?? 'nothing to buy'); await shot('list')
     r.ok = !errors.length
   } catch (e) { r.ok = false; r.broke = e.message.split('\n')[0] } finally { await ctx?.close(); srv.kill(); rmSync(profile, { recursive: true, force: true }) }
-  console.log(`run ${n}: ${r.ok ? 'ok' : 'BROKE ' + (r.broke ?? errors.join('; '))}. ${r.by ?? ''} ${calls.length} call(s), ${calls.filter((c) => c.stopped).length} stopped. ${r.message ?? ''}`)
+  console.log(`run ${n}: ${r.ok ? 'ok' : 'BROKE ' + (r.broke ?? errors.join('; '))}. ${r.by ?? ''} ${calls.length} call(s), ${calls.filter((c) => c.stopped).length} stopped. ${r.message ?? ''}`); if (!r.ok) process.exitCode = 1
   writeFileSync(join(out, 'runs.json'), JSON.stringify(results, null, 2))
 }

@@ -194,6 +194,6 @@ let hello = null;
     if (['scan', 'arrange', 'makeover', 'shop'].includes(tab)) S.tab = tab; if (ask) { S.ask = ask.slice(0, 600); hello = 'run'; }
     if (from.has('house')) address(); else history.replaceState(null, '', location.pathname);
   } }
-$('ask').value = S.ask; $('budget').value = S.budget; show(); if (hello) { $(hello).focus({ preventScroll: true }); document.querySelector('main').scrollTop = 0; } $('home').onclick = () => { $('home').href = '/#room=' + encodeURIComponent(S.room.id) + '&house=' + (own() ? 'mine' : 'sample'); };
+$('ask').value = S.ask; $('budget').value = S.budget; show(); if (hello) { $(hello).focus({ preventScroll: true }); document.querySelector('main').scrollTop = 0; } $('home').onclick = () => { $('home').href = '/#house=' + (own() ? 'mine' : 'sample'); };
 try { view = await makeView($('gl'), { onPick: pickItem, onDrag: drag, onDrop: drop }); show(true); }
 catch (e) { console.error(e); S.view = 'plan'; $('v3d').disabled = true; show(); say("3D isn't available on this device, so here's the plan", true); }

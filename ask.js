@@ -4,18 +4,12 @@
 const C = require('./web/core.js');
 const FLOORS = ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'], TO_WALL = new Set(['sofa', 'shelf', 'sideboard', 'bed', 'tv', 'desk', 'nightstand']);
 const TRIES = 3, MOST = 12, NEAR = 0.25, FAR = 1.2, RAD = Math.PI / 180;
+const limitIn = C.limitIn; // shared with the page: its built-in planner reads the same amounts
 const f2 = v => Math.round(v * 100) / 100, usd = n => '$' + Math.round(n).toLocaleString('en-US'), hex = v => /^#[0-9a-f]{6}$/i.test(v);
 const has = v => v !== null && v !== '' && isFinite(+v) && typeof v !== 'boolean';
 const line = (v, n = 160) => { const s = (typeof v === 'string' ? v : '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, '') + '…' : s; };
 const noMoney = s => (/\$|\bdollars?\b/i.test(s) ? '' : s); // the model's sums can be wrong, so its amounts are never shown
 const sentence = s => (s ? s[0].toUpperCase() + s.slice(1) + (/[.!?…]$/.test(s) ? '' : '.') : '');
-
-// "under $1,500" or "budget of 2k" in the request caps what this request may buy.
-function limitIn(request) {
-  const m = String(request).match(/\b(?:under|below|within|less than|up to|at most|max(?:imum)?(?: of)?|no more than|not more than|budget(?: is| of)?|for|spend)\s+(?:about |around )?(\$?)\s?(\d[\d,]*(?:\.\d+)?)(\s?k\b)?(?!\d|\s*(?:cm|mm|m\b|in\b|inch|ft|feet|%|'|"|people|days|nights|hours|person))/i);
-  if (!m) return null; const v = parseFloat(m[2].replace(/,/g, '')) * (m[3] ? 1000 : 1);
-  return m[1] || m[3] || (v >= 50 && !/^for/i.test(m[0])) ? v : null;
-}
 
 // ---------- prompt ----------
 const RULES = `You help someone change one real room in their home. You answer with a short list of changes, as JSON.

@@ -13,6 +13,7 @@ function sound(out, sent, budget) {
     const now = C.playChanges(base, out.changes, s); assert.deepEqual(C.check(now, { baseline: base }).map(i => i.text), []);
     assert(C.spend(now) <= Math.max(budget ?? Infinity, C.spend(was)), 'over budget'); was = now;
   }
+  { const page = C.takeAnswer(base, JSON.parse(json(out)), catalog, ''), pose = r => r.items.map(i => [i.id, i.type, i.sku, i.x, i.z, i.rot, i.w, i.d]); assert(page, 'the page takes every answer the server gives'); assert.deepEqual(pose(page.room), pose(out.room)); assert.deepEqual([page.room.wall, page.room.floor, page.total.after, page.status], [out.room.wall, out.room.floor, out.total.after, out.status]); }
   assert.deepEqual(C.playChanges(base, out.changes), out.room); assert.deepEqual(C.check(out.room, { baseline: base, budget: budget ?? undefined }), []);
   base.items.filter(i => i.locked).forEach(i => assert.deepEqual(out.room.items.find(o => o.id === i.id), i, `${i.name} is locked`));
   assert.equal(out.room.items.filter(i => i.type === 'fixture').length, base.items.filter(i => i.type === 'fixture').length);
@@ -95,7 +96,7 @@ async function server() {
   const living = room('Living room'), sofa = find(living, 'sofa'), good = { text: 'Sure:\n' + json({ reply: 'A warmer sofa.', changes: [{ do: 'swap', id: sofa.id, sku: 'SF-104', why: 'Rust feels warmer' }], cannot: [] }) };
   const s = await start({ AI_PROXY_URL: url, AI_PROXY_TOKEN: token }), slow = await start({ AI_PROXY_URL: url, AI_PROXY_TOKEN: token, AI_ASK_MS: 1500 }), off = await start({});
   try {
-    assert.deepEqual(JSON.parse((await s.get('/api/health'))[1]), { claude: true, ai: 'proxy' }); assert.deepEqual(JSON.parse((await off.get('/api/health'))[1]), { claude: false, ai: null });
+    assert.deepEqual(JSON.parse((await s.get('/api/health'))[1]), { claude: true, ai: 'proxy', backup: true }); assert.deepEqual(JSON.parse((await off.get('/api/health'))[1]), { claude: false, ai: null, backup: false });
     next = [good]; let [code, o] = await s.post('/api/ask', { room: living, request: 'warmer sofa', budget: 1500 }); assert.equal(code, 200); sound(o, living, 1500); assert.equal(o.changes[0].sku, 'SF-104'); assert(o.seconds >= 0);
     assert.equal(seen[0].auth, 'Bearer ' + token); assert.equal(seen[0].url, '/v1/chat/completions');
     next = [good]; [code, o] = await s.post('/api/makeover', { room: living, request: 'x', budget: 900, catalog, images: ['aGk='] }); assert.equal(code, 200); assert.equal(o.text, good.text); assert.equal(typeof seen[1].body.messages.at(-1).content, 'string');

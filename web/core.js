@@ -417,6 +417,25 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     const all = roomsOf(house), named = all.some(r => furnishable(r) && keys(r).some(has)), skipped = named ? null : all.find(r => !furnishable(r) && has(plain(r.name))) || all.find(r => !furnishable(r) && keys(r).some(has)) || null;
     const absent = named || skipped ? null : absentRoom(house, text); return { room: skipped || absent ? null : roomInText(house, text), named, skipped, ...(absent ? { absent } : {}) };
   }
+  // Every room the words name, in the order they name them: `can` a makeover takes on, `skip` it leaves alone. A short key counts
+  // too ("bedroom" for the main bedroom, "kids" for the kids' room). Two names on one stretch of words are one mention: the longer
+  // name wins, then the room in view (`here`), then one a makeover takes on.
+  function mentions(house, text, here = null) {
+    const plain = s => String(s).toLowerCase().replace(/[’']/g, ''), t = plain(text), safe = k => k.replace(/[^a-z0-9 ]/g, '.'), hit = [];
+    roomsOf(house).forEach(r => {
+      const n = plain(r.name).trim(), keys = [n === 'study' ? '(?<!\\bto )study(?!ing)' : safe(n), ...(/^kids?\b/.test(n) ? ['kids?(?! (?:friendly|proof|safe))(?: (?:bed)?room)?(?![a-z])'] : /^main bed/.test(n) ? ['bedroom'] : /bath/.test(n) ? ['bathroom'] : /powder/.test(n) ? ['powder(?: room)?'] : /hall|entry/.test(n) ? ['hall(?:way)?', 'entry'] : [])];
+      keys.filter(Boolean).forEach(k => { for (const m of t.matchAll(new RegExp('(?<![a-z0-9])' + k, 'g'))) hit.push({ r, at: m.index, end: m.index + m[0].length }); });
+    });
+    const rank = h => (h.r === here || h.r.id === (here && here.id) ? 0 : furnishable(h.r) ? 1 : 2), kept = [];
+    hit.sort((a, b) => (b.end - b.at) - (a.end - a.at) || rank(a) - rank(b) || a.at - b.at).forEach(h => { if (!kept.some(k => h.at < k.end && k.at < h.end)) kept.push(h); });
+    const rooms = [...new Set(kept.sort((a, b) => a.at - b.at).map(h => h.r))]; return { can: rooms.filter(furnishable), skip: rooms.filter(r => !furnishable(r)) };
+  }
+  // "under $1,500" or "budget of 2k" in the request caps what this request may buy.
+  function limitIn(request) {
+    const m = String(request).match(/\b(?:under|below|within|less than|up to|at most|max(?:imum)?(?: of)?|no more than|not more than|budget(?: is| of)?|for|spend)\s+(?:about |around )?(\$?)\s?(\d[\d,]*(?:\.\d+)?)(\s?k\b)?(?!\d|\s*(?:cm|mm|m\b|in\b|inch|ft|feet|%|'|"|people|days|nights|hours|person))/i);
+    if (!m) return null; const v = parseFloat(m[2].replace(/,/g, '')) * (m[3] ? 1000 : 1);
+    return m[1] || m[3] || (v >= 50 && !/^for/i.test(m[0])) ? v : null;
+  }
   const words = s => String(s).toLowerCase().match(/[a-z]+/g) || [];
   const SYN = { movie: ['cosy', 'dark', 'lounge'], film: ['cosy', 'dark', 'lounge'], tv: ['lounge'], cosy: ['cosy', 'warm'], cozy: ['cosy', 'warm'], warm: ['warm', 'cosy'], work: ['work', 'compact'], office: ['work'], study: ['work'], host: ['social', 'dining'], dinner: ['dining', 'social'], friends: ['social', 'lounge'], small: ['compact'], space: ['compact', 'light'], open: ['compact', 'light'], bright: ['light'], airy: ['light'], light: ['light'], minimal: ['light', 'compact'], modern: ['modern'], scandi: ['light', 'natural'], natural: ['natural'], dark: ['dark'], read: ['cosy', 'reading'], reading: ['cosy', 'reading'], plants: ['natural'] };
   const wants = req => new Set(words(req).flatMap(w => [w, ...(SYN[w] || [])]));
@@ -470,6 +489,72 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     return r;
   }
 
+  // ---------- an answer on the page (docs/design/07-ask.md) ----------
+  const FLOORS = ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'], KINDS = ['swap', 'add', 'move', 'turn', 'remove'], priced = i => (i && i.sku ? i.price || 0 : 0);
+  // Plays changes onto a copy of the room as it stands on the page, where playChanges() plays them onto the room as it was sent. A
+  // lamp or a laptop goes with the piece it stands on, and a piece you owned is remembered by the one that took its place.
+  function landChanges(room, changes) {
+    const r = clone(room); r.fittings = r.fittings || [];
+    changes.forEach(c => {
+      if (c.kind === 'wall' || c.kind === 'floor') { r[c.kind] = c.to; return; }
+      const k = c.from ? r.items.findIndex(i => i.id === c.from.id) : -1, old = r.items[k], on = old && movable(old) ? group(r, old.id, true).fittings.map(f => f.id) : [];
+      if (!c.to) { if (k >= 0) r.items.splice(k, 1); r.fittings = r.fittings.filter(f => !on.includes(f.id)); return; }
+      const next = old && c.kind !== 'swap' ? { ...old, x: c.to.x, z: c.to.z, rot: c.to.rot } : clone(c.to);
+      if (old && c.kind === 'swap') { const m = old.sku ? old.mine : { item: old, at: null }; delete next.mine; if (next.sku && m) next.mine = { item: clone(m.item), at: !old.sku || m.at === stood(old) ? stood(next) : null }; }
+      if (old) { r.items[k] = next; r.fittings = r.fittings.map(f => (on.includes(f.id) ? carry(f, old, next) : f)); } else r.items.push(next);
+    });
+    return r;
+  }
+  // What a request cost. limit: the amount in the sentence, or null.
+  const sums = (before, after, changes, request) => ({ before: spend(before), after: spend(after), bought: changes.reduce((s, c) => s + (c.kind === 'swap' || c.kind === 'add' ? priced(c.to) : 0), 0), limit: limitIn(request) });
+  // An answer from /api/ask is not trusted: a piece comes from the page's own catalog by its sku, ids and numbers are checked, locked
+  // pieces and fittings stay out of it, and the room it leads to has to pass check(). Anything else is no answer (null), and nothing moves.
+  // → { status, reply, changes, refused, total, seconds, room }
+  function takeAnswer(room, raw, catalog, request) {
+    const text = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n), up = s => s.slice(0, 1).toUpperCase() + s.slice(1), ok = v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4; if (!raw || !Array.isArray(raw.changes) || typeof raw.reply !== 'string' || raw.changes.length > 60) return null;
+    const changes = []; let now = clone(room);
+    for (const c of raw.changes) {
+      if (!c || !Number.isInteger(c.step)) return null; const base = { step: c.step, kind: c.kind, id: null, sku: null, reason: text(c.reason, 200), price: 0 }; let ch;
+      if (c.kind === 'wall') { if (!/^#[0-9a-f]{6}$/i.test(c.to)) return null; ch = { ...base, name: up(text(c.name, 40)) || 'New wall colour', from: now.wall, to: c.to }; }
+      else if (c.kind === 'floor') { if (!FLOORS.includes(c.to)) return null; ch = { ...base, name: c.to[0].toUpperCase() + c.to.slice(1), from: now.floor, to: c.to }; }
+      else {
+        if (!KINDS.includes(c.kind)) return null; const old = c.kind === 'add' ? null : now.items.find(i => i.id === String(c.from && c.from.id)); if (c.kind !== 'add' && (!old || old.locked || !movable(old))) return null; let to = null;
+        if (c.kind !== 'remove') {
+          if (!c.to || ![c.to.x, c.to.z, c.to.rot].every(ok)) return null; const at = { x: c.to.x, z: c.to.z, rot: c.to.rot };
+          if (c.kind === 'move' || c.kind === 'turn') to = { ...old, ...at };
+          else { const p = catalog.find(p => p.sku === c.to.sku), id = String(c.to.id); if (!p || p.type === 'fixture') return null; to = asItem(p, { ...at, id: /^[\w-]{1,40}$/.test(id) && !now.items.some(i => i.id === id) ? id : uid('n') }); if (to.id !== id) return null; } // an id used twice would let one change hide another
+        }
+        ch = { ...base, id: (to || old).id, sku: (to && to.sku) || null, name: (to || old).name, price: priced(to) - priced(old), from: clone(old), to: clone(to) };
+      }
+      changes.push(ch); now = landChanges(now, [ch]);
+    }
+    if (check(now, { baseline: room }).length) return null; // the last word, before anything moves
+    const refused = (Array.isArray(raw.refused) ? raw.refused : []).filter(r => r && r.why).slice(0, 20).map(r => ({ name: up(text(r.name, 60)), why: text(r.why, 300) }));
+    return { status: !changes.length ? 'none' : refused.length ? 'partly' : 'done', reply: text(raw.reply, 600), changes, refused, total: sums(room, now, changes, request), seconds: ok(raw.seconds) ? Math.round(raw.seconds) : 0, room: now };
+  }
+  // The basic planner lays the whole room out again. This is that room as a list of changes in the same shape as an answer: its new
+  // pieces one at a time, then everything it shifted in one step, then the colours.
+  function planChanges(base, planned) {
+    const r = planned.room, why = planned.why || {}, out = [], open = i => !!i && !i.locked && movable(i), was = id => base.items.find(i => i.id === id), stays = new Set(r.items.map(i => i.id)); let step = 0;
+    const put = (kind, from, to, reason, more) => out.push({ step, kind, id: (to || from).id || null, sku: (to && to.sku) || null, name: (to || from).name, reason, price: priced(to) - priced(from), from: from ? clone(from) : null, to: to ? clone(to) : null, ...more });
+    r.items.filter(i => !was(i.id)).forEach(i => { const old = was(i.replaces); step++; put(open(old) && !stays.has(old.id) ? 'swap' : 'add', open(old) && !stays.has(old.id) ? old : null, i, sentence(why[i.id] || 'Suits the request')); });
+    const taken = new Set(out.map(c => c.from && c.from.id)), left = base.items.filter(i => open(i) && !stays.has(i.id) && !taken.has(i.id)); if (left.length) step++; left.forEach(i => put('remove', i, null, 'There was no free spot for it in the new layout.'));
+    const turned = (a, b) => Math.cos(a.rot - b.rot) < .9995, moved = r.items.filter(i => open(was(i.id)) && (turned(i, was(i.id)) || Math.hypot(i.x - was(i.id).x, i.z - was(i.id).z) > .02)); if (moved.length) step++;
+    moved.forEach(i => put(turned(i, was(i.id)) && Math.hypot(i.x - was(i.id).x, i.z - was(i.id).z) < .3 ? 'turn' : 'move', was(i.id), i, 'Moved to fit the new layout.', { shift: true }));
+    if (r.wall && String(r.wall).toLowerCase() !== String(base.wall).toLowerCase()) { step++; out.push({ step, kind: 'wall', id: null, sku: null, name: 'New wall colour', reason: 'One plain colour behind the pieces.', price: 0, from: base.wall, to: r.wall }); }
+    if (r.floor && r.floor !== base.floor) { step++; out.push({ step, kind: 'floor', id: null, sku: null, name: r.floor[0].toUpperCase() + r.floor.slice(1), reason: 'A floor to go with the walls.', price: 0, from: base.floor, to: r.floor }); }
+    return out;
+  }
+  const sentence = s => s + (/[.!?]$/.test(s) ? '' : '.'), several = (l, and = ' and ') => (l.length > 1 ? l.slice(0, -1).join(', ') + and + l[l.length - 1] : l[0] || '');
+  // One request to the basic planner, answered in the same shape as takeAnswer(). With no amount in the words it spends no more than $1,500.
+  function planAnswer(room, request, catalog) {
+    const cap = limitIn(request), planned = basicPlan(room, request, spend(room) + (cap == null ? 1500 : cap), catalog), nothing = why => ({ status: 'none', reply: 'Nothing has changed. ' + why, changes: [], refused: [], total: sums(room, room, [], request), seconds: 0, room: clone(room) });
+    const changes = planChanges(room, planned), now = landChanges(room, changes); if (check(now, { baseline: room }).length) return nothing('No layout that passed the fit check was found.'); if (!changes.length) return nothing('Every layout tried came out as the room already is.');
+    const of = k => several([...new Set(changes.filter(c => c.kind === k).map(c => `the ${inWords((c.from || c.to).name)}`))]), adds = several([...new Set(changes.filter(c => c.kind === 'add').map(c => (/^[aeiou]/i.test(c.name) ? 'an ' : 'a ') + inWords(c.name)))]), n = changes.filter(c => c.shift).length;
+    const did = [of('swap') && 'swapped ' + of('swap'), adds && 'added ' + adds, of('remove') && 'took out ' + of('remove'), n && `moved ${n} ${n === 1 ? 'piece' : 'pieces'} to fit`].filter(Boolean), up = s => s[0].toUpperCase() + s.slice(1), look = [changes.some(c => c.kind === 'wall') && 'the walls', changes.some(c => c.kind === 'floor') && 'the floor'].filter(Boolean);
+    return { status: 'done', reply: [did.length && up(several(did)) + '.', look.length && `${up(several(look))} ${look.length > 1 || look[0] === 'the walls' ? 'have' : 'has'} a new ${look[0] === 'the floor' ? 'finish' : 'look'}.`].filter(Boolean).join(' '), changes, refused: [], total: sums(room, now, changes, request), seconds: 0, room: now };
+  }
+
   // ---------- basic planner, used when Claude can't be reached ----------
   function basicPlan(base, request, budget, catalog, bold) {
     const want = wants(request); if (bold) want.add('modern');
@@ -482,7 +567,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     let pieces = loose.map(i => ({ ...i }));
     [['sofa', .55], ['rug', .25], ['lamp', .2], ['coffee table', .25], ['armchair', .4], ['desk', .4], ['plant', .1]].forEach(([type, share]) => {
       const old = pieces.find(i => i.type === type && !i.sku), extra = ['rug', 'lamp', 'plant'].includes(type);
-      if (!old && !extra) return;
+      if (!old && (!extra || (pieces.some(i => i.type === type) && !(type !== 'rug' && want.has(type === 'lamp' ? 'light' : type))))) return; // one rug is enough, and another lamp or plant only for someone who asks
       const c = pick(type, budget * share + 1, old); if (!c || (old && !match(c, want))) return;
       const n = asItem(c); if (old) { n.replaces = old.id; pieces = pieces.filter(i => i !== old); }
       left -= c.price; pieces.push(n); why[n.id] = old ? `Replaces the ${old.name.toLowerCase()} and suits the request` : `Adds a ${type} within budget`;
@@ -597,10 +682,10 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     if (next.sku && m) next.mine = { item: clone(m.item), at: !old.sku || m.at === stood(old) ? stood(next) : null }; return verdict(room, place(room, g, next));
   }
   // Undo and redo: what a room held before and after each step. Locks are not steps: they stay as they are now.
-  const holds = room => clone({ items: room.items, fittings: room.fittings || [] });
+  const holds = room => clone({ items: room.items, fittings: room.fittings || [], wall: room.wall, floor: room.floor });
   const restore = (room, was) => { const now = new Map(room.items.map(i => [i.id, i.locked])), r = { ...clone(room), ...clone(was) }; r.items.forEach(i => { if (now.has(i.id)) i.locked = now.get(i.id); }); return r; };
   function makeHistory(depth = 50) {
-    const done = [], undone = []; return { push(s) { done.push(s); if (done.length > depth) done.shift(); undone.length = 0; }, undo() { const s = done.pop() || null; if (s) undone.push(s); return s; }, redo() { const s = undone.pop() || null; if (s) done.push(s); return s; }, get canUndo() { return done.length > 0; }, get canRedo() { return undone.length > 0; }, get size() { return done.length; } };
+    const done = [], undone = []; return { push(s) { done.push(s); if (done.length > depth) done.shift(); undone.length = 0; }, undo() { const s = done.pop() || null; if (s) undone.push(s); return s; }, redo() { const s = undone.pop() || null; if (s) done.push(s); return s; }, peek: way => (way === 'undo' ? done : undone).at(-1) || null, get canUndo() { return done.length > 0; }, get canRedo() { return undone.length > 0; }, get size() { return done.length; } };
   }
   // Names as they read inside a sentence: "Wool rug, berry" is "wool rug", a TV stays a TV.
   const inWords = n => String(n).split(',')[0].replace(/[A-Za-z]+/g, w => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase()));
@@ -705,5 +790,5 @@ Reply with JSON only, in this shape:
     const mid = Math.max(left + w / 2, Math.min(right - w / 2, x)), above = Math.min(y, y0 + 26) - 16 - h, under = above < top;
     return { x: mid - w / 2, y: Math.max(top, Math.min(bottom - h, under ? y1 + 14 : above)), under, tip: Math.min(w - 22, Math.max(22, x - (mid - w / 2))) };
   }
-  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
+  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, mentions, limitIn, landChanges, takeAnswer, planChanges, planAnswer, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
 });

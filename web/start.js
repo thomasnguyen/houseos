@@ -135,8 +135,6 @@ export function createStart({ draw, show, house, view }) {
     told: () => (mode || going ? '' : notes.join(' ')), // what a scan had to say, until the next click
     stage(v, make) { tools = { make }; sets[at].view = v; open3d(tools); if (mode === 'step' || mode === 'load') dim(.4); },
     failed() { open3d(null); }, // no 3D here
-    // may the request go to the workbench? A scan that couldn't be kept isn't there.
-    handover() { return at !== 'mine' || saved; },
     dot: (theme, r) => (at !== 'mine' && Object.hasOwn(theme.dots, r.name) ? theme.dots[r.name] : theme.dot),
     tries() { const rs = C.roomsOf(house()).filter(C.furnishable), a = C.roomInText(house(), ''); if (!a) return []; const low = (r) => r.name.toLowerCase(), b = rs.find((r) => r !== a) || a; return [`Make the ${low(a)} cosier, under $1,500`, a.items.some((i) => i.type !== 'fixture') ? `Swap one piece in the ${low(a)} for something smaller` : `Furnish the ${low(a)} for two`, `Calmer colours in the ${low(b)}`]; },
   };
