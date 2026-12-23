@@ -1,0 +1,30 @@
+# buttons.m4a
+
+- **What:** `buttons.m4a`, the press and release sounds of the showroom's buttons. Nothing else we play is a recording.
+- **Source:** Button Sounds by Josh W. Comeau, https://buttons.joshwcomeau.com, https://github.com/joshwcomeau/button-sounds
+- **Licence:** MIT, reproduced below
+- **Downloaded:** 2026-11-26, as lossless 48 kHz WAV files, for another project of ours. The file here is the same one, copied unchanged.
+
+Changed from the originals: each take was cut to 0.35 s with a 12 ms fade, each sound's loudest press set to the same level, mixed to mono and
+packed into one file (AAC, 80 kbps, 44.1 kHz). It holds nine sounds: `hi75-soft`, `hi75-space`, `hi75-knob`, `guitar-toggle-on`,
+`guitar-toggle-off`, `camera-latch`, `popper-dice`, `popper-empty` and `uhk-medium`. HouseOS plays five: the first two, the two toggles and
+`uhk-medium` (the map is in `web/sound.js`).
+
+```
+MIT License
+
+Copyright (c) 2026-present Josh Comeau
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

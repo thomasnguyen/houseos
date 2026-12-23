@@ -52,7 +52,7 @@ export function makePhone({ PW, PH, PD, picture }) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float uOn, uSeen; uniform vec2 half2, size; varying vec2 vUv; float d(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
       void main(){ vec2 p = (vUv - .5) * size, m = vUv * (1. - vUv) * 4.; float in2 = smoothstep(0., .5, m.x) * smoothstep(0., .5, m.y), s = d(p + vec2(.0, .012), half2, .012), a = .82 * exp(-pow(max(s + .004, 0.) / .02, 2.) * 1.2), h = d(p, half2, .012);
-        vec3 glow = vec3(.3, .5, 1.) * (.055 + .16 * uSeen) * exp(-max(h, 0.) / .017) * uOn * .42; gl_FragColor = vec4(glow * in2, a * in2); }` })); aura.position.z = -PD; aura.renderOrder = 7.5;
+        vec3 glow = vec3(.3, .5, 1.) * (.05 + .1 * uSeen) * exp(-max(h, 0.) / .017) * uOn * .42; gl_FragColor = vec4(glow * in2, a * in2); }` })); aura.position.z = -PD; aura.renderOrder = 7.5;
   g.add(body, lid, screen, sheen, aura); g.userData = { uOn, uSeen, SW, SH, face }; return g;
 }
 
@@ -60,7 +60,8 @@ export function makePhone({ PW, PH, PD, picture }) {
 // Where a point of the room is in the window's light: a, b across and up the window (-1 to 1 is glass), s how far the light has come. All three are straight lines along a ray, so the ray's way through the light is found once and then walked
 const PANES = `uniform vec3 W, U, N, L; uniform vec2 half2; uniform float uK, uT, uDpr;
   vec3 at3(vec3 p){ float s = dot(p - W, N) / dot(L, N); vec3 q = p - L * s; return vec3(dot(q - W, U) / half2.x, (q.y - W.y) / half2.y, s); }
-  float panes(vec2 ab, float soft){ vec2 e = smoothstep(vec2(1. + soft), vec2(1. - soft), abs(ab)), m = smoothstep(vec2(.03), vec2(.05 + soft * .9), abs(ab)); return e.x * e.y * mix(1., m.x * m.y, .9); }`;
+  float panes(vec2 ab, float soft){ vec2 e = smoothstep(vec2(1. + soft), vec2(1. - soft), abs(ab)), m = smoothstep(vec2(.03), vec2(.05 + soft * .9), abs(ab)); return e.x * e.y * mix(1., m.x * m.y, .9); }
+  float beam(vec3 q){ float w = .035 + q.z * .02, up = smoothstep(-.92 - w, -.92 + w, q.y) * smoothstep(-.12 + w, -.12 - w, q.y); return up * (smoothstep(.1 - w, .1 + w, q.x) * smoothstep(.62 + w, .62 - w, q.x) + .3 * smoothstep(-.8 - w, -.8 + w, q.x) * smoothstep(-.35 + w, -.35 - w, q.x)) * exp(-q.z * .3); }`; // beam (19): what of it shows in the air. All of the window's light made a bank of fog behind the phone; this is one clear-edged blade from its lower half to the floor, and a faint second beside it
 // w: { p: [x, y, z] the middle of the window, u, n, half: [w, h], dir: the way the light goes }. Group coordinates, the floor at 0
 export function makeMoon({ w, haze, u: shared, rand }) {
   const g = new THREE.Group(), U = { W: { value: w.p }, U: { value: w.u }, N: { value: w.n }, L: { value: w.dir }, half2: { value: new THREE.Vector2(...w.half) }, uK: { value: 0 }, uT: shared.uT, uDpr: shared.uDpr, uHaze: { value: haze }, cam: { value: new THREE.Vector3() }, uSpot: { value: new THREE.Vector4(0, 0, 0, 1) } };
@@ -74,7 +75,7 @@ export function makeMoon({ w, haze, u: shared, rand }) {
       void main(){ vec3 d = vP - cam; float len = length(d); d /= len; vec3 a = at3(cam), b = at3(cam + d) - a; float t0 = .05, t1 = len;
         for (int k = 0; k < 2; k++) { float o = k == 0 ? a.x : a.y, e = k == 0 ? b.x : b.y, p = (-1.1 - o) / e, q = (1.1 - o) / e; t0 = max(t0, min(p, q)); t1 = min(t1, max(p, q)); } { float p = -a.z / b.z; if (b.z > 0.) t0 = max(t0, p); else t1 = min(t1, p); }
         if (t1 <= t0) discard; float j = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy / uDpr), vec2(.06711056, .00583715))) + floor(uT * 24.) * .618), dt = (t1 - t0) / 10., sum = 0.;
-        for (int k = 0; k < 10; k++) { float t = t0 + (float(k) + j) * dt; vec3 p = cam + d * t, q = a + b * t; float h = texture2D(uHaze, p.xz * .16 + vec2(p.y * .21 + uT * .012, p.y * -.13 - uT * .009)).r, h2 = texture2D(uHaze, p.zy * .45 + vec2(uT * -.02, uT * .013)).r; sum += panes(q.xy, .06 + q.z * .06) * (.2 + 2.2 * h * h) * (.55 + .9 * h2) * exp(-q.z * .3); }
+        for (int k = 0; k < 10; k++) { float t = t0 + (float(k) + j) * dt; vec3 p = cam + d * t, q = a + b * t; float h = texture2D(uHaze, p.xz * .16 + vec2(p.y * .21 + uT * .012, p.y * -.13 - uT * .009)).r, h2 = texture2D(uHaze, p.zy * .45 + vec2(uT * -.02, uT * .013)).r; sum += beam(q) * (.55 + .5 * h + .35 * h2); }
         gl_FragColor = vec4(vec3(.36, .56, 1.) * sum * dt * uK, 1.); }` })); shaft.renderOrder = 4.5; shaft.frustumCulled = false;
   // where it lands: the same panes on the floor, and beside them the light of the phone's own screen (uSpot: where, how strong, how wide)
   const land = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ ...add, uniforms: U,
@@ -83,10 +84,10 @@ export function makeMoon({ w, haze, u: shared, rand }) {
       gl_FragColor = vec4(vec3(.3, .48, 1.) * m * (.35 + .5 * h) * uK * 1.9 + vec3(.2, .36, 1.) * uSpot.z * exp(-s * s * 1.6), 1.); }` })); land.position.set(w.p.x, .006, w.p.z); land.renderOrder = 4;
   const aim = (r, s, camera) => { U.cam.value.setFromMatrixPosition(camera.matrixWorld); shaft.worldToLocal(U.cam.value); }; shaft.onBeforeRender = aim;
   // dust in it: it drifts, and is seen only where the light is
-  const n = 420, dp = [], dm = []; for (let k = 0; k < n; k++) { const x = rand() * 2 - 1, y = rand() * 2 - 1, s = rand() * reach(y); const p = corner(x * .9, y * .9, s); dp.push(p.x, p.y, p.z); dm.push(rand(), .0016 + .0105 * Math.pow(rand(), 5), rand(), 0); }
+  const n = 250, dp = [], dm = []; for (let k = 0; k < n; k++) { const r = rand(), x = r < .8 ? .12 + .6 * r : -.8 + 2.25 * (r - .8), y = -.92 + .8 * rand(), s = rand() * reach(y); const p = corner(x * .9, y * .9, s); dp.push(p.x, p.y, p.z); dm.push(rand(), .0016 + .0105 * Math.pow(rand(), 5), rand(), 0); }
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('aM', new THREE.Float32BufferAttribute(dm, 4));
   const dust = new THREE.Points(dg, new THREE.ShaderMaterial({ ...add, uniforms: { ...U, uPx: shared.uPx }, vertexShader: `${PANES} uniform float uPx; attribute vec4 aM; varying float vA; void main(){ float s = aM.x * 6.2832; vec3 p = position + vec3(sin(s + uT * .23), sin(s * 2.3 + uT * .31) * .6 - uT * .012, cos(s * 1.7 + uT * .19)) * .12; vec3 q = at3(p); vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
-      float z = -mv.z, coc = abs(1. / z - 1. / 3.6) * .016 * uPx, px = aM.y * uPx / z, least = 1.05 * uDpr, big = max(px, least) + coc; gl_PointSize = min(big, 26. * uDpr); vA = panes(q.xy, .1) * step(0., q.z) * step(0., p.y) * uK * (.35 + .65 * pow(.5 + .5 * sin(s * 5. + uT * (.8 + aM.z)), 2.)) * pow(max(px, least) / big, 1.5) * 17. * min(1., px / least + .25); }`,
+      float z = -mv.z, coc = abs(1. / z - 1. / 3.6) * .016 * uPx, px = aM.y * uPx / z, least = 1.05 * uDpr, big = max(px, least) + coc; gl_PointSize = min(big, 26. * uDpr); vA = min(1., 1.6 * beam(q)) * step(0., q.z) * step(0., p.y) * uK * (.35 + .65 * pow(.5 + .5 * sin(s * 5. + uT * (.8 + aM.z)), 2.)) * pow(max(px, least) / big, 1.5) * 17. * min(1., px / least + .25); }`,
     fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - .5); if (d > .5 || vA < .002) discard; gl_FragColor = vec4(vec3(.62, .78, 1.) * exp(-d * d * 14.) * smoothstep(.5, .35, d) * vA, 1.); }' })); dust.frustumCulled = false; dust.renderOrder = 6;
   g.add(shaft, land, dust); g.userData = { U, level: (k) => { U.uK.value = k; g.visible = k > .002 || U.uSpot.value.z > .002; shaft.visible = dust.visible = k > .002; } }; return g;
 }

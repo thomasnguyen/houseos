@@ -155,12 +155,13 @@ export function createFilm(v, { say = () => {}, tags = null, inset = () => ({ le
     jn += n + 1;
     for (let k = 0; k < n; k++) for (let f = 0; f < 4; f++) { const a0 = base + k * 4 + f, a1 = base + k * 4 + (f + 1) % 4, b0 = a0 + 4, b1 = a1 + 4; bi.push(a0, a1, b1, a0, b1, b0); }
   };
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), W = .0085, tags3 = [], longest = farWalls.reduce((a, c) => (c.e.len > a.e.len ? c : a)).e;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), W = .0085, tags3 = [], mark = { lines: [], boxes: [] }, longest = farWalls.reduce((a, c) => (c.e.len > a.e.len ? c : a)).e;
   for (const { e, k } of farWalls) { // each far wall: its foot, its top, its two ends, and a frame round every window and opening
     const at = (q, y) => V(e.a[0] + e.u[0] * q, y, e.a[1] + e.u[1] * q), tq = (q, y) => when(e.a[0] + e.u[0] * q, y, e.a[1] + e.u[1] * q) + 170, flip = tq(0, 0) > tq(e.len, 0), a = flip ? e.len : 0, c = flip ? 0 : e.len, gone = T.walls + 80, H = room.height;
     beam(at(a, .012), at(c, .012), W, tq(a, 0), tq(c, 0), at(a, 0), T.snap, gone, .045); beam(at(a, H), at(c, H), W, tq(a, H), tq(c, H), at(a, 0), T.snap, gone, .06);
+    mark.lines.push([tq(a, 0), Math.abs(tq(c, 0) - tq(a, 0))], [tq(a, H), Math.abs(tq(c, H) - tq(a, H))]);
     for (const q of [0, e.len]) beam(at(q, 0), at(q, H), W, tq(q, 0), tq(q, 0) + 260, at(q, 0), T.snap, gone, .035);
-    for (const o of room.openings.filter((o) => o.edge === k)) { const y0 = o.y || 0, y1 = y0 + o.h, q0 = flip ? o.start + o.width : o.start, q1 = flip ? o.start : o.start + o.width, t = tq((q0 + q1) / 2, y0) + 120;
+    for (const o of room.openings.filter((o) => o.edge === k)) { const y0 = o.y || 0, y1 = y0 + o.h, q0 = flip ? o.start + o.width : o.start, q1 = flip ? o.start : o.start + o.width, t = tq((q0 + q1) / 2, y0) + 120; mark.lines.push([t, y0 > .05 ? 600 : 440]);
       beam(at(q0, y0), at(q0, y1), W * .8, t, t + 140, at(q0, y0), T.snap, gone, .02); beam(at(q0, y1), at(q1, y1), W * .8, t + 140, t + 300, at(q0, y0), T.snap, gone, .02); beam(at(q1, y1), at(q1, y0), W * .8, t + 300, t + 440, at(q0, y0), T.snap, gone, .02); if (y0 > .05) beam(at(q1, y0), at(q0, y0), W * .8, t + 440, t + 600, at(q0, y0), T.snap, gone, .02);
       if (o.type === 'window' && e !== longest) tags3[1] ??= { kind: 'window', at: at((q0 + q1) / 2, y1 + .14), text: `Window · ${o.width.toFixed(2)} × ${o.h.toFixed(2)} m` }; }
     if (e === longest) tags3[0] = { kind: 'wall', at: at(e.len * .42, H + .16), text: `Wall · ${e.len.toFixed(2)} × ${H.toFixed(2)} m` };
@@ -169,7 +170,7 @@ export function createFilm(v, { say = () => {}, tags = null, inset = () => ({ le
     if (['rug', 'tv'].includes(p.userData.item.type) || p.userData.item.sku) continue; const i = p.userData.item, // the file's own furniture: RoomPlan names sofas, chairs, tables and storage, not lamps or plants, and what the showroom added was never scanned
       y0 = (p.userData.lift || 0), h = Math.max(.02, i.h), c = Math.cos(i.rot || 0), s = Math.sin(i.rot || 0), at = (lx, lz, y) => V(i.x + lx * c + lz * s, y, i.z - lx * s + lz * c);
     const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [sx * i.w / 2, sz * i.d / 2]), k0 = cs.map(([lx, lz]) => at(lx, lz, 0)).reduce((best, q, n, l) => (q.distanceTo(P) < l[best].distanceTo(P) ? n : best), 0), ring = [0, 1, 2, 3].map((n) => cs[(k0 + n) % 4]);
-    const t0 = when(i.x, 0, i.z) + 240, centre = at(0, 0, y0 + h / 2), gone = (dropAt.get(p) ?? T.things) + 160, w = W * .7, closed = t0 + 780;
+    const t0 = when(i.x, 0, i.z) + 240, centre = at(0, 0, y0 + h / 2), gone = (dropAt.get(p) ?? T.things) + 160, w = W * .7, closed = t0 + 780; mark.boxes.push([closed, i.w * i.d * h, clamp((A0 - azOf(i.x, i.z)) / (A0 - A1)) * 2 - 1]);
     ring.forEach((q, n) => { const r = ring[(n + 1) % 4]; beam(at(q[0], q[1], y0 + .012), at(r[0], r[1], y0 + .012), w, t0 + n * 90, t0 + (n + 1) * 90, centre, closed, gone); });
     ring.forEach((q) => beam(at(q[0], q[1], y0), at(q[0], q[1], y0 + h), w, t0 + 360, t0 + 520, centre, closed, gone)); ring.forEach((q, n) => { const r = ring[(n + 1) % 4]; beam(at(q[0], q[1], y0 + h), at(r[0], r[1], y0 + h), w, t0 + 520 + n * 65, t0 + 520 + (n + 1) * 65, centre, closed, gone); });
     if (i.type === 'sofa') tags3[2] = ({ kind: 'piece', at: at(0, 0, y0 + h + .16), text: `${i.name || 'Sofa'} · ${i.w.toFixed(2)} × ${i.d.toFixed(2)} m` });
@@ -219,8 +220,8 @@ export function createFilm(v, { say = () => {}, tags = null, inset = () => ({ le
   const ink = new THREE.MeshBasicMaterial({ color: new THREE.Color(INK).multiplyScalar(1.5), transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const dist = (r) => Math.hypot(r.centre[0] - R.centre[0], r.centre[1] - R.centre[1]) + (all.find((o) => o.r === r).f === F ? 0 : 6), byNear = all.map((o) => o.r).sort((a, c) => dist(a) - dist(c));
   const lines = byNear.map((r) => { const m = outline(r.room.poly, ink); all.find((o) => o.r === r).f.group.add(m); return m; });
-  const above = (r) => floors.indexOf(all.find((o) => o.r === r).f) - floors.indexOf(F); let nHere = 0, nUp = 0;
-  byNear.forEach((r, n) => { const line = lines[n], c = r.centre, at = above(r) > 0 ? T.upper + 140 + nUp++ * T.upperGap : T.line + nHere++ * T.lineGap;
+  const above = (r) => floors.indexOf(all.find((o) => o.r === r).f) - floors.indexOf(F); const roomAt = []; let nHere = 0, nUp = 0;
+  byNear.forEach((r, n) => { const line = lines[n], c = r.centre, at = above(r) > 0 ? T.upper + 140 + nUp++ * T.upperGap : T.line + nHere++ * T.lineGap; roomAt.push(at);
     add(at, T.lineMs, E.lin, (u) => { line.visible = u > 0; line.geometry.setDrawRange(0, Math.floor(u * line.userData.count / 6) * 6); });
     add(at + T.lineMs - 60, T.floorMs, E.glide, (u) => { r.mesh.visible = u > 0; r.mesh.scale.set(Math.max(.001, u), 1, Math.max(.001, u)); r.mesh.position.set(c[0] * (1 - u), 0, c[1] * (1 - u)); }); });
   floors.forEach((f, k) => add(T.walls + k * T.wallsStep, T.wallsMs, E.pop, (u) => { for (const m of [f.wallMesh, f.glassMesh]) { m.visible = u > 0; m.scale.y = Math.max(.001, u); } }));
@@ -278,7 +279,7 @@ export function createFilm(v, { say = () => {}, tags = null, inset = () => ({ le
 
   // ---------- the clock ----------
   let clock = 0, over = false, dead = false, held = null, said = '', drawable = true, litWas = -1;
-  const caption = (t) => (t < T.sweep ? 'Hold up your phone' : t < T.snap ? 'The phone measures as it turns' : t < T.pull ? 'Walls, windows and every piece, in metres' : t < T.walls ? 'Room by room, the whole house' : t < T.things ? 'The walls go up' : t < T.dark ? 'The furniture moves in' : 'Lights on');
+  const caption = (t) => (t < T.sweep ? 'Hold up your iPhone' : t < T.snap ? 'LiDAR measures as it turns' : t < T.pull ? 'Walls, windows and every piece, in metres' : t < T.walls ? 'Room by room, the whole house' : t < T.things ? 'The walls go up' : t < T.dark ? 'The furniture moves in' : 'Lights on');
   const beat = (t) => (t < T.snap ? 0 : t < T.pull ? 1 : t < T.dark ? 2 : 3);
   function at(t) {
     clock = t = clamp(t, 0, T.end); if (t < T.dark + 60) v.renderer.shadowMap.needsUpdate = true;
@@ -302,6 +303,8 @@ export function createFilm(v, { say = () => {}, tags = null, inset = () => ({ le
   }
   const api = {
     T, at, end, rest: toRest, wake, get time() { return clock; }, get over() { return over; }, beat, caption,
+    // 19: when each thing happens, for the sound (foley.js): the dots found, in order, the lines, the boxes closing, rooms, floors, pieces and lamps
+    marks: () => ({ T, dots: Float32Array.from({ length: par.length / 4 }, (_, k) => par[k * 4] * 1000).sort(), ...mark, tags: T.tags, rooms: roomAt.sort((a, c) => a - c), slabs: floors.slice(floors.indexOf(F) + 1).map((_, k) => T.upper + k * 160), things: dropList.map(({ p }) => { const i = p.userData.item; return [dropAt.get(p), i.w * i.d * i.h || .05]; }), lamps: [...glow.map((_, n) => T.lights + n * T.lampGap), lastAt] }),
     counts: { dots: pos.length / 3, beamTris: bi.length / 3, pieces: pieces.length, rooms: all.length },
     // every buffer and shader goes to the graphics card before the first frame, as build.js does
     warm() { at(T.sweep + T.sweepMs * .6); v.liveOnce(); at(T.things + 300); v.liveOnce(); at(T.end - 900); v.liveOnce(); at(0); v.liveOnce(); const gl = v.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); },

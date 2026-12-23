@@ -13,9 +13,13 @@ let house = null, view = null, catalog = [], theme = { dots: {}, dot: '#ffb456' 
 const hands = () => view && view.arranger; // each house's view has an arranger of its own: what is selected, tried and undoable there
 // what a room's list shows: its pieces, then the lights that belong to it. The laptops are dressing and are not listed. A ceiling light we put in a scan is listed and not counted.
 const listed = (r) => [...r.items, ...r.fittings.filter((f) => f.kind !== 'laptop')], tally = (r) => { const all = listed(r), n = all.filter((i) => i.added).length; return count(all.length - n, 'piece') + (n ? ` · ${n} added` : ''); };
+// 19: the sound comes after the house and nothing waits for it (docs/design/19-sound.md). On from the first tap or key; the button beside the name says so, turns it off, and is remembered
+let sound = null, coming = null; const cue = (...a) => { sound?.cue(...a); }, bell = $('#sound'); try { if (localStorage.getItem('houseos-sound') === 'off') bell.setAttribute('aria-pressed', 'false'); } catch {}
+const PRESS = (b) => { if (b.getAttribute('aria-disabled') === 'true') return null; const d = b.dataset, open = b.getAttribute('aria-expanded'), on = b.getAttribute('aria-pressed'); return b.id === 'orb' ? 'lamp' : b.matches('.x, .done') ? 'close' : open || d.do === 'slot' || b.hasAttribute('aria-haspopup') ? ((open ?? String(dock.sheetOpen)) === 'true' ? 'close' : 'open') : on ? (on === 'true' ? 'toggleOff' : 'toggleOn') : 'tap'; }; // which control is which recording
+const hear = () => (coming ??= import('./sound.js').then((kit) => { sound = window.__sound = kit.createSound({ button: bell, file: 'sound/buttons.m4a', press: PRESS }); bell.onclick = null; return sound; }).catch((e) => { console.warn(e); coming = null; })); bell.onclick = () => hear().then((s) => s?.toggle());
 const start = createStart({ draw: (calm) => house && draw(calm), show: (h, v) => { hands()?.leave(); house = h; view = v; }, house: () => house, view: () => view });
 const dock = createDock({ start, view: () => view, draw: () => draw(), quiet: () => house && quiet(), lamp: () => lamp, money, esc, count, area, listed, tally });
-const lamp = createLamp({ start, dock, at: () => at(), draw: (calm) => house && draw(calm), view: () => view, hands, catalog: () => catalog, money, esc, count });
+const lamp = createLamp({ cue, start, dock, at: () => at(), draw: (calm) => house && draw(calm), view: () => view, hands, catalog: () => catalog, money, esc, count });
 // what is in view, once, for everything that draws it
 function at() {
   const f = view ? view.focus : { level: 'house', floor: null, room: null }, floor = f.floor == null ? null : house.floors[f.floor], room = floor && f.room ? floor.rooms.find((r) => r.id === f.room) : null, id = hands()?.selected;
@@ -70,7 +74,7 @@ try {
     const make = (house, canvas, labelLayer) => { // one house, one view, one canvas: start.js makes a second for an opened scan
     const v = kit.createHouseView({ canvas, labelLayer, theme, house, catalog, shapes, inset });
     v.onFocus = (f, starting) => { view = v; if (starting) { lamp.travel(f, true); v.arranger.leave(); draw(true); } else lamp.travel(f, false); }; v.onDraw = () => { if (v === view) dock.place(); }; v.onPick = (room, k) => (start.busy ? null : v.focus.level === 'house' ? v.focusFloor(k) : v.focusRoom(room.id));
-    v.arranger = arrange.createArranger({ view: v, house, catalog, look: theme.piece, draw, dock, set, money, esc }); Object.assign(v.arranger.ask, lamp.ears); return v; }, v = make(house, $('#c'), $('#tags'));
+    v.arranger = arrange.createArranger({ view: v, house, catalog, look: theme.piece, draw, dock, set, money, esc, cue }); Object.assign(v.arranger.ask, lamp.ears); return v; }, v = make(house, $('#c'), $('#tags'));
     // the opening plays on the first look only; ?open=1500 plays it anyway, that many milliseconds late, so a film can catch the dark house
     const first = once('sessionStorage', 'showroom-opened') || start.own;
     await v.start({ open: (first && !handed) || q.has('open'), wait: 200 + (Number(q.get('open')) || 0) }); view = v; clearTimeout(late); $('#wait').hidden = true; draw(); dock.arrive();
@@ -79,3 +83,4 @@ try {
     if (view.focus.level === 'house' && !start.busy && once('localStorage', 'showroom-turned')) { turn = true; quiet(); $('#c').addEventListener('pointerdown', () => { turn = false; quiet(); }, { once: true }); }
   } catch (e) { console.warn(e); clearTimeout(late); view = null; start.failed(); plain('<p>This browser can’t draw the 3D house. The plan view still works.</p><a class="btn main" href="workbench.html">Open the plan view</a>'); }
 } catch (e) { console.warn(e); clearTimeout(late); start.failed(); plain('<p>The showroom didn’t load. Check the connection and reload.</p><button class="btn main" id="again">Reload</button>'); }
+setTimeout(hear, 200); // the house is up, or it is not coming: now the sound

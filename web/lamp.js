@@ -37,7 +37,7 @@ function mark() {
 }
 
 // draw(calm): home.js draws the page. at(): what is in view. view(), hands(): the house in view, and arrange.js for it
-export function createLamp({ start, dock, at, draw, view, hands, catalog, money, esc, count }) {
+export function createLamp({ cue = () => {}, start, dock, at, draw, view, hands, catalog, money, esc, count }) {
   const orb = $('#orb'), dockEl = $('#dock'), line = $('#lampline'), say = $('#say'), go = $('#go'), stopEl = $('#stop'), run = $('#lrun'), onward = $('#lmore'), scope = $('#scope'), alt = $('#lalt'), box = $('#lbox'), sec = $('#lsec'), card = $('#anscard'), bodyEl = $('#ans-body'); orb.innerHTML = mark(); const ring = $('#clock');
   let state = 'rest', scoped = '', chosen = null, told = '', kept = null, req = null, waiting = null, answer = null, lit = null, kb = 0;
   // state: rest | ask | working | ready | landing | answered | fail. chosen: a room tapped under "Which room?". told: what the line says until the words change.
@@ -96,7 +96,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   function label() { orb.setAttribute('aria-label', state === 'working' ? 'Ask: working. Show what was asked' : waiting ? `Ask: the ${low(waiting.room)} is ready` : name(at().house ? aim() : {})); }
   const uncover = () => { const over = dock.sheetOpen && dock.kind !== 'answer'; if (over) dock.toggle(false); return over; }; // under 1024 the list and the things that fit lie where the line opens: one sheet at a time, and the one asked for last
   function open() {
-    if (state !== 'rest' || start.busy || !view() || view().held) return; uncover(); if (waiting) return ready(); health(); mode('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
+    if (state !== 'rest' || start.busy || !view() || view().held) return; uncover(); if (waiting) return ready(); health(); mode('ask'); cue('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
   }
   function close(back) { if (state === 'rest' || state === 'working' || state === 'landing') return; if (state === 'answered') return dismiss(back); mode('rest'); chosen = null; if (back) rest(); draw(true); } // the words stay for the next time
   const rest = () => { orb.classList.add('soft'); orb.focus({ preventScroll: true }); }; // the focus comes back to the lamp, and shows once the keyboard is used
@@ -118,7 +118,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
       const got = await fetchAnswer(me); if (req !== me) return; clearInterval(me.timer); if (got.fail) return fail(me, got.fail, got.why); plan = !!got.plan; me.ans = got.ans;
     } else if (away) V.focusRoom(r.id);
     if (plan) { me.by = true; me.ans = C.planAnswer(r, me.text, catalog(), me.selected); mode('landing'); render(); opening(me); draw(true); }
-    if (V.focus.room === r.id) show(me); else { waiting = me; req = null; H.hold(r.id, false); V.glow(r.id, 1, 220); ready(); }
+    if (V.focus.room === r.id) show(me); else { waiting = me; req = null; H.hold(r.id, false); V.glow(r.id, 1, 220); ready(); cue('ready'); }
   }
   async function fetchAnswer(me) {
     const { room: r, house } = me; if (!(await health()).ai) return { plan: true }; if (req !== me) return {};
@@ -136,7 +136,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   function over(me) { clearInterval(me.timer); me.ctl.abort(); if (req === me) req = null; if (waiting === me) waiting = null; me.H.hold(null); } // nothing of it is left: the room can be touched again
   function stop() { const me = req; if (!me || state !== 'working') return; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('ask'); told = '<p class="lnote" role="status"><b>Stopped.</b> Nothing has changed.</p>'; render(); grow(); say.focus({ preventScroll: true }); draw(true); }
   function fail(me, code, why) {
-    const [head, words] = FAILS[code], rest = code === 'timeout' && performance.now() - me.t0 > (LIMIT - 1) * 1000 ? words.replace('in time', `in ${LIMIT} seconds`) : words; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('fail'); render(); grow();
+    const [head, words] = FAILS[code], rest = code === 'timeout' && performance.now() - me.t0 > (LIMIT - 1) * 1000 ? words.replace('in time', `in ${LIMIT} seconds`) : words; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('fail'); cue('no'); render(); grow();
     set(run, `<p class="lnote" role="alert"><span class="no">${esc(head)}</span> ${code === 'bad_request' && why ? esc(String(why).replace(/\s+/g, ' ').trim().slice(0, 160).replace(/([^.!?])$/, '$1.')) + ' ' : ''}${esc(rest)}</p><button class="btn alt" data-lamp="plan">Use the built-in planner</button>`); tall(); say.focus({ preventScroll: true }); draw(true);
   }
   function ready() { // the answer came while the visitor was somewhere else: nothing lands unseen
@@ -150,16 +150,16 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   function opening(me) { const n = all(me); sec.textContent = `0 of ${n}`; note('<b>Changing the room.</b> One piece at a time.'); caption(`<p><b>${count(n, 'change')}</b>${me.ans.changes.some((c) => c.kind === 'swap') ? 'The old piece goes, the new one lands, and the lamps come back up last.' : 'One at a time, and the lamps come back up last.'}</p>`); }
   async function show(me) { // the visitor is in the room, or on the way into it
     req = me; waiting = null; const { V, H, room: r, ans } = me, n = all(me); H.drop(); H.hold(r.id, true); answer = { room: r, request: me.text, ans, by: me.by, V, H, upTo: 0, fresh: -1 };
-    if (!n) { while (!V.resting()) await tick(30); if (req !== me) return; over(me); V.glow(r.id, 1, 600); answer.sheet = true; mode('rest'); draw(); focus(); return; }
+    if (!n) { while (!V.resting()) await tick(30); if (req !== me) return; over(me); V.glow(r.id, 1, 600); answer.sheet = true; mode('rest'); cue('ready'); draw(); focus(); return; }
     mode('landing'); render(); opening(me); draw(); while (V.moving()) await tick(30); if (req !== me) return; V.glow(r.id, .42, 500);
     const every = new Map(ans.changes.filter((c) => c.to && c.to.id).map((c) => [c.to.id, c.to])); for (const i of ans.room.items) every.set(i.id, i); // also a piece that comes and goes again
     try { await Promise.all([V.prepare(r.id, { ...ans.room, items: [...every.values()] }, pairs(ans.changes)), still ? 0 : tick(900)]); } catch (e) { console.warn(e); if (req === me) { answer = null; fail(me, 'load'); } return; } if (req !== me) return; me.in = true;
     if (me.cam && !still) await home(V, me.cam); if (req !== me) return;
     const steps = [...new Set(ans.changes.map((c) => c.step))], gap = steps.length > 5 ? Math.max(760, Math.min(1000, 8000 / steps.length)) : 1400;
     if (still) land(me, ans.changes); else for (const s of steps) { const cs = ans.changes.filter((c) => c.step === s), c = cs[0]; answer.fresh = answer.upTo; answer.upTo += cs.length; land(me, cs); sec.textContent = `${answer.upTo} of ${n}`; caption(`${pic(c)}<p><b>${esc(c.name.split(',')[0])}</b>${esc(c.reason)}</p>${price(c.price)}`); draw(true); await tick(gap); if (req !== me) return; }
-    answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; done(me); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
+    answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; done(me); cue('done', null, still ? .35 : 0); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
   }
-  function land(me, cs, now = false) { const { V, room: r } = me; V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, cs))); me.landed = (me.landed || 0) + cs.length; V.become(r.id, pairs(cs), { now }); }
+  function land(me, cs, now = false) { const { V, room: r } = me; V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, cs))); me.landed = (me.landed || 0) + cs.length; V.become(r.id, pairs(cs), { now }); if (!now) cue('change', cs[0]); }
   function done(me) { const { H, room: r, ans } = me; if (answer) answer.upTo = all(me); const step = H.whole({ room: r.id, before: me.before, after: C.holds(r), pairs: pairs(ans.changes) }); if (answer) { answer.step = step; answer.kept = keeps(); } over(me); }
   function finish() { // the visitor leaves while it lands: the rest of it at once. If its models are not in yet, it waits
     const me = req; if (!me.in) { req = null; answer = null; waiting = me; me.H.hold(me.room.id, false); mode('ready'); ready(); return; } const rest = me.ans.changes.slice(me.landed || 0); if (rest.length) land(me, rest, true); done(me); answer = null; mode('rest');

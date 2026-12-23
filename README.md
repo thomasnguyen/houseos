@@ -58,6 +58,7 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `tools/make-models.mjs` | Builds the furniture and fixture models and the catalog |
 | `web/index.html`, `web/home.js` | The showroom: the sample house, its floors and rooms |
 | `web/landing.html`, `web/landing/` | The landing page: its film of a scan (`film.js`), the light in it (`light.js`), how it behaves (`page.js`), its pictures, clips, the textures the film is lit with (`tex/`) and the sample house's models in one file |
+| `web/sound.js`, `web/sound/`, `web/landing/foley.js` | The sound: the engine, the showroom's cues and the button, the recorded buttons (MIT, `THIRD-PARTY-NOTICES.md`), and the landing film's |
 | `web/dock.js` | What floats over the house: the dock, the rooms as chips, the card at the right, and where the bar on a picked piece goes |
 | `web/start.js`, `web/build.js` | Opening a scan, switching between the sample house and yours, and the house building itself |
 | `web/house.js`, `web/theme.js` | The night-time 3D house, and every colour, light and timing in it |
@@ -71,6 +72,8 @@ Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shel
 | `tools/try-ai.mjs` | Tries models on 12 requests, writes `docs/ai-results.md` |
 | `tools/make-landing.mjs` | Makes the landing page's stills, clips, share picture and packed models, and times and films it |
 | `tools/play-landing.mjs` | Plays the landing page: loading, the film, the scroll bar, the clips, the stills, the way into the showroom, a plain file server |
+| `tools/play-sound.mjs` | Listens to both pages: nothing before a tap, each cue once, muted and hidden are silent |
+| `tools/make-sound.mjs` | Renders every cue and the landing film to WAV in `docs/design/sound/` and measures them |
 | `tools/make-public.mjs` | Makes the copy to put on a plain file server: `web/` and three.js's three files, with the share picture's full address. Uploads nothing |
 | `ios/` | LiDAR scanner |
 | `tools/play-dock.mjs` | Plays the interface: sheets, floors, the menu, a refused swap, a scan's build, the page with no 3D |

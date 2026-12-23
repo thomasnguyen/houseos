@@ -7,12 +7,12 @@ const REST = () => innerWidth < 720 ? 'Drag to turn it, or tap a room to go in.'
 const say = (t) => { if (now.dataset.t === t) return; now.dataset.t = t; const s = document.createElement('span'); s.textContent = t; s.className = 'in'; now.replaceChildren(s); };
 
 // ---------- the still: what shows first, and all that shows for reduced motion, a slow line, no WebGL, or a failure ----------
-const pic = $('#still'), strip = $('#reel'), note = document.querySelector('.reel .note'), NOTE = note.dataset.live;
+const pic = $('#still'), strip = $('#reel'), note = document.querySelector('.reel .note');
 function still(why) {
   track(false); strip.classList.add('on'); stage.classList.remove('live', 'playing', 'loading', 'scan'); stage.style.removeProperty('--lit'); stage.style.removeProperty('--away'); stage.classList.add('rest', 'plain'); soon(); canvas.hidden = true; pic.hidden = false; $('#beats').hidden = true; lay();
-  const ask = why === 'calm' || why === 'light'; note.textContent = why === 'light' ? 'A picture of our sample house. The film draws it live and loads about 5 MB.' : 'A picture of our sample house, as the showroom draws it.';
+  const ask = why === 'calm' || why === 'light'; note.hidden = false; note.textContent = why === 'light' ? 'A picture of our sample house. The film draws it live and loads about 5 MB.' : 'A picture of our sample house, as the showroom draws it.';
   say('A sample house, lit by its own lamps'); pp.hidden = !ask; strip.classList.toggle('flat', pp.hidden);
-  if (ask) { pp.setAttribute('aria-label', 'Play the film'); stage.classList.remove('rest'); pp.onclick = () => { pp.onclick = null; canvas.hidden = false; $('#beats').hidden = false; note.textContent = NOTE; begin(true); }; }
+  if (ask) { pp.setAttribute('aria-label', 'Play the film'); stage.classList.remove('rest'); pp.onclick = () => { pp.onclick = null; canvas.hidden = false; $('#beats').hidden = false; note.hidden = true; begin(true); }; }
 }
 const webgl = () => { try { const c = document.createElement('canvas'); const gl = window.WebGL2RenderingContext && c.getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl; } catch { return false; } };
 
@@ -20,7 +20,7 @@ const webgl = () => { try { const c = document.createElement('canvas'); const gl
 const soon = () => { for (const i of document.querySelectorAll('img[loading=lazy]')) i.loading = 'eager'; };
 
 // ---------- the film ----------
-let view = null, film = null, kit = null, playing = false, seen = true, near = true, wanted = true, THREE = null;
+let sound = null, score = null, view = null, film = null, kit = null, playing = false, seen = true, near = true, wanted = true, THREE = null;
 // the part of the stage the words leave free: the house is framed in it, and the film is centred on it
 const alone = q.has('alone'); if (alone) stage.classList.add('alone'); // ?alone: the stage with no words on it, for the tool that makes the stills
 // 17: where the showroom keeps the house, and a room: what dock.js's inset() returns for a window at least 620 tall. Read off the dock; tools/play-landing.mjs holds the two houses together, to the pixel
@@ -32,7 +32,7 @@ const lay = () => { stage.style.setProperty('--sayh', $('#say').offsetHeight + '
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 const BEATS = () => [0, film.T.snap, film.T.pull, film.T.dark, film.T.end];
 function tick() { // the four hairlines fill as the film goes
-  if (!film) return; const t = film.over ? film.T.end : film.time, B = BEATS(); beats.forEach((b, k) => { const u = Math.min(1, Math.max(0, (t - B[k]) / (B[k + 1] - B[k]))); b.style.setProperty('--u', u.toFixed(4)); b.setAttribute('aria-current', String(t >= B[k] && (t < B[k + 1] || k === 3))); });
+  if (!film) return; const t = film.over ? film.T.end : film.time, B = BEATS(); if (score || sound?.engine) (score ??= window.__score = sound.score(film.marks(), () => sound.engine, sound.wake)).at(t); beats.forEach((b, k) => { const u = Math.min(1, Math.max(0, (t - B[k]) / (B[k + 1] - B[k]))); b.style.setProperty('--u', u.toFixed(4)); b.setAttribute('aria-current', String(t >= B[k] && (t < B[k + 1] || k === 3))); });
 }
 function state() { stage.classList.toggle('playing', playing || !!chase); stage.classList.toggle('rest', !!film?.over && !chase); pp.setAttribute('aria-label', film?.over ? 'Play the film again' : playing ? 'Pause the film' : 'Play the film'); }
 const rested = () => { film.rest(); tick(); say(REST()); warm(); view.onPick = (room) => leave('./?focus=room:' + encodeURIComponent(room.name), room); state(); slow(); }; // 17: the film rests and is kept: the scroll bar, or the button, takes it up again
@@ -129,12 +129,12 @@ const night = (ms = 200) => cut.animate([{ opacity: 1 }], { duration: ms, easing
 const nearTo = (t, from) => { const T = film.T; pace = t >= T.dark ? LAMPS : FWD; return t >= T.dark ? T.lights - 60 : Math.max(0, Math.min(T.end, t + (t > from ? -450 : 450))); }; // where the film goes on after a cut: a little before the place the hand has reached, or as the lamps come on
 const past = () => { if (side === 'scan' && p > D1) { rested(); chapter(6); } view.hush(); }; // the page went right past: the house is lit when it comes back, and nothing is drawn for nobody
 async function leap() { // 18: the hand is seconds away: a cut, on the same side
-  cutting = true; view.onPick = null; await night(170); cutting = false; const want = map(p); if (want.side !== side) return cross(want.side);
+  cutting = true; score?.cut(); view.onPick = null; await night(170); cutting = false; const want = map(p); if (want.side !== side) return cross(want.side);
   const to = nearTo(want.t, film.time); film.seek(to); say(film.caption(to)); chapter(CARD(to)); state(); tick(); dawn();
   if (!near) return past(); last = performance.now(); chase ||= requestAnimationFrame(step);
 }
 async function cross(to) { // the cut: night covers the picture, the film is put where the other side starts, night lifts
-  if (cutting) return; cutting = true; wanted = false; if (playing) { film.pause(); playing = false; } view.onPick = null; wasOver = true;
+  if (cutting) return; cutting = true; score?.cut(); wanted = false; if (playing) { film.pause(); playing = false; } view.onPick = null; wasOver = true;
   if (!calm && near) await night();
   side = to; stage.classList.toggle('scan', to === 'scan'); { const w = map(p); pace = FWD; film.seek(to !== 'scan' ? film.T.dark - 150 : w.side === to && w.t > FAR ? nearTo(w.t, 0) : 0); } lay(); if (innerWidth < 1024) film.refit(); /* the two sides leave the house different room */ chapter(to === 'scan' ? CARD(film.time) : -1); state(); tick(); say(film.caption(film.time));
   dawn(); cutting = false; if (!near) return past();
@@ -155,7 +155,7 @@ document.querySelector('.more')?.addEventListener('click', (e) => { if (!documen
 // showroom opens as it always does. The same when it will open another house. From further down the page, with less motion, or when the stage does not fill the window, a link is a link.
 const FRAME = 'houseos:handoff', ours = () => { try { return localStorage.getItem('house-in-view') !== 'mine'; } catch { return true; } }; // 18: a visitor whose showroom holds their own scan (start.js, SEEN) is not handed a picture of the sample house
 async function leave(href, room) {
-  if (leaving) return; const go = () => { location.href = href; }, b = stage.getBoundingClientRect(); if (!film || !seen || calm || document.hidden) return go(); const root = document.documentElement;
+  if (leaving) return; score?.cut(); const go = () => { location.href = href; }, b = stage.getBoundingClientRect(); if (!film || !seen || calm || document.hidden) return go(); const root = document.documentElement;
   if (!ours() || !film.over || cutting || Math.abs(b.top) > 1 || Math.abs(b.height - innerHeight) > 1) { leaving = {}; film.pause(); playing = false; root.classList.add('leaving'); await cut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}); return go(); }
   leaving = { room }; view.onPick = null; view.hint(null); $('#hint').classList.remove('on'); root.classList.add('leaving'); if (room) view.focusRoom(room.id); else view.focusHouse(620);
   const t0 = performance.now(); await new Promise((ok) => { const f = () => (view.resting() || performance.now() - t0 > 2500 ? ok() : requestAnimationFrame(f)); requestAnimationFrame(f); }); // the travel, then the walls that follow it
@@ -199,6 +199,12 @@ let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = s
   new IntersectionObserver((all) => { const e = all.at(-1); if (e.isIntersecting && e.intersectionRatio > .5 && !started) { started = true; auto = true; show(0); } else if (!e.isIntersecting && vid) { vid.pause(); auto = false; } }, { threshold: [0, .5] }).observe(screen);
 }
 
+// ---------- 19: sound (docs/design/19-sound.md) ----------
+// Asked for once the page is up and never waited for. Off until the button is pressed: a film that plays by itself should not talk by itself. The film's sound is told where the film is in tick()
+const bell = $('#sound'); let coming = null; const hear = () => (coming ??= Promise.all([import('../sound.js'), import('./foley.js')]).then(([kit, reel]) => { sound = window.__sound = kit.createSound({ button: bell, asked: true, hello: 'lamp', press: () => 'tap' }); bell.onclick = null; if (sound) sound.score = reel.createScore; return sound; }).catch((e) => { console.warn(e); coming = null; }));
+bell.onclick = () => hear().then((s) => s?.toggle());
+
 // ---------- start ----------
 const light = q.has('light') || !!navigator.connection && (navigator.connection.saveData || /2g|3g/.test(navigator.connection.effectiveType || '')); // a visitor saving data, or on a slow line, is asked before 5 MB of house is fetched
-if (q.has('no3d') || !webgl()) still('none'); else if (calm) still('calm'); else if (light && !q.has('t') && !q.has('end')) still('light'); else { note.textContent = NOTE; say('Loading the house'); stage.classList.add('loading'); strip.classList.add('on'); const go = () => begin(); if (document.readyState === 'complete') requestAnimationFrame(go); else addEventListener('load', () => requestAnimationFrame(go), { once: true }); }
+if (!light) { const soon = () => setTimeout(hear, 300); if (document.readyState === 'complete') soon(); else addEventListener('load', soon); } // and is sent no sound until the button is pressed
+if (q.has('no3d') || !webgl()) still('none'); else if (calm) still('calm'); else if (light && !q.has('t') && !q.has('end')) still('light'); else { say('Loading the house'); stage.classList.add('loading'); strip.classList.add('on'); const go = () => begin(); if (document.readyState === 'complete') requestAnimationFrame(go); else addEventListener('load', () => requestAnimationFrame(go), { once: true }); }
