@@ -157,9 +157,10 @@ export function createLamp({ cue = () => {}, start, dock, at, draw, view, hands,
     if (me.cam && !still) await home(V, me.cam); if (req !== me) return;
     const steps = [...new Set(ans.changes.map((c) => c.step))], gap = steps.length > 5 ? Math.max(760, Math.min(1000, 8000 / steps.length)) : 1400;
     if (still) land(me, ans.changes); else for (const s of steps) { const cs = ans.changes.filter((c) => c.step === s), c = cs[0]; answer.fresh = answer.upTo; answer.upTo += cs.length; land(me, cs); sec.textContent = `${answer.upTo} of ${n}`; caption(`${pic(c)}<p><b>${esc(c.name.split(',')[0])}</b>${esc(c.reason)}</p>${price(c.price)}`); draw(true); await tick(gap); if (req !== me) return; }
-    answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; done(me); cue('done', null, still ? .35 : 0); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
+    answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; done(me); cue('done', null, still ? n * APART + .1 : 0); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
   }
-  function land(me, cs, now = false) { const { V, room: r } = me; V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, cs))); me.landed = (me.landed || 0) + cs.length; V.become(r.id, pairs(cs), { now }); if (!now) cue('change', cs[0]); }
+  const APART = .24; // seconds between the sounds of changes that land together: each is heard as one
+  function land(me, cs, now = false) { const { V, room: r } = me; V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, cs))); me.landed = (me.landed || 0) + cs.length; V.become(r.id, pairs(cs), { now }); if (!now) cs.forEach((c, k) => cue('change', c, k * APART)); }
   function done(me) { const { H, room: r, ans } = me; if (answer) answer.upTo = all(me); const step = H.whole({ room: r.id, before: me.before, after: C.holds(r), pairs: pairs(ans.changes) }); if (answer) { answer.step = step; answer.kept = keeps(); } over(me); }
   function finish() { // the visitor leaves while it lands: the rest of it at once. If its models are not in yet, it waits
     const me = req; if (!me.in) { req = null; answer = null; waiting = me; me.H.hold(me.room.id, false); mode('ready'); ready(); return; } const rest = me.ans.changes.slice(me.landed || 0); if (rest.length) land(me, rest, true); done(me); answer = null; mode('rest');

@@ -200,11 +200,11 @@ let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = s
 }
 
 // ---------- 19: sound (docs/design/19-sound.md) ----------
-// Asked for once the page is up and never waited for. Off until the button is pressed: a film that plays by itself should not talk by itself. The film's sound is told where the film is in tick()
-const bell = $('#sound'); let coming = null; const hear = () => (coming ??= Promise.all([import('../sound.js'), import('./foley.js')]).then(([kit, reel]) => { sound = window.__sound = kit.createSound({ button: bell, asked: true, hello: 'lamp', press: () => 'tap' }); bell.onclick = null; if (sound) sound.score = reel.createScore; return sound; }).catch((e) => { console.warn(e); coming = null; }));
+// Asked for once the page is up and never waited for. Off until the button is pressed, and then remembered: a film that plays by itself should not talk by itself to somebody who has not asked. The film's sound is told where the film is in tick()
+const bell = $('#sound'); let coming = null; const hear = () => (coming ??= Promise.all([import('../sound.js'), import('./foley.js')]).then(([kit, reel]) => { sound = window.__sound = kit.createSound({ button: bell, asked: true, hello: 'lamp', press: () => 'tap' }); bell.onclick = null; if (sound) sound.score = reel.createScore; return sound; }).catch((e) => { console.warn(e); coming = null; bell.hidden = true; }));
 bell.onclick = () => hear().then((s) => s?.toggle());
 
 // ---------- start ----------
 const light = q.has('light') || !!navigator.connection && (navigator.connection.saveData || /2g|3g/.test(navigator.connection.effectiveType || '')); // a visitor saving data, or on a slow line, is asked before 5 MB of house is fetched
-if (!light) { const soon = () => setTimeout(hear, 300); if (document.readyState === 'complete') soon(); else addEventListener('load', soon); } // and is sent no sound until the button is pressed
+if (!light || bell.getAttribute('aria-pressed') === 'true') { const soon = () => setTimeout(hear, 300); if (document.readyState === 'complete') soon(); else addEventListener('load', soon); } // and is sent no sound until the button is pressed, or was left on
 if (q.has('no3d') || !webgl()) still('none'); else if (calm) still('calm'); else if (light && !q.has('t') && !q.has('end')) still('light'); else { say('Loading the house'); stage.classList.add('loading'); strip.classList.add('on'); const go = () => begin(); if (document.readyState === 'complete') requestAnimationFrame(go); else addEventListener('load', () => requestAnimationFrame(go), { once: true }); }

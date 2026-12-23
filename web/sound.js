@@ -110,23 +110,23 @@ const GAP = { no: 350, pick: 60 }; // ms before the same cue may sound again; 40
 const KEY = 'houseos-sound', KEEP = 12000; // KEEP: ms of silence before the audio hardware is let go
 const NOT = new Set(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', ' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']); // keys that move about or scroll: not a reason to begin
 export const chosen = () => { try { return localStorage.getItem(KEY); } catch { return null; } }; // 'on', 'off', or never said
-// asked: silent until the button is pressed (the landing page). hello: the cue that answers the button. press: which control is which recording. file: the recordings
+// asked: off for a visitor who has never chosen (the landing page). hello: the cue that answers the button. press: which control is which recording. file: the recordings
 export function createSound({ button, asked = false, hello = '', file = '', press = null } = {}) {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { button.hidden = true; return null; }
   let want = chosen() ? chosen() === 'on' : !asked, e = null, bytes = null, timer = 0, held = null; const log = [], when = {}, runs = () => !!e && e.ctx.state === 'running';
-  // The showroom's button says what will happen: on, from the first tap. The landing page's says what is: a page that was reloaded is silent until it is pressed, whatever was chosen
-  const show = () => { button.setAttribute('aria-pressed', String(want && (!asked || !!e))); };
+  // The button is the truth on both pages: on, and the first tap or key starts it (no browser lets a page begin by itself); off, and nothing sounds until it is pressed. The pages show a remembered choice before this file is here
+  const show = () => { button.setAttribute('aria-pressed', String(want)); };
   const load = () => { if (file && !bytes) bytes = fetch(file, { priority: 'low' }).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); };
   const rest = () => { clearTimeout(timer); timer = setTimeout(() => { if (!runs()) return; if (e.now() < e.until + .5) rest(); else e.ctx.suspend(); }, KEEP); }; // nothing to hear: the audio thread stops too
   function start() { // only ever from inside a tap or a key
     if (!want || document.hidden) return; if (!e) { e = buildEngine(new AC({ latencyHint: 'balanced' })); const g = e.out.gain, t = e.now(); g.setValueAtTime(.5, t); g.linearRampToValueAtTime(1, t + 1); /* the first sound comes in low */ load(); const me = e; bytes?.then((b) => b && me.ctx.decodeAudioData(b)).then((a) => { if (a) me.buttons = a; }).catch(() => {}); show(); }
     if (!runs()) e.ctx.resume().catch(() => {}); rest();
   }
-  const play = (name, f) => { if (!want || !e || document.hidden || e.ctx.state === 'closed') return false; const n = performance.now(); if (n - (when[name] ?? -1e9) < (GAP[name] ?? 40)) return false; when[name] = n; if (!runs()) e.ctx.resume().catch(() => {}); f(e.now() + .012); log.push({ name, at: n }); if (log.length > 400) log.shift(); rest(); return true; };
-  const cue = (name, what, after = 0) => play(name, (t) => CUES[name](e, t + after, what));
+  const play = (name, f, after = 0) => { if (!want || !e || document.hidden || e.ctx.state === 'closed') return false; const n = performance.now() + after * 1000; if (n - (when[name] ?? -1e9) < (GAP[name] ?? 40)) return false; when[name] = n; if (!runs()) e.ctx.resume().catch(() => {}); f(e.now() + .012 + after); log.push({ name, at: n }); if (log.length > 400) log.shift(); rest(); return true; };
+  const cue = (name, what, after = 0) => play(name, (t) => CUES[name](e, t, what), after); // after: seconds from now
   const quiet = () => { if (!e) return; e.cut(); e.ctx.suspend().catch(() => {}); };
   function set(on) { want = on; try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch {} if (on) { start(); if (e) { const g = e.out.gain, t = e.now(); g.cancelScheduledValues(t); g.setValueAtTime(1, t); if (hello) cue(hello); else play('toggleOn', (t) => { down(e, 'toggleOn', t); up(e, 'toggleOn', t + .07); }); } } else if (e) { e.cut(); const me = e; setTimeout(() => { if (!want) me.ctx.suspend().catch(() => {}); }, 80); } show(); }
-  const toggle = () => set(asked ? !(want && e) : !want); button.addEventListener('click', toggle);
+  const toggle = () => set(!want); button.addEventListener('click', toggle);
 
   // the hand: a mouse is heard going down and coming up; a finger only once it was a tap, or every scroll that starts on a button would click
   const role = (t) => { const b = t.closest?.('button, a'); return !b || b === button ? null : press?.(b) || null; };
