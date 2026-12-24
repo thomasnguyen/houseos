@@ -14,7 +14,7 @@
 - **Sharing:** the house link is the key: anyone holding it can view and edit the house. Share it only with people you trust.
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-24T17:01:09Z
+- **Last updated:** 2026-12-24T21:16:45Z
 
 ## Partner evidence
 
@@ -125,3 +125,14 @@ quicker one standing by (`convex/model.ts`, `convex/status.ts`). Of 11 requests 
 the live site, all were answered, in 4 to 58 seconds; an agent read them, and
 two were weak: one said the catalog had no plant to add, one called a side
 table a matching nightstand (`docs/live-runs.md`).
+
+### 2026-12-24 - df14b54
+Went through the backend file by file to make it easier to read. What a browser
+may send is now written down (`convex/utils/shapes.ts`) and anything else is
+refused before our code runs (`test/shapes.test.mjs`); what is stored did not
+change. Three faults found on the way were fixed: a house wider than 100 m was
+let in, failed links could fill a house for good, and a large crowd that left
+was cleared only 500 at a time. Eight new shop links were read live once: 5
+right, 1 wrong, 1 failed, 1 unchecked. The wrong one, a price for two chairs
+shown as the price of one, was fixed afterwards and not read live again
+(`docs/fresh-links.md`).
