@@ -2,11 +2,14 @@ import SwiftUI
 import RoomPlan
 import ARKit
 
-enum ScanError: Error { case cancelled, noRooms }
+enum ScanError: LocalizedError {
+    case cancelled, noRooms
+    var errorDescription: String? { self == .noRooms ? "No room was finished." : nil }
+}
 
 struct ScanView: UIViewControllerRepresentable {
     static var isSupported: Bool { RoomCaptureSession.isSupported }
-    let done: (Result<String, Error>) -> Void
+    let done: (Result<HouseScan, Error>) -> Void
     func makeUIViewController(context: Context) -> ScanController { let c = ScanController(); c.done = done; return c }
     func updateUIViewController(_ controller: ScanController, context: Context) {}
 }
@@ -16,7 +19,7 @@ struct ScanView: UIViewControllerRepresentable {
 /// Not handled yet: relocalising after the app is backgrounded (see HANDOFF.md).
 final class ScanController: UIViewController, RoomCaptureViewDelegate {
     private enum Step { case scanning, processing, review, merging }
-    var done: ((Result<String, Error>) -> Void)?
+    var done: ((Result<HouseScan, Error>) -> Void)?
     private let arSession = ARSession()
     private var capture: RoomCaptureView!
     private var step = Step.scanning { didSet { refresh() } }
@@ -27,7 +30,7 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
     private let images = CIContext()
     private let label = UILabel()
     private let main = UIButton(configuration: .borderedProminent())
-    private let next = UIButton(configuration: .borderedProminent())
+    private let nextRoom = UIButton(configuration: .borderedProminent())
     private let cancel = UIButton(configuration: .bordered())
 
     override func viewDidLoad() {
@@ -36,15 +39,15 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
         capture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         capture.delegate = self
         view.addSubview(capture)
-        next.setTitle("Next room", for: .normal)
+        nextRoom.setTitle("Next room", for: .normal)
         main.addAction(UIAction { [weak self] _ in self?.mainTapped() }, for: .touchUpInside)
-        next.addAction(UIAction { [weak self] _ in self?.keep(); self?.startRoom() }, for: .touchUpInside)
+        nextRoom.addAction(UIAction { [weak self] _ in self?.keep(); self?.startRoom() }, for: .touchUpInside)
         cancel.addAction(UIAction { [weak self] _ in self?.cancelTapped() }, for: .touchUpInside)
         label.font = .preferredFont(forTextStyle: .headline)
         label.textColor = .white
         label.textAlignment = .center
         label.numberOfLines = 0
-        let buttons = UIStackView(arrangedSubviews: [cancel, next, main])
+        let buttons = UIStackView(arrangedSubviews: [cancel, nextRoom, main])
         buttons.spacing = 12
         let bar = UIStackView(arrangedSubviews: [label, buttons])
         bar.axis = .vertical
@@ -76,7 +79,7 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
     private func refresh() {
         guard isViewLoaded else { return }
         main.isEnabled = step == .scanning || step == .review
-        next.isHidden = step != .review
+        nextRoom.isHidden = step != .review
         cancel.setTitle(step == .review ? "Redo room" : "Cancel", for: .normal)
         cancel.isEnabled = step != .merging
         switch step {
@@ -109,7 +112,13 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
     }
 
     private func cancelTapped() {
-        if step == .review { startRoom() } else { finish(.failure(ScanError.cancelled)) }
+        if step == .review { startRoom(); return }
+        guard !rooms.isEmpty else { finish(.failure(ScanError.cancelled)); return }
+        let ask = UIAlertController(title: "Stop scanning?", message: "Finished so far: \(rooms.count == 1 ? "1 room" : "\(rooms.count) rooms").", preferredStyle: .alert)
+        ask.addAction(UIAlertAction(title: "Use the finished rooms", style: .default) { [weak self] _ in self?.timer?.invalidate(); self?.pending = nil; self?.merge() })
+        ask.addAction(UIAlertAction(title: "Throw the scan away", style: .destructive) { [weak self] _ in self?.finish(.failure(ScanError.cancelled)) })
+        ask.addAction(UIAlertAction(title: "Keep scanning", style: .cancel))
+        present(ask, animated: true)
     }
 
     private func merge() {
@@ -119,11 +128,12 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
         Task { @MainActor in
             // If merging fails, the separate rooms still share coordinates, so send those.
             let merged = scanned.count > 1 ? try? await StructureBuilder(options: [.beautifyObjects]).capturedStructure(from: scanned) : nil
-            do { finish(.success(try RoomExport.json(merged?.rooms ?? scanned, photos: shots))) } catch { finish(.failure(error)) }
+            let whole = merged?.rooms.count == scanned.count ? merged?.rooms : nil // it can also succeed with rooms missing, or none
+            finish(.success(HouseScan(rooms: whole ?? scanned, photos: shots)))
         }
     }
 
-    private func finish(_ r: Result<String, Error>) { let call = done; done = nil; call?(r) }
+    private func finish(_ r: Result<HouseScan, Error>) { let call = done; done = nil; call?(r) }
 
     private func photo() {
         guard photos.count < 4, let frame = arSession.currentFrame else { return }
@@ -136,7 +146,7 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
     func captureView(shouldPresent roomDataForProcessing: CapturedRoomData, error: Error?) -> Bool { done != nil }
 
     func captureView(didPresent processedResult: CapturedRoom, error: Error?) {
-        if error != nil { label.text = "That room didn't scan. Try it again."; startRoom(); return }
+        if error != nil { startRoom(); label.text = "That room didn't scan. Try it again."; return }
         pending = processedResult
         step = .review
     }

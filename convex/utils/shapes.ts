@@ -23,6 +23,7 @@ const pieceFields = {
   color: text,
   price: number,
   locked: flag,
+  lift: v.optional(number), // how high it hangs, for a piece on a wall
   sku: v.optional(text),
   replaces: v.optional(text),
 };

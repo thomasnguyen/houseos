@@ -11,7 +11,7 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 - Browser tests need Python Playwright, Google Chrome and a local copy of three:
   `npm i --prefix /tmp/t three@0.160.0`, then `python3 test/ui.py /tmp/t/node_modules /tmp/t` and `python3 test/claude.py /tmp/t/node_modules /tmp/t`.
   Both scripts point at `/usr/bin/google-chrome`; change `executable_path` on a Mac. Run `ui.py` first, since `claude.py` uses its screenshot.
-- iPhone app: `cd ios && xcodegen && open RoomMakeover.xcodeproj`. Needs a real LiDAR device.
+- iPhone app: `cd ios && xcodegen && open RoomMakeover.xcodeproj`. Scanning needs a real LiDAR device; the tests run in a simulator (README, "Scanner").
 
 `tools/five-runs.mjs` goes through the whole app five times from a fresh start (`docs/runs.md`). Free unless you pass `--ai`.
 
@@ -40,7 +40,7 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 - `.design/variants/direction/A/house-kit.js` has two lines swallowed by a comment, so it never adds the floor slab. `web/house.js` does.
 - `server.js`: static files plus `/api/ask`, `/api/makeover` and `/api/estimate`, which build the prompt on the server and call the AI: the proxy when it's set, or Claude. The only file that reads the keys.
 - `ask.js`: Ask AI for one room. The prompt, applying and checking each change, and up to two retries. No network code, so tests play saved replies.
-- `ios/`: SwiftUI shell around the web app, plus the RoomPlan scanner. The page posts `"scan"` to `webkit.messageHandlers.roomScanner`; the app replies with `window.receiveScan(json)`.
+- `ios/`: SwiftUI shell around the web app, plus the RoomPlan scanner. The page posts `"scan"` to `webkit.messageHandlers.roomScanner`; the app replies with `window.receiveScan(json)`, in the showroom (`web/start.js`) and the workbench (`web/app.js`). A published page without it gets the scan through its file field. The last scan is kept in the app, without photos; photos go only to a server on the local network.
 
 ## HouseOS: the interface over the house (brief 14-ui)
 
@@ -549,12 +549,12 @@ like "under $1,500", also caps what that request buys. The server stops at 75 se
 
 - **Working:** showroom front page (sample house, two floors, nine rooms, real models), a request answered in the room (played with saved replies and the built-in planner), opening a scan in the showroom with the build sequence, multi-floor scan import, room picker by floor, plan and 3D for one room, editing, room makeover, house-wide shopping list.
 - **Real model calls through the proxy:** `/api/ask` on 12 requests with two models, seven makeovers (six from the page itself), one photo estimate from a screenshot. **Never tried:** Claude itself, and a real answer in the showroom (`tools/film-ask.mjs --real` is ready for it).
-- **Never compiled or run:** everything in `ios/`.
+- **`ios/` has never run on a real device:** it builds, runs in a simulator, and its conversion and handover are tested there, also with Apple's published scan of a real home (`test/apple-home.json`; `ios/Tests/RealScanTests.swift` takes any folder of CapturedRoom files). `StructureBuilder` gives back no rooms in a simulator, so joining is untested; the app then sends the rooms as scanned. The scanning screen itself (`ScanView.swift`), joining rooms and the camera permission have never run.
 - **In `core.js` but not used by the UI yet:** `houseJobs`, `addRoom`, `moveRoom`, `turnRoom`, `rejoin`. All have tests. (`behind` is used by the showroom, to find the walls two rooms share.)
 
 ## Next tasks, in order
 
-1. **Compile and run `ios/`** on a LiDAR phone. Scan two rooms, then two floors. Save the JSON as a test fixture, without photos.
+1. **Run `ios/`** on a LiDAR phone. Scan two rooms, then two floors. Save the JSON as a test fixture, without photos.
 2. **Try more real makeovers.** Seven have been answered through the proxy, in 13 to 34 s. In the last five, 4 of 10 options failed the fit check, and the study got none that fit (`docs/runs.md`). Next: small rooms, and how often the page's own retry saves them.
 3. **Stacked house view: built**, as the showroom (`web/house.js`), not in `view3d.js`. It shows the sample house and an opened scan, and pieces can be arranged in both. Next: try it on a real iPhone.
 4. **Whole-floor plan** in `drawPlan`: every room on the floor, tap to select, zoom to a room.

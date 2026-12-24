@@ -390,7 +390,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     const items = r.room.items, put = (p, i, lift = 0) => { p.userData.lift = lift; r.pieces.push(p); f.group.add(p); };
     const made = await Promise.all(items.map((i) => shop(i, r.room)));
     items.forEach((i, k) => { // a TV stands on the sideboard it shares a spot with
-      const under = i.type === 'tv' && items.find((o) => o.type === 'sideboard' && Math.hypot(o.x - i.x, o.z - i.z) < .3), lift = under ? under.h : 0; put(buildPiece(i, lift, made[k], mats, theme), i, lift);
+      const under = i.type === 'tv' && items.find((o) => o.type === 'sideboard' && Math.hypot(o.x - i.x, o.z - i.z) < .3), lift = under ? under.h : i.lift || 0; put(buildPiece(i, lift, made[k], mats, theme), i, lift);
     });
     for (const i of r.room.fittings || []) { const p = buildFitting(i, mats, theme); p.userData.fitting = i; put(p, i, i.lift || 0); }
     for (const p of r.pieces) for (const s of p.userData.sources) for (const l of [s.point, s.back]) if (l) { l.userData.lamp = { box: r.box, f, src: s, aim: l === s.point ? s.aim : null }; lampRoot.add(l); }
@@ -672,7 +672,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   // every piece of a room exactly where the room's data says
   function rest(r) {
     const all = new Map([...r.room.items, ...(r.room.fittings || [])].map((i) => [i.id, i]));
-    for (const p of r.pieces) { const i = p.userData.item = all.get(p.userData.item.id) || p.userData.item; if (i.kind) p.userData.lift = i.lift || 0; else if (i.type === 'tv') { const g = C.group(r.room, i.id); p.userData.lift = g && g.base !== i ? g.base.h : 0; } p.position.set(i.x, p.userData.lift || 0, i.z); p.rotation.y = i.rot || 0; p.scale.setScalar(1); aimLights(p); }
+    for (const p of r.pieces) { const i = p.userData.item = all.get(p.userData.item.id) || p.userData.item; if (i.kind) p.userData.lift = i.lift || 0; else if (i.type === 'tv') { const g = C.group(r.room, i.id); p.userData.lift = g && g.base !== i ? g.base.h : i.lift || 0; } p.position.set(i.x, p.userData.lift || 0, i.z); p.rotation.y = i.rot || 0; p.scale.setScalar(1); aimLights(p); }
     castersMoved = true; lights.forEach(seatLight); invalidate();
   }
   const FALL = bezier(.5, 0, 1, .6), selected = lights[0];
@@ -719,7 +719,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   function enter(f, r, item) { const p = stock.get(stockKey(item)); if (!p) return false; stock.delete(stockKey(item)); p.userData.item = item; p.userData.own = true; r.pieces.push(p); f.group.add(p); for (const s of p.userData.sources) wire(s, f, r); p.userData.lift = item.lift || 0; p.position.set(item.x, p.userData.lift, item.z); p.rotation.y = item.rot || 0; aimLights(p); return true; } // all of them before any moves: a table looks for the lamp on it
   function arrive(f, r, item, gain) { // the second half of a swap: it drops from 0.35 m
     const p = find(item.id).p; lampUp(p, r); appear(p); castersMoved = true; if (item.kind) return ended(r); // a lamp on a table comes down with the table
-    const g = item.type === 'tv' && C.group(r.room, item.id); p.userData.lift = g && g.base.id !== item.id ? g.base.h : 0; const k = rig(item.id, true), top = still ? 0 : PC.drop; let hit = false;
+    const g = item.type === 'tv' && C.group(r.room, item.id); p.userData.lift = g && g.base.id !== item.id ? g.base.h : item.lift || 0; const k = rig(item.id, true), top = still ? 0 : PC.drop; let hit = false;
     const touch = () => { if (hit) return; hit = true; squash(k, gain, () => ended(r)); }; pose(k, { y: top }); move(360, (u) => { if (!hit) pose(k, { y: Math.max(0, top * (1 - u)) }); if (u >= 1) touch(); }, { ease: EASE.pop, done: touch });
   }
   function depart(f, r, p) { // the first half: it sinks 0.1 m and fades

@@ -116,8 +116,12 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
     if (d === 'sample-house') { if (at !== 'sample') visit('sample'); else if (mode === 'step') leave(); }
     else if (d === 'mine') { if (at === 'mine') { if (mode === 'step') leave(); } else if (sets.mine) visit('mine'); else if (mode !== 'step') step(); }
     else if (d === 'shared') { if (at === 'live') { if (mode === 'step') leave(); } else visit('live'); }
-    else if (d === 'another') step(); else if (d === 'file') $('#file').click(); else if (d === 'scan') sample(false); else if (d === 'phone') sample(true);
+    else if (d === 'another') step(); else if (d === 'file') $('#file').click(); else if (d === 'scan') sample(false); else if (d === 'phone') { if (phone) phone.postMessage('scan'); else sample(true); }
   });
+  // Inside the iPhone app (ios/): "Scan with your phone" is the real scanner, and its scan comes back through receiveScan. True: it is being opened.
+  const phone = window.webkit?.messageHandlers?.roomScanner;
+  if (phone) { const b = $('[data-start="phone"]'); b.querySelector('b').textContent = 'Scan with this device'; b.querySelector('small').textContent = 'Room by room, with LiDAR. It opens here when you finish.'; b.querySelector('em').remove(); }
+  window.receiveScan = async (text) => { await ready; while (busy()) { skip(); await tick(100); } if (mode !== 'step') step(); const r = C.readScan(text); if (r.refused) { refuse(r.refused); return false; } open(r); return true; };
   $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; take(f); });
   addEventListener('keydown', (e) => {
     if (body.classList.contains('building')) { if (['Escape', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); skip(); } } else if (mode === 'step' && e.key === 'Escape') { e.stopImmediatePropagation(); leave(); }

@@ -81,6 +81,7 @@
     if ((a.type === 'chair' && surf(b.type)) || (b.type === 'chair' && surf(a.type))) return 0.35;
     return TOL;
   }
+  const above = (a, b) => a.lift > 0 && a.lift >= (b.lift || 0) + b.h - TOL; // a cabinet on the wall, over a sofa
   function itemIssues(room, it, others) {
     const out = [], c = corners(it);
     const pts = c.concat(c.map((p, i) => [(p[0] + c[(i + 1) % 4][0]) / 2, (p[1] + c[(i + 1) % 4][1]) / 2]));
@@ -89,7 +90,7 @@
     if (poked || !pts.every(p => inside(p, room.poly, TOL))) out.push({ id: it.id, kind: 'wall', text: `${it.name} goes through a wall` });
     if (it.type !== 'rug') doorZones(room).forEach(z => { if (overlap(c, z) > TOL) out.push({ id: it.id, kind: 'door', text: `${it.name} blocks a doorway` }); });
     (others || room.items).forEach(o => {
-      if (o.id !== it.id && overlap(c, corners(o)) > allowed(it, o)) out.push({ id: it.id, other: o.id, kind: 'overlap', text: `${it.name} overlaps ${o.name}` });
+      if (o.id !== it.id && !above(it, o) && !above(o, it) && overlap(c, corners(o)) > allowed(it, o)) out.push({ id: it.id, other: o.id, kind: 'overlap', text: `${it.name} overlaps ${o.name}` });
     });
     return out;
   }
@@ -169,16 +170,16 @@
       openings = openings.map(o => { const e = old[o.edge]; return e ? { ...o, edge: (2 * n - 2 - o.edge) % n, start: e.len - num(o.start, 0) - num(o.width, .8) } : o; });
     }
     const es = edges(poly), height = clamp(num(r.height, 2.5), 1.8, 6);
-    openings = openings.filter(o => es[o.edge]).map(o => {
+    openings = openings.filter(o => es[o.edge]).map(o => { // a wall's number may come as text, and shareDoors compares numbers
       const len = es[o.edge].len, width = clamp(num(o.width, .8), .2, len), win = o.type === 'window';
       const y = clamp(num(o.y, win ? .9 : 0), 0, height - .2);
-      return { id: String(o.id || uid('o')), type: win ? 'window' : o.type === 'opening' ? 'opening' : 'door', edge: o.edge, width, start: clamp(num(o.start, 0), 0, len - width), y, h: clamp(num(o.h, win ? 1.2 : 2.03), .2, height - y) };
+      return { id: String(o.id || uid('o')), type: win ? 'window' : o.type === 'opening' ? 'opening' : 'door', edge: +o.edge, width, start: clamp(num(o.start, 0), 0, len - width), y, h: clamp(num(o.h, win ? 1.2 : 2.03), .2, height - y) };
     });
     const ids = new Set();
     const items = (r.items || []).filter(i => i && typeof i === 'object').slice(0, 80).map(i => {
       let id = String(i.id || uid('i')); if (ids.has(id)) id = uid('i'); ids.add(id);
       const type = TYPES.includes(i.type) ? i.type : 'fixture';
-      return { id, type, name: String(i.name || type).slice(0, 60), x: num(i.x, 1), z: num(i.z, 1), rot: num(i.rot, 0), w: clamp(num(i.w, .6), .05, 6), d: clamp(num(i.d, .6), .02, 6), h: clamp(num(i.h, .8), .01, 4), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#b9aea4', price: num(i.price, 0), locked: !!i.locked || type === 'fixture', ...(i.sku ? { sku: String(i.sku) } : {}), ...(i.replaces ? { replaces: String(i.replaces) } : {}) };
+      return { id, type, name: String(i.name || type).slice(0, 60), x: num(i.x, 1), z: num(i.z, 1), rot: num(i.rot, 0), w: clamp(num(i.w, .6), .05, 6), d: clamp(num(i.d, .6), .02, 6), h: clamp(num(i.h, .8), .01, 4), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#b9aea4', price: num(i.price, 0), locked: !!i.locked || type === 'fixture', ...(num(i.lift, 0) > 0 ? { lift: Math.min(i.lift, 5) } : {}), ...(i.sku ? { sku: String(i.sku) } : {}), ...(i.replaces ? { replaces: String(i.replaces) } : {}) };
     });
     const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
     return { id: String(r.id || uid('r')), name: String(r.name || 'My room').slice(0, 60), source: r.source || 'file', poly, height, openings, items, wall: hex(r.wall, '#efe7dd'), floor: ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'].includes(r.floor) ? r.floor : 'oak' };
@@ -198,10 +199,21 @@
   const TINT = { sofa: '#8d97a3', armchair: '#a58f7c', chair: '#8a6b4f', 'coffee table': '#9b7653', 'dining table': '#9b7653', nightstand: '#9b7653', desk: '#9b7653', shelf: '#7f6148', sideboard: '#7f6148', bed: '#c9c2ba', tv: '#22252a', fixture: '#eceae6' };
 
   const read = s => { const t = flat(s.transform), d = flat(s.dimensions); if (t.length !== 16 || d.length < 3 || t.concat(d).some(v => !isFinite(v))) return null; return { c: [t[12], t[13], t[14]], x: [t[0], t[2]], t, w: d[0], h: d[1], d: d[2], cat: cat(s.category), id: s.identifier || s.id }; };
-  // Joins a scan's walls end to end into one outline, in the scan's own coordinates.
+  // The floor RoomPlan found, corner by corner, in the scan's own coordinates; null when there is none, or it is not the floor of these walls.
+  function floorOf(scan, walls) {
+    let best = null; (Array.isArray(scan.floors) ? scan.floors : []).forEach(f => {
+      const t = flat(f && f.transform), c = f && Array.isArray(f.polygonCorners) ? f.polygonCorners.map(flat) : []; if (t.length !== 16 || c.length < 3 || c.some(p => p.length < 3) || t.concat(...c).some(v => !isFinite(v))) return;
+      const all = c.map(p => [t[0] * p[0] + t[4] * p[1] + t[8] * p[2] + t[12], t[2] * p[0] + t[6] * p[1] + t[10] * p[2] + t[14]]), poly = all.filter((p, i) => { const q = all[(i + 1) % all.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .01; });
+      if (poly.length > 2 && Math.abs(area(poly)) > 1 && (!best || Math.abs(area(poly)) > Math.abs(area(best)))) best = poly;
+    });
+    if (!best) return null; const es = edges(best), on = walls.filter(w => es.some(e => segDist([w.c[0], w.c[2]], e.a, e.b) < .15)); return on.length * 2 >= walls.length ? best : null;
+  }
+  // A room's outline in the scan's own coordinates: the floor's, or else the walls joined end to end.
   function outline(scan) {
     const walls = (scan.walls || []).map(read).filter(Boolean).map(s => { const l = Math.hypot(...s.x) || 1, u = [s.x[0] / l, s.x[1] / l]; return { ...s, a: [s.c[0] - u[0] * s.w / 2, s.c[2] - u[1] * s.w / 2], b: [s.c[0] + u[0] * s.w / 2, s.c[2] + u[1] * s.w / 2] }; });
     if (walls.length < 3) throw new Error('A scan needs at least three walls.');
+    const done = (poly, floor) => { const long = edges(poly).reduce((a, b) => (b.len > a.len ? b : a)); return { poly, walls, floor, long: long.len, ang: Math.atan2(long.u[1], long.u[0]), base: Math.min(...walls.map(w => w.c[1] - w.h / 2)), height: Math.max(...walls.map(w => w.h)) }; };
+    const found = floorOf(scan, walls); if (found) return done(found, true);
     const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), left = walls.slice(1), chain = [[walls[0].a, walls[0].b]];
     while (left.length) {
       const end = chain[chain.length - 1][1]; let best = null;
@@ -212,11 +224,10 @@
     const meet = ([a, b], [c, d]) => { const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], k = r[0] * s[1] - r[1] * s[0]; if (Math.abs(k) < .15 * Math.hypot(...r) * Math.hypot(...s)) return null; const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / k; return [a[0] + r[0] * t, a[1] + r[1] * t]; };
     const poly = [];
     chain.forEach((s, i) => { const next = chain[(i + 1) % chain.length], p = meet(s, next); if (p && dist(p, s[1]) < .6 && dist(p, next[0]) < .6) poly.push(p); else if (dist(s[1], next[0]) < .15) poly.push(s[1]); else poly.push(s[1], next[0]); });
-    const long = edges(poly).reduce((a, b) => (b.len > a.len ? b : a));
-    return { poly, long: long.len, ang: Math.atan2(long.u[1], long.u[0]), base: Math.min(...walls.map(w => w.c[1] - w.h / 2)), height: Math.max(...walls.map(w => w.h)) };
+    return done(poly, false);
   }
   const LABEL = { livingRoom: 'Living room', bedroom: 'Bedroom', bathroom: 'Bathroom', kitchen: 'Kitchen', diningRoom: 'Dining room' };
-  function guessName(items) { const has = n => items.some(i => i.type === n || i.name === n); return has('Toilet') || has('Bathtub') ? 'Bathroom' : has('bed') ? 'Bedroom' : has('Stove') || has('Oven') || has('Fridge') ? 'Kitchen' : has('sofa') ? 'Living room' : has('Washer/dryer') ? 'Laundry' : has('dining table') ? 'Dining room' : 'Room'; }
+  function guessName(items) { const has = n => items.some(i => i.type === n || i.name === n); return has('Toilet') || has('Bathtub') ? 'Bathroom' : has('bed') ? 'Bedroom' : has('Stove') || has('Oven') || has('Fridge') ? 'Kitchen' : has('sofa') ? 'Living room' : has('Washer/dryer') ? 'Laundry' : has('dining table') && items.filter(i => i.type === 'chair').length > 2 ? 'Dining room' : 'Room'; }
   // Accepts RoomPlan's CapturedRoom JSON or the simplified version the iPhone app sends.
   // Pass ang to keep the room in shared house coordinates, turned by that angle.
   function fromRoomPlan(scan, ang) {
@@ -225,13 +236,23 @@
     const mx = shared ? 0 : Math.min(...poly.map(p => p[0])), mz = shared ? 0 : Math.min(...poly.map(p => p[1])), put = p => { const q = turn(p); return [q[0] - mx, q[1] - mz]; };
     poly = poly.map(p => [p[0] - mx, p[1] - mz]);
     if (area(poly) < 0) poly.reverse();
-    const es = edges(poly), openings = [];
+    const es = edges(poly), openings = [], along = (e, p) => (p[0] - e.a[0]) * e.u[0] + (p[1] - e.a[1]) * e.u[1];
+    // With the floor known, a wall that is not on its edge stands inside the room (a shower's, a half wall), and an edge without a wall is open to the next room.
+    const lines = o.floor ? o.walls.map(w => ({ w, a: put(w.a), b: put(w.b) })) : [], onEdge = (l, e) => segDist(l.a, e.a, e.b) < .2 && segDist(l.b, e.a, e.b) < .2;
+    const inner = lines.filter(l => l.w.w > .1 && !es.some(e => onEdge(l, e))).map(l => ({ ...l, e: edges([l.a, l.b])[0], gaps: [] }));
+    // What [from, to] leaves of a line of length `len`, as pieces of at least `least`.
+    const rest = (len, taken, least) => { const out = []; let at = 0; taken.concat([[len, len]]).sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { if (a - at >= least) out.push([at, a]); at = Math.max(at, b); }); return out; };
     [['door', scan.doors], ['window', scan.windows], ['opening', scan.openings]].forEach(([type, list]) => (list || []).map(read).filter(Boolean).forEach(s => {
       const p = put([s.c[0], s.c[2]]), e = es.reduce((a, b) => (segDist(p, b.a, b.b) < segDist(p, a.a, a.b) ? b : a));
-      if (segDist(p, e.a, e.b) > .5) return;
-      const t = (p[0] - e.a[0]) * e.u[0] + (p[1] - e.a[1]) * e.u[1];
+      const far = segDist(p, e.a, e.b), d = turn(s.x), own = far > .02 ? inner.filter(l => segDist(p, l.a, l.b) < Math.min(.2, far) && Math.abs(d[0] * l.e.u[0] + d[1] * l.e.u[1]) > .95) : [];
+      if (own.length) { if (type !== 'window') own.forEach(l => { const t = along(l.e, p); l.gaps.push([t - s.w / 2, t + s.w / 2]); }); return; } // a door in an inner wall is a gap in that wall
+      if (far > .5) return; const t = along(e, p);
       openings.push({ id: s.id, type, edge: e.i, start: t - s.w / 2, width: s.w, y: type === 'window' ? s.c[1] - s.h / 2 - base : 0, h: s.h });
     }));
+    if (o.floor) es.forEach(e => {
+      const walls = lines.filter(l => onEdge(l, e)).map(l => [along(e, l.a), along(e, l.b)].sort((a, b) => a - b)), holes = openings.filter(q => q.edge === e.i).map(q => [q.start, q.start + q.width]);
+      rest(e.len, walls.concat(holes), .6).forEach(([a, b]) => openings.push({ id: `${scan.identifier || scan.id || ''}-open-${e.i}-${Math.round(a * 100)}`, type: 'opening', edge: e.i, start: a, width: b - a, y: 0, h: o.height }));
+    });
     const items = (scan.objects || []).map(read).filter(Boolean).map(s => {
       const [x, z] = put([s.c[0], s.c[2]]), [type, name] = kind(s.cat, s.w, s.d, s.h);
       const i = { id: s.id, type, name, x, z, rot: Math.atan2(-s.t[2], s.t[0]) + ang, w: s.w, d: s.d, h: s.h, color: TINT[type] };
@@ -239,8 +260,11 @@
         const f = [Math.sin(i.rot), Math.cos(i.rot)], near = k => Math.min(...es.map(e => segDist([x + f[0] * k * i.d / 2, z + f[1] * k * i.d / 2], e.a, e.b)));
         if (near(1) < near(-1) - .05) i.rot += Math.PI;
       }
+      const up = s.c[1] - s.h / 2 - base; if (up > .3) i.lift = up; // it hangs on the wall or stands on something
       return i;
     });
+    items.forEach(i => { if (!i.lift) return; if (i.type === 'tv' && items.some(q => q.type === 'sideboard' && Math.hypot(q.x - i.x, q.z - i.z) < .3)) delete i.lift; else i.locked = true; }); // a TV on its stand goes with the stand; the rest stays on its wall
+    inner.forEach(l => rest(l.e.len, l.gaps, .1).forEach(([a, b], k) => { const t = (a + b) / 2; items.push({ id: `${l.w.id}-${k}`, type: 'fixture', name: 'Inner wall', x: l.a[0] + l.e.u[0] * t, z: l.a[1] + l.e.u[1] * t, rot: Math.atan2(-l.e.u[1], l.e.u[0]), w: b - a, d: .1, h: l.w.h, color: '#efe7dd' }); }));
     const label = (scan.sections || []).map(q => LABEL[cat(q.label || q)]).filter(Boolean)[0], name = scan.name || label || guessName(items);
     return normalise({ id: scan.identifier || scan.id, name, source: 'lidar', poly, height: o.height, openings, items, floor: /bath|laundry/i.test(name) ? 'tile' : 'oak' });
   }
