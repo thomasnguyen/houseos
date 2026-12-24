@@ -37,9 +37,13 @@
 - **The three clips on the landing page:** the real showroom, driven by a script with AI off. The pointer in them is drawn for the camera, and the answer in the third is the built-in planner's, not an AI's.
 - **The picture a shared link shows** (`web/landing/img/share.jpg`): the house is ours, the dark backdrop behind it is a generated picture (Astra), an empty table at night, toned down until little of it shows. There is no hand, phone or person in it, and it is not on the page itself.
 - **A piece from a shop's link:** its name, price, size and shop come from the shop's page as it was read, at most a day earlier; nothing is filled in. A size the page doesn't
-  give clearly is asked for, and the card then says "You typed the size". The 3D shape is not the product: it is our nearest model of the same type, stretched to the real size
+  give clearly is asked for, and the card then says "You gave the size". The 3D shape is not the product: it is our nearest model of the same type, stretched to the real size
   as far as it takes, in the colour named on the page or a plain one. The card says so. No picture from the shop is shown. Whether it fits is worked out from the footprint and the
   height as a plain box, in the browser and again on the server. It does not know if the piece gets through the front door or up the stairs.
+- **A piece you typed the size of, without a link the server could read:** there is no product behind it. It is a plain box of that size, shown as our nearest model stretched
+  to it, called "Sofa, size you typed", with no price. It counts as 0 in every sum. In a shared house it is saved like a piece of your own.
+- **Three numbers with no labels on a shop's page:** they are shown as the page prints them and the visitor says which is which. We never guess, and the card then says "You gave the size".
+- **Example links on the first screen** (`web/examples.json`): only links somebody has tried go in there. The list is empty until then and shows nothing.
 - **A piece from a shop's link that is not priced in dollars** shows its price and counts as 0 in every sum. The card says it is in no sum.
 - **People in a shared house:** the names (Maple, Juniper and so on) and colours are made up by the server. Nobody has signed in.
 - **Fits by a hair:** an answer trusts the scan and the shop to the centimetre. Measure before buying.

@@ -155,6 +155,11 @@
   {"name": "link-door", "path": "/?focus=room:Kitchen", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "table"}]},
   {"name": "link-size", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "bare"}]},
   {"name": "link-failed", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "nope"}]},
+  {"name": "link-examples", "path": "/?showroom", "sizes": ["1440x900", "768x1024", "390x844"], "live": {"examples": [{"name": "Example one", "url": "https://shop.example/p/fits"}, {"name": "Example two", "url": "https://shop.example/p/huge"}, {"name": "Example three", "url": "https://shop.example/p/table"}]}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}]},
+  {"name": "link-off", "path": "/?showroom", "sizes": ["1440x900", "768x1024", "390x844"], "live": {"status": {"firecrawl": false}}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}]},
+  {"name": "link-off-size", "path": "/?showroom", "sizes": ["1440x900", "768x1024", "390x844"], "live": {"status": {"firecrawl": false}}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"click": ".go-fit", "wait": 900}]},
+  {"name": "link-sides", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "loose"}]},
+  {"name": "lamp-off", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"click": "#orb", "wait": 700}]},
   {"name": "share", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#share"}, {"click": "#share", "wait": 900}]},
   {"name": "speak", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {"status": {"hedra": true, "assemblyai": true}}, "steps": [{"waitFor": "#share"}, {"click": "#orb", "wait": 700}]}
 ]

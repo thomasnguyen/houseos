@@ -71,7 +71,7 @@ async function ask(b) {
 http.createServer(async (req, res) => {
   try {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (url === '/live.json') return send(res, 200, { convexUrl: env.CONVEX_URL || null }); // where the shared houses live; web/live.json says there are none, for a host that only hands out files
+    if (url === '/live.json') return send(res, 200, { convexUrl: env.CONVEX_URL || null, api: true }); // where the shared houses live; api: this server answers /api/*. A host that only hands out files has web/live.json instead, written by tools/make-public.mjs
     if (url === '/api/health') return send(res, 200, { claude: !!AI, ai: AI, backup: BACKUP }); // "claude" is what the page looks for: any AI will do
     if (req.method === 'POST' && ['/api/ask', '/api/makeover', '/api/estimate'].includes(url)) {
       if (!AI) throw fail(503, 'off', 'No AI is set up on the server.');

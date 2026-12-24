@@ -59,6 +59,10 @@ Details settled while building `convex/`:
 - `rooms.save` sets the type, size and price of a piece with a `sku` from the catalog or the linked product. An unknown sku is refused (`kind: 'bad'`).
   A linked piece not priced in US dollars has `price: 0` in a room, so no sum counts it.
 - `products.get` with `needs_size` returns `product` too, with `null` for what the page did not say (`type`, `w`, `d`, `h`), to fill the form in.
+- With `needs_size`, `product.loose` holds three numbers the page gives without saying which is which: `{ text, n: [number, number, number], unit: 'mm' |
+  'cm' | 'm' | 'in' | 'ft' | null }`. For example `{ text: "228 x 95 x 83 cm", n: [228, 95, 83], unit: "cm" }`. `n` is as printed and in the page's order; `unit` is
+  null when the page names none; `text` is the quote, at most 80 characters. It is left out unless the page gives exactly one such triple. `w`, `d` and `h`
+  stay null: the person says which is which, through `products.setSize`.
 - `products.setSize` also corrects a ready product, as long as it stands in no room.
 - Other values of `kind`: `off` (no key), `busy` (rate limit), `missing` (no such house, room or product), `bad` (input refused). `message` can be shown as it is.
 - `/api/health` on the Convex site answers `{ claude: false, ai: null, backup: false, convex: <deployment url> }`, for a page served from there.

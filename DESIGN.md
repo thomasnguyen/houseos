@@ -48,7 +48,8 @@ glows, and it is never amber-for-new: no price and no count sits on it.
 - No daylight state, no theme switch. The panel does not get a light mode.
 - No amber on anything that is not new from the catalog. The send button is cream, not amber. No figure in the
   dock, on a chip or in the slot at house or floor level, unless the visitor opened the list.
-- No voice button, no floor plan upload, no hint of either.
+- One small voice button, inside the lamp's line and nowhere else (the owner asked for voice). It says where the speech goes, stops by
+  itself, and never sends. No floor plan upload, no hint of it.
 - No motion that loops forever: every repeating animation has a count (the lamp's working light ends by itself after
   82 s). No cross-fade where something can travel.
 
