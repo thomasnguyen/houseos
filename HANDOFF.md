@@ -47,14 +47,14 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 Spec: `docs/design/14-ui.md`; rules: `DESIGN.md` sections 1 to 9. The name is `Core.NAME`; only the two pages' `<title>` repeat it.
 
 **What is there.** No side rail. The house fills the window. Over it: the name (goes to the whole house); the dock (floor stack, path, which
-house, the lamp, undo and redo, the list); every room as a chip, one row a floor; one card at the right (new pieces, things that fit, or the start step),
+house, the lamp, "Try a sofa" for a shop's link, undo and redo, the list); every room as a chip, one row a floor; one card at the right (new pieces, things that fit, or the start step),
 a sheet under 1024 px; and a bar on the picked piece with Turn, Lock, Swap.
 
 - `web/dock.js` draws the dock, chips, new-pieces list and menu, and places the bar. `home.js` calls `paint()` (words) and `lay()` (measuring) from `draw()`;
   `arrange.js` fills the bar and the catalog; `start.js` the start card and the menu.
 - The bar follows in the house's own frames: `api.onDraw?.()` at the end of `placeLabels()`, the only line added to `house.js`. No loop, timer or observer of our own runs at rest.
 - `Core.barSpot` places the bar, `Core.rowsShown` picks the rows of chips. Both have tests.
-- The camera keeps clear what `inset()` in `dock.js` says: `B` (chips and dock) below, the card at the right. `B` is held through the start step and the build.
+- The camera keeps clear what `inset()` in `dock.js` says: 50 px at the top, `B` (chips and dock) below, the card at the right. `B` is held through the start step and the build.
 
 **Measured on 22 December, this Mac, 2880x1800, Chrome:**
 
@@ -435,6 +435,22 @@ Pictures: `docs/design/pictures/19-moonlight-before-after.jpg`. At rest the hous
 
 **Checks changed.** `npm test` and `play-landing` asked for the line under the film. They now ask that it is gone, and that "The iPhone scanner is written and has not been released." is in the window, whole and uncovered, at the first paint at 360, 390, 768 and 1440, with the LiDAR line on one row, the new sentence and the button.
 `npm test` also refuses "scanned with an iPhone", a centimetre and "in the dark". The Tab key makes 13 stops, not 12, and "Sound" must be the third. Nothing else changed.
+
+## A shop's link in the dock
+
+It was a headline, a field and three examples over the top of the house. Now `web/link.js` has a button beside the lamp (`#linkbtn`) and a line (`#linkline`) that opens in the place of the rooms, with Ask's own CSS (`.lampline`).
+`DESIGN.md` section 9 has the rules.
+
+- **One line at a time.** `link.js` closes the lamp's line through `other()`, and `lamp.js` closes the link's the same way, also when an answer that waited comes up. While a request is out the link's line does not open: it says to wait.
+- **Both lines take a press on empty ground for themselves** (`spent()`): it closes the line and does not leave the room.
+- **Pasted anywhere:** a whole `http(s)` address, pasted while no field is in use, opens the line and is sent. Words, an address inside a sentence and a link to this app itself are left alone.
+- **`localStorage['showroom-linked']`** is set the first time the line opens. Until then the quiet line over the rooms, at house level, says what a link is for.
+- **The two-row dock** (under 1024 px) has the list on the first row, because the link's button took its place. The lamp is centred by itself there, not by its neighbours. On a phone "Sample prices" may take two lines, and while a piece is picked the floor stack goes, so the path keeps its room.
+- **The lamp's hover label is gone:** the button stands there. The key, `/`, is in the lamp's `title`.
+- **The camera's frame is the same with a server and without**, so the house no longer moves after the landing page hands over.
+- `docs/demo.mp4`, `docs/shot.jpg` and the words in `docs/demo-script.md` still show the field at the top.
+
+`tools/play-share.mjs` plays it: a first visit, the two lines taking turns, a press outside, pasting anywhere, the keyboard. **Not checked:** a real phone and its keyboard, Safari, Firefox, a screen reader.
 
 ## The mark in the dock: a pendant over the word "Ask" (brief 16)
 

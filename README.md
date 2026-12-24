@@ -24,8 +24,8 @@ On 24 December 2026:
 
 ## One minute with it
 
-1. **Look.** A sample house is there, lit, with one box at the top. No sign-up.
-2. **Paste a link** to a sofa, a table or a bed from a shop. The app looks for its name, price and size. Three examples from real shops are under the box: two that fit and one that doesn't.
+1. **Look.** A sample house is there, lit, with one bar along the bottom. No sign-up.
+2. **Press “Try a sofa”**, beside the round lamp, and paste a link to a sofa, a table or a bed from a shop. Pasting it anywhere on the page works too. The app looks for its name, price and size. Three examples from real shops are over the box: two that fit and one that doesn't.
 3. **Get an answer.** "Fits", and the piece stands in the room. Or "Doesn't fit", with the reason: "The paper shade floor lamp is in the way." If there is another spot for it in the room, one press tries it there.
 4. **Share the house.** One button copies a link. Whoever opens it is in the same house, and a move in one window shows in the other.
 5. **Ask for a change:** "Swap the sofa for a smaller one." Most answers take 4 to 25 seconds; the slowest of 11 took 58. With no AI set up, a simple built-in planner answers.
