@@ -142,15 +142,14 @@ export function createDock({ start, view, draw, quiet, lamp, link, worth, money,
     sized = now; const b = Math.round(innerHeight - edge()); if (!over) { low = b; rows = rowsOf(w.house); } if (b !== B) { B = b; $('#os').style.setProperty('--B', b + 'px'); }
   }
   // A house that is being built is framed at once as it will stand: its own rows of chips below it, and the card beside it if that is open. One move, not two.
-  const head = () => (!body.classList.contains('live') ? 50 : link().head); // what stands at the top: the name, and in a live house the field for a link
-  const inset = () => { const h = start.coming, card = h ? want.up && roomy() : strip(), b = h ? low + (rowsOf(h) - rows) * (phone() ? 44 : 40) : B; return phone() ? { left: 0, right: 0, top: head(), bottom: b + 6 } : { left: 24, right: card ? (innerWidth <= 1100 ? 320 : 332) : 24, top: head() - 4, bottom: b + 10 }; };
+  const inset = () => { const h = start.coming, card = h ? want.up && roomy() : strip(), b = h ? low + (rowsOf(h) - rows) * (phone() ? 44 : 40) : B; return phone() ? { left: 0, right: 0, top: 50, bottom: b + 6 } : { left: 24, right: card ? (innerWidth <= 1100 ? 320 : 332) : 24, top: 46, bottom: b + 10 }; };
 
   // ---------- the bar rides the piece: only in frames the house draws, and once when its words or the slot change ----------
   let size = null, id = null, spot = '';
   function fit(of, pick) { // of: the piece's id, or null to let go. pick: a number that is new each time a piece is picked
     if (of !== undefined) { id = of && !start.mode && !link().card ? of : null; el.on.hidden = !id; if (!id) { size = null; spot = ''; el.bar._pick = 0; return; } }
     if (!id) return; const w = el.bar.offsetWidth, h = el.bar.offsetHeight;
-    size = { w, h, left: 8, right: strip() ? innerWidth - 16 - el.slot.offsetWidth - 10 : innerWidth - 8, top: head() + 2, bottom: Math.min(edge(), lamp().top) - 10, said: el.bubble.offsetWidth }; spot = ''; place();
+    size = { w, h, left: 8, right: strip() ? innerWidth - 16 - el.slot.offsetWidth - 10 : innerWidth - 8, top: 52, bottom: Math.min(edge(), lamp().top, link().top) - 10, said: el.bubble.offsetWidth }; spot = ''; place();
     if (pick && el.bar._pick !== pick) { el.bar._pick = pick; if (!still) el.bar.animate([{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }], { duration: 360, easing: POP }); }
   }
   function place() {

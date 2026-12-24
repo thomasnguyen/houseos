@@ -35,11 +35,11 @@ function mark() {
     <g clip-path="url(#pd-clip)"><path class="beam" d="M27.5 22h17L70 78H2z" fill="url(#pd-beam)" filter="url(#pd-soft)"/><circle class="halo" cx="36" cy="24" r="17" fill="url(#pd-halo)"/>
       <path d="M36-4.5V11" stroke="#f4ead9" stroke-opacity=".55" stroke-width="1.4"/><path class="shade" d="M34.2 10.2h3.6v2.6h-3.6zM25.5 22.6a10.5 11 0 0 1 21 0z" fill="url(#pd-shade)"/>
       <ellipse class="bulb" cx="36" cy="22.8" rx="7.2" ry="2.3" fill="#fffaf0"/></g>
-  </svg><b class="word" aria-hidden="true">Ask</b><svg class="ring" viewBox="0 0 88 88" aria-hidden="true"><circle class="rest" cx="44" cy="44" r="42"/><circle id="clock" cx="44" cy="44" r="42" pathLength="75" stroke-dasharray="0 75"/></svg><span class="tip" aria-hidden="true">Ask for a change<kbd>/</kbd></span>`;
+  </svg><b class="word" aria-hidden="true">Ask</b><svg class="ring" viewBox="0 0 88 88" aria-hidden="true"><circle class="rest" cx="44" cy="44" r="42"/><circle id="clock" cx="44" cy="44" r="42" pathLength="75" stroke-dasharray="0 75"/></svg>`;
 }
 
 // draw(calm): home.js draws the page. at(): what is in view. view(), hands(): the house in view, and arrange.js for it
-export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, draw, view, hands, catalog, worth, live, money, esc, count }) {
+export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, draw, view, hands, catalog, worth, live, money, esc, count, other = () => {} }) {
   const orb = $('#orb'), dockEl = $('#dock'), line = $('#lampline'), say = $('#say'), go = $('#go'), stopEl = $('#stop'), run = $('#lrun'), onward = $('#lmore'), scope = $('#scope'), alt = $('#lalt'), box = $('#lbox'), sec = $('#lsec'), card = $('#anscard'), bodyEl = $('#ans-body'); orb.innerHTML = mark(); const ring = $('#clock');
   let state = 'rest', scoped = '', chosen = null, told = '', kept = null, req = null, waiting = null, answer = null, lit = null, kb = 0;
   // state: rest | ask | working | ready | landing | answered | fail. chosen: a room tapped under "Which room?". told: what the line says until the words change.
@@ -90,7 +90,7 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
   function grow() { say.style.height = '20px'; const n = Math.max(1, Math.round((say.scrollHeight - 28) / 20)); say.style.height = Math.min(3, say.value ? n : 1) * 20 + 'px'; say.style.overflowY = n > 3 ? 'auto' : 'hidden'; dock.fit(); }
   const note = (html, more = '') => { set(run, `<p class="lnote" role="status">${html}</p>${more}`); tall(); };
   function mode(next) {
-    const had = line.contains(document.activeElement); state = next; const on = next !== 'rest', talk = ['ask', 'fail', 'working'].includes(next); line.hidden = !on; body.classList.toggle('lamp-on', on); dockEl.classList.toggle('lit', on); dockEl.classList.toggle('warm', !on && !!waiting); orb.setAttribute('aria-expanded', String(on)); orb.classList.toggle('working', next === 'working');
+    const had = line.contains(document.activeElement); state = next; const on = next !== 'rest', talk = ['ask', 'fail', 'working'].includes(next); if (on) other(); line.hidden = !on; body.classList.toggle('lamp-on', on); dockEl.classList.toggle('lit', on); dockEl.classList.toggle('warm', !on && !!waiting); orb.setAttribute('aria-expanded', String(on)); orb.classList.toggle('working', next === 'working');
     line.classList.remove('fail', 'ready', 'rooms', 'tall'); if (next === 'fail' || next === 'ready') line.classList.add(next); box.hidden = !talk; alt.hidden = next !== 'landing' && next !== 'answered'; say.readOnly = next === 'working'; go.hidden = next === 'working'; stopEl.hidden = next !== 'working'; if (next !== 'ask') deaf(); $('#mic').hidden = !speaks() || next === 'working'; mic.classList.toggle('mute', mute()); mic.title = mute() ? 'Speaking is off here' : 'Speak. Your speech goes to AssemblyAI'; if (!hear) mic.setAttribute('aria-label', mute() ? 'Speaking is off here' : 'Speak instead of typing. Speech goes to AssemblyAI'); sec.hidden = next !== 'working' && next !== 'landing'; if (next !== 'ask') told = '';
     if (!on) { scoped = ''; ring.setAttribute('stroke-dasharray', '0 75'); } keys(talk); label(); dock.fit(); if (had && document.activeElement === body && on) line.focus?.({ preventScroll: true });
   }
@@ -244,7 +244,7 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
     relive() { asked = null; known = null; if (state === 'ask') { mode('ask'); health(); } },
     ears: { peeking: () => !!answer?.before, look, spent: () => spent, stepped(s, way) { if (answer && answer.step === s) { answer.undone = way === 'undo'; answer.before = false; answer.fresh = -1; requestAnimationFrame(() => { if (answer?.undone && document.activeElement === body) $(`[data-ans="again"]`, carded() ? card : alt)?.focus({ preventScroll: true }); }); } else dismiss(); } }, // for arrange.js
     keys: (on) => { if (state === 'rest') keys(on); }, get card() { return carded(); }, // keys: a field in a sheet has the phone's keyboard up
-    get top() { return state === 'rest' ? 1e9 : $('#bottom').getBoundingClientRect().bottom - parseFloat(getComputedStyle(line).bottom) - line.offsetHeight; }, get lifted() { return kb > 0; }, dismiss() { dismiss(); },
+    get top() { return state === 'rest' ? 1e9 : $('#bottom').getBoundingClientRect().bottom - parseFloat(getComputedStyle(line).bottom) - line.offsetHeight; }, get lifted() { return kb > 0; }, dismiss() { dismiss(); }, shut() { close(); },
     // before anything is drawn: is what the lamp holds still about what is in view?
     heed() {
       const w = at(); if (w.away || (lit && lit !== w.house)) { reset(); lit = w.house; return; } lit = w.house;

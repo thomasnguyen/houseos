@@ -67,7 +67,7 @@ async function person(base, back, size, path) {
     where: (id, dx = 0, dz = 0) => page.evaluate(([id, dx, dz]) => window.__house.whereIs(id, .3, dx, dz), [id, dx, dz]),
     // a link when links can be read; otherwise a size, typed. Returns what the card said
     async show(k, says) {
-      const typed = !!(await v.text('#offnote'))
+      if (!(await v.text('#linkline'))) await v.press('#linkbtn'); await wait(400); const typed = !!(await v.text('#offnote'))
       if (typed) { await v.press('.go-fit'); await page.waitForSelector('#sizes'); for (const [n, x] of ['w', 'd', 'h'].entries()) { await page.fill(`#sizes [name=${x}]`, String(SIZES[k][n])); await wait(350) } await v.press('#sizes [type=submit]') }
       else { await v.press('#url'); await page.fill('#url', links[k]); await wait(700); await v.press('.go-fit') }
       const t0 = Date.now(); let read = t0; await until('an answer to the ' + k + ' link', async () => { const c = await v.text('#linkcard'); if (!c || /^Reading/.test(c)) read = Date.now(); return c && !/^(Reading|Trying)/.test(c) && !(typed && /^How big/.test(c)) }, 95000); const t1 = Date.now(), card = await v.text('#linkcard')
@@ -126,9 +126,9 @@ try {
   if (!LIVE) { const port = await free(), env = { ...process.env, PORT: port, AI: 'off' }; delete env.CONVEX_URL; srv = spawn('node', ['server.js'], { cwd: ROOT, env, stdio: 'ignore' }); base = `http://localhost:${port}`; await until('our server', () => fetch(base).then((r) => r.ok)); back = fakeConvex({ status: { hedra: true }, slow: 1600, answer: (r) => ({ reply: 'A smaller sofa.', changes: [{ do: 'swap', id: r.items.find((i) => i.type === 'sofa').id, sku: 'SF-102', why: 'Leaves more floor.' }], cannot: [] }) }) }
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'] })
   if (LIVE) spend()
-  const a = await person(base, back, WIDE, '/?showroom'); if (!(await a.text('#tagline'))) throw new Error('this app is not connected to Convex, so there is nothing to film')
+  const a = await person(base, back, WIDE, '/?showroom'); if (!(await a.text('#linkbtn'))) throw new Error('this app is not connected to Convex, so there is nothing to film')
 
-  await shot('1 the house and the line', 4, [a], [['Will that sofa fit? Find out before you buy it.', 0]], async () => { await a.glide([WIDE.width / 2, 70], 1500); await wait(2200) })
+  await shot('1 the house and the line', 4, [a], [['Will that sofa fit? Find out before you buy it.', 0]], async () => { { const b = await a.page.locator('#linkbtn').boundingBox(); await a.glide([b.x + b.width / 2, b.y + b.height / 2], 1500) } await wait(2200) })
   await shot('2 one that fits', 14, [a], [], async () => { const r = await a.show('fits', /^Fits/); await wait(6000); await a.press('[data-link=keep]'); await a.settled(); await wait(800); return { cuts: [r.waited], early: r.early, caption: [[r.typed ? 'Reading links is off here, so type the size.' : LIVE ? 'Paste a link from a real shop.' : 'A sofa from a made-up shop.', 0], [r.typed ? 'It fits.' : 'Firecrawl got its size and price from the page. It fits.', r.waited[1]]] } })
   await shot('3 one that does not', 15, [a], [], async () => {
     const r = await a.show('no', /^Doesn’t fit/); await wait(5200); if (!(await a.page.locator('[data-link=spot]').isVisible())) return { cuts: [r.waited], early: r.early, caption: [['Now a bigger one.', 0], ['It doesn’t fit. The app says why, and shows where.', r.waited[1]]] }
