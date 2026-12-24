@@ -4,14 +4,7 @@ import { action, env, internalMutation } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import { speechToken, type SpeechToken } from './assemblyai';
-import {
-  HOUSE_NOT_FOUND,
-  UNKNOWN_BROWSER,
-  houseBySlug,
-  isVisitor,
-  refuse,
-  type Refusal,
-} from './utils/access';
+import { UNKNOWN_BROWSER, houseToEdit, isVisitor, refuse, type Refusal } from './utils/access';
 import { takePaidTurn } from './utils/limits';
 
 export const token = action({
@@ -30,7 +23,7 @@ export const token = action({
 export const takeTurn = internalMutation({
   args: { slug: v.string() },
   handler: async (ctx, { slug }): Promise<Refusal | null> => {
-    const house = await houseBySlug(ctx, slug);
-    return house ? takePaidTurn(ctx, 'voice', house._id) : HOUSE_NOT_FOUND;
+    const { house, refusal } = await houseToEdit(ctx, slug);
+    return house ? takePaidTurn(ctx, 'voice', house._id) : refusal;
   },
 });

@@ -25,7 +25,7 @@ export function createLink({ cue = () => {}, live, dock, at, draw, view, hands, 
   const now = (j) => job === j, busy = () => at().away || !view() || !!hands()?.held || !!view()?.held;
 
   // ---------- the line. Open, it stands where the rooms are, like the lamp's; one of the two at a time (other() closes the lamp's) ----------
-  const there = () => shown && (live.on || live.there) && !at().away;
+  const near = () => shown && (live.on || live.there) && !at().away, there = () => near() && !at().look; // near: a shared house can be had here. there: and this one may be changed
   function open() {
     if (!there()) return false; if (busy()) { tell('Wait until the room is finished, then try the link.', { ms: 4000 }); return false; } if (dock.sheetOpen) dock.toggle(false); dock.quiet(); other();
     if (!up) { up = used = true; try { localStorage.setItem('showroom-linked', '1'); } catch {} dress(); keys(true); draw(true); } (off() ? go : field).focus({ preventScroll: true }); return true;
@@ -125,7 +125,7 @@ export function createLink({ cue = () => {}, live, dock, at, draw, view, hands, 
   }
   const ready = () => go.setAttribute('aria-disabled', String(!off() && !field.value.trim()));
   function paint() {
-    const w = at(), on = there(), can = !off(), it = w.piece && C.movable(w.piece) ? w.piece : null, r = w.room; $('#top').hidden = !on; if (on && door.hidden && !used) door.classList.add('ping'); door.hidden = !on; document.body.classList.toggle('live', on); if (!on) return;
+    const w = at(), on = near(), may = there(), can = !off(), it = w.piece && C.movable(w.piece) ? w.piece : null, r = w.room; $('#top').hidden = !on; if (may && door.hidden && !used) door.classList.add('ping'); door.hidden = !may; document.body.classList.toggle('live', on); if (!may) return;
     label(); if (up) { // where it will be tried: in place of the picked piece, in this room, or wherever the house has such a piece
       set(scope, r ? `<i class="dot"></i><span class="t">${esc(it ? it.name.split(',')[0] : r.name)}${it ? `<span class="of"> · ${esc(r.name)}</span>` : ''}</span>` : `${HOME}<span class="t">Whole house</span>`); scope.classList.toggle('none', !r); if (r) scope.style.setProperty('--c', w.dot(r));
       tries.hidden = !can || !some.length; $('#offnote').hidden = can; field.hidden = !can; field.disabled = !can; go.setAttribute('aria-label', can ? 'See if it fits' : 'Type a size'); bar.classList.toggle('off', !can); ready();

@@ -5,7 +5,7 @@ import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import { hasModel } from './model';
 import { CATALOG, Core, toRoom, type CatalogPiece } from './core';
-import { HOUSE_NOT_FOUND, houseBySlug, isVisitor, refuse, roomIn, roomsIn } from './utils/access';
+import { houseToEdit, isVisitor, refuse, roomIn, roomsIn } from './utils/access';
 import { takePaidTurn } from './utils/limits';
 import { linkedCatalog } from './utils/links';
 import { askAnswer } from './utils/shapes.ts';
@@ -25,8 +25,8 @@ export const start = mutation({
     visitor: v.string(),
   },
   handler: async (ctx, args) => {
-    const house = await houseBySlug(ctx, args.slug);
-    if (!house) return HOUSE_NOT_FOUND;
+    const { house, refusal } = await houseToEdit(ctx, args.slug);
+    if (!house) return refusal;
     const request = args.request.trim();
     if (!isVisitor(args.visitor) || !request) return refuse('bad', 'Type what you would like to change.');
     if (request.length > LONGEST) {
@@ -56,10 +56,11 @@ export const start = mutation({
 export const get = query({
   args: { slug: v.string(), askId: v.string() },
   handler: async (ctx, { slug, askId }) => {
-    const house = await houseBySlug(ctx, slug);
+    const { house, refusal } = await houseToEdit(ctx, slug);
+    if (!house) return { status: 'failed' as const, message: refusal.message };
     const id = ctx.db.normalizeId('asks', askId);
     const row = id && (await ctx.db.get(id));
-    if (!house || !row || row.houseId !== house._id) {
+    if (!row || row.houseId !== house._id) {
       return { status: 'failed' as const, message: 'That question can’t be found.' };
     }
     const { status, message, answer } = row;

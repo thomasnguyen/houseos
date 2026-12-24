@@ -13,7 +13,7 @@ const visitor = guarded(() => localStorage.getItem('house-visitor')) || (() => {
 // draw(): the page again. now(): { house, view } in view. took(slug): the house in view has become the shared one. tell(words, more): the page's one notice.
 // started(status, lib): the server answered for the first time. hush(words...): never let these reach an error report
 export function createLive({ draw, now, took, tell, started = () => {}, hush = () => {} }) {
-  let lib = null, client = null, status = null, joining = null, making = null, slug = '', house = null, view = () => null, rooms = new Map(), others = [], me = '', products = new Map(), stops = [], away = false, told = '';
+  let lib = null, client = null, status = null, joining = null, making = null, slug = '', house = null, view = () => null, rooms = new Map(), others = [], me = '', products = new Map(), stops = [], away = false, told = '', look = false, viewSlug = { of: '', at: '' };
   const fn = (name) => name.split('.').reduce((a, k) => a[k], lib.anyApi), call = (kind, name, args) => client[kind](fn(name), args), watch = (name, args, cb, no) => { const stop = client.onUpdate(fn(name), args, cb, (e) => { console.warn(name, e.message); no?.(e); }); let on = true; return () => { if (on) { on = false; stop(); } }; }; // stopped once: the client throws at a second time
 
   // ---------- the way there ----------
@@ -29,29 +29,32 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   })().catch((e) => { console.warn(e); joining = null; return false; }));
   async function start() { if (!await join() || status) return !!status; return new Promise((ok) => { watch('status.get', {}, (s) => { const first = !status; status = s || {}; if (first) { ok(true); started(status, lib); } draw(); }, () => ok(false)); }); }
   let down = 0; function connection(s) { // a blink says nothing; three seconds do, and only while there is something that is not saved
-    const off = !s.isWebSocketConnected; if (off === away) return; away = off; clearTimeout(down); if (off) down = setTimeout(() => { if (away && slug) { told = 'off'; tell('Not connected. What you change stays here, and is saved when the connection is back.', { ms: 0 }); } }, 3000); else { if (told === 'off') { told = ''; tell(''); tell('Connected again.', { ms: 2400 }); } poke(); }
+    const off = !s.isWebSocketConnected; if (off === away) return; away = off; clearTimeout(down); if (off) down = setTimeout(() => { if (away && slug) { told = 'off'; tell(look ? 'Not connected. What others change shows up when the connection is back.' : 'Not connected. What you change stays here, and is saved when the connection is back.', { ms: 0 }); } }, 3000); else { if (told === 'off') { told = ''; tell(''); tell('Connected again.', { ms: 2400 }); } poke(); }
   }
 
   // ---------- one house ----------
   const flat = (h) => ({ version: 2, name: h.name, floors: h.floors.map((f) => ({ id: f.id, name: f.name, rooms: f.rooms.map((r) => ({ ...C.clone(r), fittings: C.clone(r.fittings || []) })) })) });
   async function open(at) { // → a Core house, or null when there is none behind the link. Throws when nobody answers
     hush(at); if (!await later(join(), 9000)) throw new Error('off'); const first = await later(new Promise((ok, no) => { const stop = watch('houses.get', { slug: at }, (d) => { ok({ d, stop }); if (slug === at) heard(d); }, no); }), 12000);
-    if (!first.d) { first.stop(); return null; } house = C.openHouse(first.d.house); attach(at, first.d.versions, house, first.stop); return house;
+    if (!first.d) { first.stop(); return null; } house = C.openHouse(first.d.house); attach(at, first.d.versions, house, first.stop, first.d.canEdit === false); return house;
   }
   const holds = (r) => C.holds(r);
-  function attach(at, versions, h, stop) {
-    leave(); slug = at; hush(at); house = h; view = () => now(at)?.view || null; rooms = new Map(C.roomsOf(h).map((r) => [r.id, { r, v: versions?.[r.id] ?? 0, base: holds(r), latest: null, on: false, more: false, refused: null, wait: -1 }])); stops.push(stop); follow();
+  function attach(at, versions, h, stop, only = false) { // only: this link is only for looking. The server refuses everything else by itself; the page just doesn't offer it
+    leave(); slug = at; look = only; hush(at); house = h; view = () => now(at)?.view || null; rooms = new Map(C.roomsOf(h).map((r) => [r.id, { r, v: versions?.[r.id] ?? 0, base: holds(r), latest: null, on: false, more: false, refused: null, wait: -1 }])); stops.push(stop); follow();
   }
-  function leave() { stops.splice(0).forEach((f) => f()); clearInterval(beating); others = []; me = ''; products = new Map(); slug = ''; }
+  function leave() { stops.splice(0).forEach((f) => f()); clearInterval(beating); others = []; me = ''; products = new Map(); slug = ''; look = false; }
   // The house in view gets a link of its own, if it has none. Whatever needs the server asks for this first.
   async function ensure() {
-    const n = now(); if (slug && n.house === house) return slug; if (making) return making;
+    const n = now(); if (slug && n.house === house) { if (look) throw Object.assign(new Error('look'), { said: 'This link is only for looking.' }); return slug; } if (making) return making;
     return (making = (async () => {
       if (!await later(start(), 12000)) throw new Error('off'); const h = n.house, sent = flat(h), was = C.roomsOf(sent).map((r) => holds(r)), made = await later(call('mutation', 'houses.create', { house: sent, visitor }), 15000); if (!made?.ok) throw Object.assign(new Error('refused'), { said: made?.message }); const at = made.slug; let first = null;
       const stop = watch('houses.get', { slug: at }, (d) => { if (slug === at) heard(d); else first = d; }); attach(at, {}, h, stop); C.roomsOf(sent).forEach((r, k) => { const rm = rooms.get(r.id); if (rm) { rm.base = was[k]; rm.v = -1; } }); // the first answer brings the versions
       if (first) heard(first); took(at, h); return at;
     })().finally(() => { making = null; }));
   }
+
+  const link = (at = slug) => `${location.origin}${location.pathname}?house=${at}`, locked = (h) => look && !!slug && h === house;
+  async function viewLink() { const s = await ensure(); if (viewSlug.of !== s) { const a = await later(call('mutation', 'houses.viewLink', { slug: s }), 15000); if (!a?.ok) throw Object.assign(new Error('refused'), { said: a?.message }); hush(a.viewSlug); viewSlug = { of: s, at: a.viewSlug }; } return link(viewSlug.at); } // the same house, only to look at
 
   // ---------- each room: what is here, what the server has, and what to do about the difference ----------
   function heard(d) {
@@ -73,7 +76,7 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
       if (!await adopt(r, next, mine, asking)) { rm.more = !engaged(rm, asking); return; } rm.v = v; rm.base = theirs; rm.refused = null;
       if (clash) tell(`${who(r.id)} changed the ${low(r)} at the same moment. Theirs is showing.`, { ms: 0, label: 'Use mine', act: () => insist(rm, mine) }); draw();
     }
-    if (!dirty(rm) || rm.v < 0 || rm.wait === rm.v) return; const sent = holds(r); if (rm.refused && C.sameRoom(rm.refused, sent)) return;
+    if (look || !dirty(rm) || rm.v < 0 || rm.wait === rm.v) return; const sent = holds(r); if (rm.refused && C.sameRoom(rm.refused, sent)) return;
     const a = await call('mutation', 'rooms.save', { slug, roomId: r.id, items: sent.items, fittings: sent.fittings, wall: sent.wall, floor: sent.floor, baseVersion: rm.v, visitor });
     if (a?.ok) { rm.v = Math.max(rm.v, a.version); rm.base = sent; rm.refused = null; rm.more = true; return; }
     if (a?.kind === 'stale') { if (rm.latest?.v > rm.v) rm.more = true; else { rm.wait = rm.v; setTimeout(() => { if (rm.wait === rm.v) { rm.wait = -1; poke(); } }, 5000); } return; } // theirs is on its way to us
@@ -88,13 +91,13 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
     await V.prepare(r.id, next, ps); if (V.arranger.engaged(r.id, asking) || !C.sameRoom(holds(r), cur)) return false;
     V.arranger.moved(r.id, (was) => C.merge(cur, was, next, 'mine').room); V.drawnAs(r.id); Object.assign(r, C.clone(next)); V.become(r.id, ps, { now: V !== now().view }); V.arranger.resync(r); return true;
   }
-  const low = (r) => r.name.toLowerCase(), who = (id) => { const l = people().filter((o) => o.roomId === id); return l.length === 1 ? l[0].name : 'Someone else'; };
+  const low = (r) => r.name.toLowerCase(), who = (id) => { const l = people().filter((o) => o.roomId === id && !o.looking); return l.length === 1 ? l[0].name : 'Someone else'; };
 
   // ---------- who else is here ----------
   let beating = 0, spot = '', soon = 0; const people = () => (me ? others.filter((o) => o.visitor !== me) : []); // until the server has said which one we are, nobody is shown
   async function beat() { if (!slug || document.hidden) return; const [roomId, pieceId] = spot.split('|'); try { const a = await call('mutation', 'presence.beat', { slug, visitor, ...(roomId ? { roomId } : {}), ...(pieceId ? { pieceId } : {}) }); if (a?.visitor && a.visitor !== me) { me = a.visitor; draw(); } } catch (e) { console.warn(e.message); } }
   function follow() {
-    beat(); beating = setInterval(beat, BEAT); const s = slug, clean = (l) => (Array.isArray(l) ? l : []).slice(0, 30).map((o) => ({ visitor: String(o.visitor), name: String(o.name || 'Someone').slice(0, 24), colour: /^#[0-9a-f]{6}$/i.test(o.colour) ? o.colour : '#d6e8ff', roomId: o.roomId || null, pieceId: o.pieceId || null }));
+    beat(); beating = setInterval(beat, BEAT); const s = slug, clean = (l) => (Array.isArray(l) ? l : []).slice(0, 30).map((o) => ({ visitor: String(o.visitor), name: String(o.name || 'Someone').slice(0, 24), colour: /^#[0-9a-f]{6}$/i.test(o.colour) ? o.colour : '#d6e8ff', roomId: o.roomId || null, pieceId: o.pieceId || null, looking: o.looking === true }));
     stops.push(watch('presence.list', { slug: s }, (l) => { const n = clean(l); if (JSON.stringify(n) !== JSON.stringify(others)) { others = n; draw(); } })); stops.push(watch('products.list', { slug: s }, (l) => { products = new Map((Array.isArray(l) ? l : []).map(product).filter(Boolean).map((p) => [p.sku, p])); draw(); }));
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { beat(); poke(); } });
@@ -122,5 +125,5 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   }
   async function voice() { const s = await ensure(); return later(call('action', 'voice.token', { slug: s, visitor }), 12000); }
 
-  return { locate, get there() { return there; }, get api() { return api; }, start, open, ensure, poke, here, read, size, fit, ask, voice, get on() { return !!status; }, get status() { return status || {}; }, get slug() { return slug; }, get house() { return slug ? house : null; }, get off() { return away; }, people, product: (sku) => products.get(sku) || null, products: () => [...products.values()].filter(whole), link: (at = slug) => `${location.origin}${location.pathname}?house=${at}`, get saved() { return [...rooms.values()].every((rm) => !dirty(rm)); } };
+  return { locate, get there() { return there; }, get api() { return api; }, start, open, ensure, poke, here, read, size, fit, ask, voice, get on() { return !!status; }, get status() { return status || {}; }, get slug() { return slug; }, get house() { return slug ? house : null; }, get off() { return away; }, people, product: (sku) => products.get(sku) || null, products: () => [...products.values()].filter(whole), link, viewLink, locked, get saved() { return [...rooms.values()].every((rm) => !dirty(rm)); } };
 }
