@@ -23,20 +23,20 @@ As of 24 December 2026. The tests use stand-ins on this computer, and a stand-in
 | Firecrawl | **live, 23 December 2026.** The probe's IKEA sofa came back as on its page: 207 × 85.1 × 94 cm, $799. Twenty shop links after that, one of them with a wrong size: `docs/links.md` | `node tools/probe-partners.mjs firecrawl` | 1 page read: 5 credits |
 | The AI behind Ask (Cloudflare Workers AI) | **live, 24 December 2026.** 11 requests on the live site, all answered: see below. | `node tools/probe-partners.mjs ask` (added later, not yet run live) | 1 question, 1 to 3 model calls, more if the backup steps in |
 | AssemblyAI | **live, 23 December 2026.** A Mac's voice said "make the walls green", and "Make the walls green." came back; the same again through the live site's backend on 24 December. On 24 December, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed | `node tools/probe-partners.mjs assemblyai` | 1 session of a few seconds |
-| Sentry | **live, 23 December 2026, with one fault, since fixed in the code.** It accepted one report, without the house's link in it. But that report asked Sentry to note the visitor's internet address. The repair is on the live site, but no report has been sent since to confirm it: see below | `node tools/probe-partners.mjs sentry` (needs `npm start` too) | 1 event |
+| Sentry | **live, 23 December 2026, with one fault, since fixed in the code.** It accepted one report, without the house's link in it. But that report asked Sentry to note the visitor's internet address. On 24 December the repair was confirmed from the live site: see below | `node tools/probe-partners.mjs sentry` (needs `npm start` too) | 2 events so far |
 
 **The four probes spend money.** Each says what it will do and waits for you to type `spend`. Without a key it stops before asking anybody. The cap is 5 probes per
 partner a day, written down before the call. They go through the app's own functions, so the app's limits count them too. `--convex <address>` picks another deployment.
 
 After the next probe, replace that partner's state with the date and what happened, also when it failed.
 
-**Sentry, 24 December 2026:** `node tools/check-live-sentry.mjs` opened the live page and intercepted a deliberately thrown error before it could reach Sentry. The request had no IP address field and did not ask Sentry to infer one. This checks what the live page sends; it does not confirm receipt or what Sentry stores. It blocks the report and makes no paid partner call.
+**Sentry, 24 December 2026:** `node tools/check-live-sentry.mjs` opened the live page and intercepted a deliberately thrown error before it could reach Sentry. The request had no IP address field and did not ask Sentry to infer one. Run again with `--send`, it let that one made-up error through after the same checks, and Sentry answered 200. We have not looked at what Sentry stores.
 
 - **Firecrawl:** compare the printed size and price with the page itself. The full test of twenty shop links is separate: `docs/links.md`. The probe's sofa is in neither of its sets.
 - **AssemblyAI:** a Mac speaks "make the walls green" and the words that came back are printed. One person has since said it into a real microphone on the live site, and reported that it was heard right and the walls changed.
 - **Sentry:** the error is thrown in a real page of a new house, and the probe fails if the report holds that house's link, or asks Sentry to note the visitor's internet address.
   It failed on that on 23 December 2026: this version of Sentry's library ignores `sendDefaultPii: false`. `web/errors.js` now says `dataCollection: { userInfo: false }`, which turned the request off when tried
-  without sending anything. No report has been sent live since, so run this probe once more. We have not looked inside the Sentry project itself.
+  without sending anything. The report sent on 24 December (above) did not ask for it.
 
 Spent on 23 December 2026: 57 page reads (46 for the probe and the link test, 3 for the film, 8 to check the repair described in `docs/links.md`), 1 speech session of a few seconds (30 seconds written down for it), 1 Sentry event.
 
