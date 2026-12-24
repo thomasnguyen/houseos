@@ -89,7 +89,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - It checks whether a piece fits where it stands. It doesn't know if it gets through the front door or up the stairs.
 - It treats every piece as a plain box. An L-shaped sofa takes up the whole rectangle.
 - A shop can change its page, or write a size in a way our code doesn't know. Then you type the size. An answer is kept for a day.
-- The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. **This way of reading them has not run on the live site yet:** it is tested on a local Convex with a stand-in for Firecrawl.
+- The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. On 24 December 2026 each of the three was pressed once on the live site: all three were read from the shop's page, in 2 to 4 seconds. The fallback has only been tried locally, against a stand-in.
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. Anyone with a house's link can change the house.

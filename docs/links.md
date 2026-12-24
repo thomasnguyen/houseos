@@ -97,7 +97,7 @@ size. Two sizes that disagree still count as none, and the app asks. The model s
 
 - **This is not a new score.** The links were picked because they had failed or are the app's examples, and all eight readings were made within minutes.
 - **The held-out result above stands as it was, and measured the old code.** Saved text of six held-out pages was used to check the repair, so those links can't serve as unseen ones again.
-- The three example links in the app are read live once a day in the code as it is now, with a marked saved reading of 23 December 2026 to fall back on. That has not run on the live site yet (`docs/FAKED.md`).
+- The three example links in the app are read live once a day in the code as it is now, with a marked saved reading of 23 December 2026 to fall back on. Each was pressed once on the live site on 24 December 2026 and read from the shop's page (`docs/live-runs.md`).
 
 ## How the links were chosen
 Eight shops, named beforehand: IKEA, Wayfair, West Elm, Article, Amazon, Target, CB2, Crate & Barrel. From each, the first sofa in its own listing at the

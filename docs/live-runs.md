@@ -40,6 +40,16 @@ After the next probe, replace that partner's state with the date and what happen
 
 Spent on 23 December 2026: 57 page reads (46 for the probe and the link test, 3 for the film, 8 to check the repair described in `docs/links.md`), 1 speech session of a few seconds (30 seconds written down for it), 1 Sentry event.
 
+**The three example links, live, 24 December 2026.** A script in Chrome pressed each once at https://determined-okapi-225.convex.site: 3 page reads.
+
+| Example | Time | What the card said |
+|---|---|---|
+| IKEA Kivik | 3.6 s | Fits. 227 × 94.9 cm, 82.9 cm high, $1,299 |
+| Article Timber | 2.4 s | Fits. 228.6 × 91.4 cm, 82.6 cm high, $1,299 |
+| Crate sectional | 3.8 s | Doesn't fit there: a floor lamp is in the way. 317.5 × 162.6 cm, 63.5 cm high, $3,698 |
+
+Each card said "Read from the shop's page on 24 December". We did not compare these three with the shops' pages again that day.
+
 ## Limits on what costs money
 Each house has its own limit, and the whole site has two, one for the hour and one for the day, because anyone can make a new house (`convex/utils/limits.ts`).
 
@@ -56,7 +66,7 @@ Each house has its own limit, and the whole site has two, one for the hour and o
   one person from another. The money is capped; being open to all isn't guaranteed.
 - A page read in the last 24 hours is given again without a new read. That costs nothing and still works when a limit is reached. The three example links are read
   once a day at most for the whole site, outside the visitors' limits, so they cost three reads a day at the most. Without a key, or when that reading fails, they show
-  a saved one, marked as saved (`convex/utils/examples.ts`). **This way of reading them has not run on the live site yet:** it is tested on a local Convex with a stand-in for Firecrawl.
+  a saved one, marked as saved (`convex/utils/examples.ts`). On 24 December 2026 each of the three was pressed once on the live site: all three were read from the shop's page, in 2 to 4 seconds. The fallback has only been tried locally, against a stand-in.
 - **What a page read costs: 5 Firecrawl credits**, 1 for the page and 4 because a model also answers questions about it (is this one piece of furniture, what kind, what colour) (https://docs.firecrawl.dev/billing, read on 23 December 2026). Firecrawl's own count on our reads also said 5,
   also when it answered from its own copy. A page the shop blocks costs nothing. So 57 reads came to at most 285 credits.
 
