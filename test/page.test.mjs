@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
-import { question, readAnswer } from '../convex/page.ts';
+import { question, readAnswer, whatIsMissing } from '../convex/page.ts';
 import { cleanUrl } from '../convex/utils/address.ts';
 import { sizeLines } from '../convex/utils/find.ts';
 import { agrees, manySizes, priceLine, spelled } from '../convex/utils/main.ts';
@@ -60,6 +60,19 @@ assert.deepEqual(at3('Size 95 x 228 x 83 cm'), [null, null, null, '', [95, 228, 
   assert.deepEqual(at3('Measurements\n89 3/8 "\nWidth\n37 3/8 "\nDepth\n32 5/8 "\nHeight'), NONE, 'numbers above their labels'); }
 { const f = (more, metadata) => { const { price, currency } = read({}, { markdown: markdown + more, ...(metadata ? { metadata } : {}) }); return [price, currency]; }, title = 'Harper Sofa | Shop'; // whose dollars
   assert.deepEqual(f(''), [1299, 'USD']); assert.deepEqual(f('\nPrices in CAD'), [1299, 'CAD']); assert.deepEqual(f('\nPrices in COP'), [null, null]); assert.deepEqual(f('', { title, 'og:price:currency': 'CAD' }), [1299, 'CAD']); }
+// What the person is asked for, in words
+{
+  const known = { type: 'sofa', w: 2, d: 0.9, h: 0.8 };
+  const says = (facts, words) => assert.equal(whatIsMissing({ ...known, ...facts }), words);
+  says({}, null);
+  says({ w: null }, 'We couldn’t tell from the page how wide it is.');
+  says({ w: null, d: null, h: null }, 'We couldn’t tell from the page how wide it is, how deep it is or how high it is.');
+  says({ type: null }, 'We couldn’t tell from the page what kind of piece it is.');
+  says({ type: null, d: null }, 'We couldn’t tell from the page what kind of piece it is or how deep it is.');
+  says({ h: null, clash: ['h'] }, 'The page gives two different sizes for how high it is.');
+  says({ w: null, d: null, clash: ['w', 'd'] }, 'The page gives two different sizes for how wide it is and how deep it is.');
+  says({ w: null, h: null, clash: ['w'] }, 'The page gives two different sizes for how wide it is. We couldn’t tell from the page how high it is.');
+}
 assert.equal(question(URL_).url, URL_); assert.equal(question(URL_).formats[1].type, 'json');
 
 // partner.ts uses a TypeScript shorthand Node can't strip, so esbuild turns it into plain JavaScript first
