@@ -549,7 +549,7 @@ like "under $1,500", also caps what that request buys. The server stops at 75 se
 
 - **Working:** showroom front page (sample house, two floors, nine rooms, real models), a request answered in the room (played with saved replies and the built-in planner), opening a scan in the showroom with the build sequence, multi-floor scan import, room picker by floor, plan and 3D for one room, editing, room makeover, house-wide shopping list.
 - **Real model calls through the proxy:** `/api/ask` on 12 requests with two models, seven makeovers (six from the page itself), one photo estimate from a screenshot. **Never tried:** Claude itself, and a real answer in the showroom (`tools/film-ask.mjs --real` is ready for it).
-- **`ios/` has never run on a real device:** it builds, runs in a simulator, and its conversion and handover are tested there. The scanning screen itself (`ScanView.swift`), joining rooms and the camera permission have never run.
+- **`ios/` has never run on a real device:** it builds, runs in a simulator, and its conversion and handover are tested there, also with Apple's published scan of a real home (`test/apple-home.json`; `ios/Tests/RealScanTests.swift` takes any folder of CapturedRoom files). `StructureBuilder` gives back no rooms in a simulator, so joining is untested; the app then sends the rooms as scanned. The scanning screen itself (`ScanView.swift`), joining rooms and the camera permission have never run.
 - **In `core.js` but not used by the UI yet:** `houseJobs`, `addRoom`, `moveRoom`, `turnRoom`, `rejoin`. All have tests. (`behind` is used by the showroom, to find the walls two rooms share.)
 
 ## Next tasks, in order
