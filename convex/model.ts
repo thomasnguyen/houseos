@@ -1,21 +1,19 @@
 // The language model behind Ask: gpt-oss-120b on Cloudflare Workers AI, through our own proxy, with a quicker model standing by.
 // ask.js writes the prompt, checks every change the model proposes against the room, and asks again (three times at most) when something doesn't
-// fit. What is stored is only what passed.
+// fit. What is stored is only what passed. Which model is asked, and when, is in utils/relay.ts.
 import { env, internalAction } from './_generated/server';
 import { internal } from './_generated/api';
 import { v, type Infer } from 'convex/values';
 import AskJs from '../ask.js';
 import type { CatalogPiece, Room } from './core';
 import { PartnerError, logTrouble, post, type Trouble } from './utils/partner';
+import { relay, type Caller } from './utils/relay';
 import type { askAnswer } from './utils/shapes.ts';
 
 const MAIN = '@cf/openai/gpt-oss-120b';
 const BACKUP = '@cf/meta/llama-4-scout-17b-16e-instruct';
 
-// The longest it may take, in ms
-const ONE_QUESTION = 110_000; // all tries together
-const MAIN_TRY = 40_000;
-const BACKUP_TRY = 70_000;
+const ONE_QUESTION = 70_000; // ms, all calls together. The page stops waiting at 75 seconds
 const TOO_SHORT = 5_000; // with less than this left, another call has no chance
 
 const SORRY: Record<Trouble, string> = {
@@ -28,7 +26,7 @@ const SORRY: Record<Trouble, string> = {
 };
 
 type Message = { role: string; content: string };
-type Send = (messages: Message[]) => Promise<string>;
+type Send = ReturnType<typeof relay<Message[]>>;
 type Answer = Infer<typeof askAnswer>;
 type Question = {
   room: Omit<Room, 'fittings'>;
@@ -62,26 +60,18 @@ export const think = internalAction({
   },
 });
 
-// Sends the messages of one question. When the main model is slow, busy or broken, the backup takes over for the rest of that question.
 function sender(deadline: number): Send {
-  let useBackup = false;
-  return async (messages) => {
-    if (!useBackup) {
-      try {
-        return await callModel(MAIN, messages, MAIN_TRY, deadline);
-      } catch (e) {
-        const backupCouldHelp = e instanceof PartnerError && ['timeout', 'busy', 'error'].includes(e.trouble);
-        if (!backupCouldHelp) throw e;
-        logTrouble('model', e);
-        useBackup = true;
-      }
-    }
-    return callModel(BACKUP, messages, BACKUP_TRY, deadline);
-  };
+  return relay<Message[]>({
+    call: (who, messages, signal) => callModel(who, messages, deadline, signal),
+    backupCouldHelp: (e) => e instanceof PartnerError && ['timeout', 'busy', 'error'].includes(e.trouble),
+    onTrouble: (e) => logTrouble('model', e),
+  });
 }
 
-async function callModel(model: string, messages: Message[], longest: number, deadline: number) {
-  const ms = Math.min(longest, deadline - Date.now());
+async function callModel(who: Caller, messages: Message[], deadline: number, signal: AbortSignal) {
+  const model = who === 'main' ? MAIN : BACKUP;
+  const startedAt = Date.now();
+  const ms = deadline - startedAt;
   if (ms < TOO_SHORT) throw new PartnerError('timeout');
   const effort = model === MAIN ? [{ role: 'system', content: 'Reasoning: low' }] : []; // only the main model reasons first
   const reply = await post(
@@ -89,7 +79,12 @@ async function callModel(model: string, messages: Message[], longest: number, de
     `Bearer ${env.AI_PROXY_TOKEN}`,
     { model, max_tokens: 8000, temperature: 0.2, messages: [...effort, ...messages] },
     ms,
+    signal,
   );
+  // How long, and how many tokens it wrote, thinking included: what tells a slow queue from a long think. Numbers only
+  const written = Number((reply.usage as { completion_tokens?: unknown } | undefined)?.completion_tokens);
+  const tokens = Number.isFinite(written) ? `, ${written} tokens` : '';
+  console.info(`model: ${who} answered in ${((Date.now() - startedAt) / 1000).toFixed(1)} s${tokens}`);
   return contentOf(reply);
 }
 
