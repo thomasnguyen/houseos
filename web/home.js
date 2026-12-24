@@ -9,6 +9,9 @@ import { createLink, price } from './link.js';
 import { createShare } from './share.js';
 import { begin, hush } from './errors.js';
 const C = window.Core, $ = (s) => document.querySelector(s), body = document.body, q = new URLSearchParams(location.search);
+// ?showroom&link=<a shop's address>, from the landing page. It is taken out of the address at once, so a reload does not read it again. ours: it came from our own page
+const sent = q.get('link'), ours = (() => { try { return new URL(document.referrer).origin === location.origin; } catch { return false; } })();
+if (sent !== null) { const u = new URL(location.href); u.searchParams.delete('link'); if (!u.search) u.search = '?showroom'; history.replaceState(history.state, '', u.href.replace(/([?&]showroom)=(?=&|#|$)/, '$1')); }
 const bare = q.has('bare'); if (bare) body.classList.add('bare');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US'), area = (r) => Math.abs(C.area(r.poly)), count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, once = (store, key) => { try { const s = window[store], had = s.getItem(key); s.setItem(key, '1'); return !had; } catch { return true; } }; // `store` by name: with storage blocked, even naming window.localStorage throws
@@ -95,7 +98,7 @@ try {
     if (handed) { const lift = () => { if (!v.resting()) return requestAnimationFrame(lift); handed.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in-out', fill: 'forwards' }).finished.finally(() => { handed.remove(); landed(); }); }; requestAnimationFrame(() => requestAnimationFrame(lift)); } // our own house is under it, in the same place
     start.stage(v, make); if (got && !got.h) tell(got.e ? 'The shared house can’t be reached right now. This is the sample house.' : 'No house was found behind this link. Part of it may be missing, so ask for it again. This is the sample house.', { ms: 0, ...(got.e ? { label: 'Try again', act: () => location.reload() } : {}) });
     if (brokenIn(location.search)) tell('This link is incomplete, so it opens no house. Ask for it again. This is the sample house.', { ms: 0 });
-    (window.requestIdleCallback || setTimeout)(async () => { await down; await offers; link.begin(); if (live.there) draw(); if (await live.start()) draw(); }); // after the first picture: the house never waits for the server
+    (window.requestIdleCallback || setTimeout)(async () => { await down; await offers; link.begin(); if (live.there) draw(); if (await live.start()) { draw(); if (sent) link.arrive(sent, ours); } }); // after the first picture: the house never waits for the server
     if (view.focus.level === 'house' && !start.busy && once('localStorage', 'showroom-turned')) { turn = true; quiet(); $('#c').addEventListener('pointerdown', () => { turn = false; quiet(); }, { once: true }); }
   } catch (e) { console.warn(e); clearTimeout(late); view = null; start.failed(); plain('<p>This browser can’t draw the 3D house. The plan view still works.</p><a class="btn main" href="workbench.html">Open the plan view</a>'); }
 } catch (e) { console.warn(e); clearTimeout(late); start.failed(); plain('<p>The showroom didn’t load. Check the connection and reload.</p><button class="btn main" id="again">Reload</button>'); }

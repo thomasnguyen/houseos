@@ -185,7 +185,9 @@ export function createLink({ cue = () => {}, live, dock, at, draw, view, hands, 
 
   return {
     // may the field be seen? Not while the landing page's last frame still lies over our house
-    begin() { shown = true; }, open, examples(l) { some = (Array.isArray(l) ? l : []).map((o) => { const url = address(typeof o === 'string' ? o : o?.url || ''); return url && { url, name: String((typeof o === 'object' && o.name) || new URL(url).hostname.replace(/^www\./, '')).slice(0, 34) }; }).filter(Boolean).slice(0, 3); tries.innerHTML = some.length ? '<span class="lnote short">Try one</span>' + some.map((o, n) => `<button class="eg" type="button" data-n="${n}">${esc(o.name)}</button>`).join('') : ''; },
+    begin() { shown = true; }, open,
+    // a link that came in the page's own address. From our own page it is read at once; from anywhere else it only waits in the field, because a read costs money
+    arrive(t, ours) { const url = address(t); if (!url || new URL(url).host === location.host || !open() || off()) return; field.value = url; ready(); if (ours) bar.requestSubmit(); }, examples(l) { some = (Array.isArray(l) ? l : []).map((o) => { const url = address(typeof o === 'string' ? o : o?.url || ''); return url && { url, name: String((typeof o === 'object' && o.name) || new URL(url).hostname.replace(/^www\./, '')).slice(0, 34) }; }).filter(Boolean).slice(0, 3); tries.innerHTML = some.length ? '<span class="lnote short">Try one</span>' + some.map((o, n) => `<button class="eg" type="button" data-n="${n}">${esc(o.name)}</button>`).join('') : ''; },
     place: label,
     get line() { return up; }, shut, spent: () => spent, get top() { return up ? line.getBoundingClientRect().top : 1e9; }, get hint() { return there() && !used && !off(); }, // hint: has this visitor yet to find it?
     get card() { return !!job; }, get stage() { return job?.state || ''; }, paint, close,

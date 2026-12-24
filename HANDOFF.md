@@ -447,6 +447,8 @@ It was a headline, a field and three examples over the top of the house. Now `we
 - **One line at a time.** `link.js` closes the lamp's line through `other()`, and `lamp.js` closes the link's the same way, also when an answer that waited comes up. While a request is out the link's line does not open: it says to wait.
 - **Both lines take a press on empty ground for themselves** (`spent()`): it closes the line and does not leave the room.
 - **Pasted anywhere:** a whole `http(s)` address, pasted while no field is in use, opens the line and is sent. Words, an address inside a sentence and a link to this app itself are left alone.
+- **`?showroom&link=<address>`** opens the line with that address in it once the house is drawn and the server has answered. It is read by itself only when the page before was one of ours (`document.referrer`): each new read costs money. From anywhere else, and
+  with a browser that tells no referrer, it waits in the field for a press. `home.js` takes `link` out of the address first, so a reload reads nothing. A bad address is ignored.
 - **`localStorage['showroom-linked']`** is set the first time the line opens. Until then the quiet line over the rooms, at house level, says what a link is for.
 - **The two-row dock** (under 1024 px) has the list on the first row, because the link's button took its place. The lamp is centred by itself there, not by its neighbours. On a phone "Sample prices" may take two lines, and while a piece is picked the floor stack goes, so the path keeps its room.
 - **The lamp's hover label is gone:** the button stands there. The key, `/`, is in the lamp's `title`.
