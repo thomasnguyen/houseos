@@ -1,6 +1,6 @@
 # HouseOS for Build Break: what we are building
 
-*The plan of 23 December. Since then Ask runs on Cloudflare Workers AI, and Hedra is not part of the entry.*
+*The plan of 23 December. Since then Ask runs on Cloudflare Workers AI and Hedra was dropped. The table of functions below is kept up to date.*
 
 Entry for https://buildbreak.sh, Week 2, closes Sunday 27 December 2026, 11:59 PM PT.
 Pitch: **Paste a sofa link. See if it fits your house.**
@@ -36,7 +36,7 @@ A house's link is `/?house=<slug>`. The slug is random (128 bits or more). Whoev
 
 | Function | Type | Arguments → result |
 |---|---|---|
-| `status.get` | query | `{}` → `{ firecrawl, hedra, assemblyai: booleans, sentryDsn: string or null }` |
+| `status.get` | query | `{}` → `{ firecrawl, ask, assemblyai: booleans, sentryDsn: string or null }` |
 | `houses.create` | mutation | `{ house, visitor }` (a Core house) → `{ ok, slug }` |
 | `houses.get` | query | `{ slug }` → `null` or `{ name, house, versions: { [roomId]: number } }`, `house` put together from its rooms |
 | `rooms.save` | mutation | `{ slug, roomId, items, fittings, wall?, floor?, baseVersion, visitor }` → `{ ok, version }`; or `kind: 'stale'` (someone else changed it), `kind: 'fit'` (core.js refused it) |
@@ -47,7 +47,7 @@ A house's link is `/?house=<slug>`. The slug is random (128 bits or more). Whoev
 | `products.setSize` | mutation | `{ slug, productId, type, w, d, h, visitor }` metres, typed by the person and marked as such |
 | `products.list` | query | `{ slug }` → this house's ready products |
 | `products.fit` | query | `{ slug, productId, roomId, pieceId }` → `{ fits, reason }` from core.js, for the piece it would replace |
-| `asks.start` | mutation | `{ slug, roomId, request, selected?, visitor }` → `{ ok, askId }`; schedules the Hedra action, which reuses `ask.js` |
+| `asks.start` | mutation | `{ slug, roomId, request, selected?, visitor }` → `{ ok, askId }`; schedules the model's action, which reuses `ask.js` |
 | `asks.get` | query | `{ slug, askId }` → `{ status: 'thinking' or 'ready' or 'failed', message?, answer? }`; `answer` has the shape `/api/ask` returns today |
 | `voice.token` | action | `{ slug, visitor }` → `{ ok, token, url, sampleRate, expiresIn, seconds }`: open `url + '&token=' + encodeURIComponent(token)` as a WebSocket within `expiresIn` seconds, send 16-bit mono PCM; the session ends by itself after `seconds`. Send `{"type":"Terminate"}` to stop |
 

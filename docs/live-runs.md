@@ -11,7 +11,7 @@ npm start        # 2. the app at http://localhost:8787. Reads that address from 
 A key goes into Convex and nowhere else. With `npm run convex` running, this asks for the value, so it stays out of your shell history:
 
 ```sh
-npx convex env set FIRECRAWL_API_KEY     # or HEDRA_API_KEY, ASSEMBLYAI_API_KEY, SENTRY_DSN
+npx convex env set FIRECRAWL_API_KEY     # or AI_PROXY_TOKEN, ASSEMBLYAI_API_KEY, SENTRY_DSN
 ```
 
 ## The partners
@@ -21,7 +21,7 @@ As of 24 December 2026. The tests use stand-ins on this computer, and a stand-in
 |---|---|---|---|
 | Convex | **live, 24 December 2026,** at https://determined-okapi-225.convex.site. A script in Chrome used the three examples, one fresh IKEA link (right: 224.2 × 92.1 × 92.1 cm, $899) and two windows in one house | `npm run test:convex` | nothing |
 | Firecrawl | **live, 23 December 2026.** The probe's IKEA sofa came back as on its page: 207 × 85.1 × 94 cm, $799. Twenty shop links after that, one of them with a wrong size: `docs/links.md` | `node tools/probe-partners.mjs firecrawl` | 1 page read: 5 credits |
-| The AI behind Ask (Cloudflare Workers AI) | **live, 24 December 2026.** 11 requests on the live site, all answered: see below. Hedra is an unused switch in the code | none; ask in the page | 1 question, 1 to 3 model calls, more if the backup steps in |
+| The AI behind Ask (Cloudflare Workers AI) | **live, 24 December 2026.** 11 requests on the live site, all answered: see below. | `node tools/probe-partners.mjs ask` (added later, not yet run live) | 1 question, 1 to 3 model calls, more if the backup steps in |
 | AssemblyAI | **live, 23 December 2026.** A Mac's voice said "make the walls green", and "Make the walls green." came back; the same again through the live site's backend on 24 December. No real microphone or person yet | `node tools/probe-partners.mjs assemblyai` | 1 session of a few seconds |
 | Sentry | **live, 23 December 2026, with one fault, since fixed in the code.** It accepted one report, without the house's link in it. But that report asked Sentry to note the visitor's internet address. The repair has not been sent live: see below | `node tools/probe-partners.mjs sentry` (needs `npm start` too) | 1 event |
 

@@ -123,7 +123,7 @@ async function cut(page, close) {
 let failed = false
 try {
   let base = arg('app')?.replace(/\/+$/, ''), back = null
-  if (!LIVE) { const port = await free(), env = { ...process.env, PORT: port, AI: 'off' }; delete env.CONVEX_URL; srv = spawn('node', ['server.js'], { cwd: ROOT, env, stdio: 'ignore' }); base = `http://localhost:${port}`; await until('our server', () => fetch(base).then((r) => r.ok)); back = fakeConvex({ status: { hedra: true }, slow: 1600, answer: (r) => ({ reply: 'A smaller sofa.', changes: [{ do: 'swap', id: r.items.find((i) => i.type === 'sofa').id, sku: 'SF-102', why: 'Leaves more floor.' }], cannot: [] }) }) }
+  if (!LIVE) { const port = await free(), env = { ...process.env, PORT: port, AI: 'off' }; delete env.CONVEX_URL; srv = spawn('node', ['server.js'], { cwd: ROOT, env, stdio: 'ignore' }); base = `http://localhost:${port}`; await until('our server', () => fetch(base).then((r) => r.ok)); back = fakeConvex({ status: { ask: true }, slow: 1600, answer: (r) => ({ reply: 'A smaller sofa.', changes: [{ do: 'swap', id: r.items.find((i) => i.type === 'sofa').id, sku: 'SF-102', why: 'Leaves more floor.' }], cannot: [] }) }) }
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'] })
   if (LIVE) spend()
   const a = await person(base, back, WIDE, '/?showroom'); if (!(await a.text('#linkbtn'))) throw new Error('this app is not connected to Convex, so there is nothing to film')

@@ -27,7 +27,7 @@ export const SHOP = { // what the made-up shop's pages say
 }
 // answer: the name of a saved conversation, or a function of the room that gives the model's reply
 export function fakeConvex({ status = {}, slow = 500, answer = 'Movie nights under $1,500', voice, examples = null } = {}) {
-  const houses = new Map(), pages = new Set(), log = [], on = { firecrawl: true, hedra: false, assemblyai: false, sentryDsn: null, ...status }, no = (kind, message) => ({ ok: false, kind, message }); let products = 0
+  const houses = new Map(), pages = new Set(), log = [], on = { firecrawl: true, ask: false, assemblyai: false, sentryDsn: null, ...status }, no = (kind, message) => ({ ok: false, kind, message }); let products = 0
   const people = [['Maple', '#e07a5f'], ['Juniper', '#6fb98f'], ['Indigo', '#7b7fe0']], room = (h, r) => C.roomsOf(h.house).find((o) => o.id === r), item = (p) => C.asItem({ ...p, price: p.currency === 'USD' ? p.price || 0 : 0 })
   const does = {
     'status.get': () => on, 'houses.create': ({ house }) => { const slug = id(), h = C.normaliseHouse(house); C.roomsOf(h).forEach((r) => { const was = C.roomsOf(house).find((o) => o.id === r.id); r.fittings = was.fittings; r.items = was.items }); houses.set(slug, { house: C.clone(h), versions: Object.fromEntries(C.roomsOf(h).map((r) => [r.id, 1])), people: new Map(), products: new Map(), asks: new Map() }); return { ok: true, slug } },

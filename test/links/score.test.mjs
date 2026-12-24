@@ -18,8 +18,8 @@ assert.deepEqual(tally(rows), { right: 1, asked: 1, failed: 1, wrong: 0, uncheck
 assert.equal(table(rows, { l0: T }).split('\n').length, 6); assert.match(report({ development: { rows, n: 1, started: '2026-12-24T00:00:00Z' } }, { l0: T }), /^### Held-out links\n\nNot yet measured\./);
 
 const dir = mkdtempSync(path.join(tmpdir(), 'links-')), book = path.join(dir, 'spend.json');
-writeFileSync(book, JSON.stringify({ hedra: { calls: 2 }, firecrawl: { reads: CAP - 1, log: [] } })); assert.equal(takeRead(book, { link: 'a' }), CAP); assert.throws(() => takeRead(book, { link: 'b' }), /cap/);
-const b = JSON.parse(readFileSync(book, 'utf8')); assert.equal(b.firecrawl.reads, CAP); assert.equal(b.firecrawl.log.length, 1); assert.equal(b.hedra.calls, 2, 'other partners’ lines are kept');
+writeFileSync(book, JSON.stringify({ assemblyai: { calls: 2 }, firecrawl: { reads: CAP - 1, log: [] } })); assert.equal(takeRead(book, { link: 'a' }), CAP); assert.throws(() => takeRead(book, { link: 'b' }), /cap/);
+const b = JSON.parse(readFileSync(book, 'utf8')); assert.equal(b.firecrawl.reads, CAP); assert.equal(b.firecrawl.log.length, 1); assert.equal(b.assemblyai.calls, 2, 'other partners’ lines are kept');
 writeFileSync(book, '{"firecrawl":{"reads":"many"}}'); assert.throws(() => takeRead(book, {}), /how many/); rmSync(book); assert.equal(takeRead(book, {}, 20), 21, 'a lost ledger does not hide reads the results prove'); rmSync(dir, { recursive: true });
 
 const run = (score, finished = 'x') => ({ finished, rows: [{ score }] });

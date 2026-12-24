@@ -1,7 +1,7 @@
 // One small, real question to one partner, through the app's own code: proof that the wiring works once a key is set.
 // THIS SPENDS MONEY (cents). It says what it will do and waits for you to type "spend". Without a key it asks nobody anything.
 //   node tools/probe-partners.mjs firecrawl [--link <a shop's product page>]     1 page read
-//   node tools/probe-partners.mjs hedra                                          1 question to Ask: 1 to 3 model calls
+//   node tools/probe-partners.mjs ask                                            1 question to Ask: 1 to 3 model calls
 //   node tools/probe-partners.mjs assemblyai [--say "make the walls green"]      1 token and 1 session of a few seconds. The Mac's own voice speaks
 //   node tools/probe-partners.mjs sentry [--page http://localhost:8787]          1 made-up error, from a real page (npm start must be running)
 // --convex <address>: which deployment (otherwise CONVEX_URL, then http://127.0.0.1:3210). --spend: the same as typing it, for a script.
@@ -15,7 +15,7 @@ import { createInterface } from 'node:readline/promises';
 import { ConvexHttpClient } from 'convex/browser';
 import { anyApi as api } from 'convex/server';
 
-const CAP = 5, CALLS = { firecrawl: 'reads 1 shop page with Firecrawl', hedra: 'asks Hedra 1 question (1 to 3 model calls)', assemblyai: 'opens 1 AssemblyAI session of a few seconds', sentry: 'sends 1 made-up error to Sentry' };
+const CAP = 5, CALLS = { firecrawl: 'reads 1 shop page with Firecrawl', ask: 'asks the AI behind Ask 1 question (1 to 3 model calls)', assemblyai: 'opens 1 AssemblyAI session of a few seconds', sentry: 'sends 1 made-up error to Sentry' };
 const LINK = 'https://www.ikea.com/us/en/p/ekholma-sofa-hakebo-beige-s29537411/'; // in neither set of the links test, so that test stays clean
 const [partner, ...rest] = process.argv.slice(2), opt = (name, other) => { const i = rest.indexOf('--' + name); return i < 0 ? other : rest[i + 1]; }, has = (name) => rest.includes('--' + name);
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), stop = (s) => { throw new Error(s); };
@@ -44,7 +44,7 @@ const PROBES = {
     const get = () => client.query(api.products.get, { slug, productId: r.productId }), first = await get(), p = await settled(get, 'reading'); if (first.status === 'ready') stop('This page was read earlier today and that answer was used again, so nothing was proved. Give another --link.');
     if (p.status === 'failed') stop(p.message); console.log(JSON.stringify(p, null, 2)); return `the page was read (${p.status}). Compare the size and price above with the page itself`;
   },
-  async hedra() {
+  async ask() {
     const { slug, room } = await house(), t = Date.now(), r = await client.mutation(api.asks.start, { slug, roomId: room.id, request: 'Swap the sofa for a smaller one', selected: room.items.find((i) => i.type === 'sofa').id, visitor }); if (!r.ok) stop(r.message);
     const a = await settled(() => client.query(api.asks.get, { slug, askId: r.askId }), 'thinking'); if (a.status === 'failed') stop(a.message);
     console.log(JSON.stringify({ status: a.answer.status, reply: a.answer.reply, changes: a.answer.changes, refused: a.answer.refused }, null, 2)); return `an answer that parses and passed core.js, in ${((Date.now() - t) / 1000).toFixed(1)} s and ${a.answer.tries} tries`;
