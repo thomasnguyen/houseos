@@ -7,13 +7,13 @@ import { v } from 'convex/values';
 import { fitInPlaceOf, toHouse } from './core';
 import { cleanUrl } from './utils/address.ts';
 import { keptFor } from './utils/examples';
-import { GONE, houseBySlug, isVisitor, no, roomsIn } from './utils/access';
-import { slow, spend } from './utils/limits';
+import { HOUSE_NOT_FOUND, houseBySlug, isVisitor, refuse, roomsIn } from './utils/access';
+import { takeFreeTurn, takePaidTurn } from './utils/limits';
 import { MOST_LINKS, asCatalog, inUse, linkIn, linksIn, readyIn, skuOf, type Product } from './utils/links';
 import { isType, oddSize } from './utils/sizes.ts';
 
 const DAY = 86_400_000, GIVE_UP = 180_000;
-const NOT_HERE = no('missing', 'That link isn’t in this house.');
+const NOT_HERE = refuse('missing', 'That link isn’t in this house.');
 const show = (p: Product) => ({
   sku: skuOf(p), name: p.name, type: p.type, price: p.price, currency: p.currency, w: p.w, d: p.d, h: p.h, color: p.color, url: p.url, shop: p.shop, sizeFrom: p.sizeFrom, readAt: p.startedAt,
   ...(p.status === 'needs_size' && p.loose ? { loose: p.loose } : {}),
@@ -22,16 +22,16 @@ const show = (p: Product) => ({
 export const read = mutation({
   args: { slug: v.string(), url: v.string(), type: v.optional(v.union(v.string(), v.null())), visitor: v.string() },
   handler: async (ctx, args) => {
-    const house = await houseBySlug(ctx, args.slug); if (!house) return GONE;
+    const house = await houseBySlug(ctx, args.slug); if (!house) return HOUSE_NOT_FOUND;
     const link = cleanUrl(args.url), type = args.type ?? null;
-    if (!isVisitor(args.visitor) || (type && !isType(type))) return no('bad', 'That couldn’t be read. Reload the page.');
-    if (!link) return no('bad', 'Paste the full link of a shop’s page. It starts with https://');
+    if (!isVisitor(args.visitor) || (type && !isType(type))) return refuse('bad', 'That couldn’t be read. Reload the page.');
+    if (!link) return refuse('bad', 'Paste the full link of a shop’s page. It starts with https://');
 
     const now = Date.now(), kept = keptFor(link.url, type, now), fresh = (p: Product) => (p.startedAt > now - DAY || (p.startedAt === kept?.readAt && p.status === 'ready')) && p.status !== 'failed';
     const here = await ctx.db.query('products').withIndex('by_houseId_and_url', (q) => q.eq('houseId', house._id).eq('url', link.url)).order('desc').first();
     if (here && fresh(here)) return { ok: true as const, productId: here._id };
     const again = here && here.status !== 'ready' ? here._id : null; // a ready one may stand in a room, so a new reading never writes over it
-    if (!again && (await linksIn(ctx, house)).length === MOST_LINKS) return no('busy', `A house can hold ${MOST_LINKS} links.`);
+    if (!again && (await linksIn(ctx, house)).length === MOST_LINKS) return refuse('busy', `A house can hold ${MOST_LINKS} links.`);
     const keep = async (row: Omit<Product, '_id' | '_creationTime'>) => { if (!again) return ctx.db.insert('products', row); await ctx.db.replace(again, row); return again; };
 
     // An example from the first screen: the dated reading we keep of it. Neither a key nor a turn is needed
@@ -42,8 +42,8 @@ export const read = mutation({
     const twin = [...(await said('ready', 'page')), ...(await said('needs_size', null))].find((p) => fresh(p) && (!type || p.type === type));
     if (twin) { const { _id, _creationTime, ...known } = twin; return { ok: true as const, productId: await keep({ ...known, houseId: house._id }) }; }
 
-    if (!env.FIRECRAWL_API_KEY) return no('off', 'Reading links is off: no Firecrawl key is set.');
-    const full = await spend(ctx, 'link', house._id); if (full) return full;
+    if (!env.FIRECRAWL_API_KEY) return refuse('off', 'Reading links is off: no Firecrawl key is set.');
+    const full = await takePaidTurn(ctx, 'link', house._id); if (full) return full;
     const productId = await keep({ houseId: house._id, url: link.url, shop: link.shop, startedAt: now, status: 'reading', name: '', type, price: null, currency: null, w: null, d: null, h: null, color: '#b9aea4', sizeFrom: null });
     await ctx.scheduler.runAfter(0, internal.firecrawl.read, { productId, url: link.url, type });
     await ctx.scheduler.runAfter(GIVE_UP, internal.firecrawl.giveUp, { productId, startedAt: now });
@@ -55,7 +55,7 @@ export const read = mutation({
 export const fit = query({
   args: { slug: v.string(), productId: v.string(), roomId: v.string(), pieceId: v.string() },
   handler: async (ctx, args) => {
-    const house = await houseBySlug(ctx, args.slug); if (!house) return { fits: false, reason: GONE.message };
+    const house = await houseBySlug(ctx, args.slug); if (!house) return { fits: false, reason: HOUSE_NOT_FOUND.message };
     const p = await linkIn(ctx, house, args.productId); if (p?.status !== 'ready') return { fits: false, reason: 'We don’t know the size of this piece yet.' };
     const { floors } = toHouse(house, await roomsIn(ctx, house)), floor = floors.find((f) => f.rooms.some((r) => r.id === args.roomId)); // only this floor's rooms: the one below lies in the same place on the plan
     return fitInPlaceOf(floor?.rooms ?? [], args.roomId, args.pieceId, asCatalog(p));
@@ -80,13 +80,13 @@ export const list = query({
 export const setSize = mutation({
   args: { slug: v.string(), productId: v.string(), type: v.string(), w: v.number(), d: v.number(), h: v.number(), visitor: v.string() },
   handler: async (ctx, { slug, productId, type, w, d, h, visitor }) => {
-    const house = await houseBySlug(ctx, slug); if (!house) return GONE;
+    const house = await houseBySlug(ctx, slug); if (!house) return HOUSE_NOT_FOUND;
     const p = await linkIn(ctx, house, productId); if (!p) return NOT_HERE;
-    if (!isVisitor(visitor) || !isType(type)) return no('bad', 'Choose what kind of piece it is.');
-    if (p.status !== 'needs_size' && p.status !== 'ready') return no('bad', 'The page is still being read.');
-    const odd = oddSize(type, w, d, h); if (odd) return no('bad', odd);
-    if (p.status === 'ready' && (await inUse(ctx, house, p))) return no('bad', 'This piece stands in a room. Take it out before you change its size.');
-    const full = await slow(ctx, 'save', house._id); if (full) return full;
+    if (!isVisitor(visitor) || !isType(type)) return refuse('bad', 'Choose what kind of piece it is.');
+    if (p.status !== 'needs_size' && p.status !== 'ready') return refuse('bad', 'The page is still being read.');
+    const odd = oddSize(type, w, d, h); if (odd) return refuse('bad', odd);
+    if (p.status === 'ready' && (await inUse(ctx, house, p))) return refuse('bad', 'This piece stands in a room. Take it out before you change its size.');
+    const full = await takeFreeTurn(ctx, 'save', house._id); if (full) return full;
     await ctx.db.patch(p._id, { type, w, d, h, status: 'ready', sizeFrom: 'you', message: undefined, loose: undefined });
     return { ok: true as const };
   },

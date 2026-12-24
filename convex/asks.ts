@@ -5,8 +5,8 @@ import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import { hasModel } from './model';
 import { CATALOG, Core, toRoom } from './core';
-import { GONE, houseBySlug, isVisitor, no, roomIn, roomsIn } from './utils/access';
-import { spend } from './utils/limits';
+import { HOUSE_NOT_FOUND, houseBySlug, isVisitor, refuse, roomIn, roomsIn } from './utils/access';
+import { takePaidTurn } from './utils/limits';
 import { linkedCatalog } from './utils/links';
 
 const GIVE_UP = 180_000, DAY = 86_400_000;
@@ -14,13 +14,13 @@ const GIVE_UP = 180_000, DAY = 86_400_000;
 export const start = mutation({
   args: { slug: v.string(), roomId: v.string(), request: v.string(), selected: v.optional(v.union(v.string(), v.null())), visitor: v.string() },
   handler: async (ctx, args) => {
-    const house = await houseBySlug(ctx, args.slug); if (!house) return GONE;
+    const house = await houseBySlug(ctx, args.slug); if (!house) return HOUSE_NOT_FOUND;
     const request = args.request.trim();
-    if (!isVisitor(args.visitor) || !request) return no('bad', 'Type what you would like to change.');
-    if (request.length > 600) return no('bad', 'That’s a long one. Keep it under 600 characters.');
-    if (!(await roomIn(ctx, house, args.roomId))) return no('missing', 'That room isn’t in this house.');
-    if (!hasModel()) return no('off', 'Ask is off: no AI is set up.');
-    const full = await spend(ctx, 'ask', house._id); if (full) return full;
+    if (!isVisitor(args.visitor) || !request) return refuse('bad', 'Type what you would like to change.');
+    if (request.length > 600) return refuse('bad', 'That’s a long one. Keep it under 600 characters.');
+    if (!(await roomIn(ctx, house, args.roomId))) return refuse('missing', 'That room isn’t in this house.');
+    if (!hasModel()) return refuse('off', 'Ask is off: no AI is set up.');
+    const full = await takePaidTurn(ctx, 'ask', house._id); if (full) return full;
     const askId = await ctx.db.insert('asks', { houseId: house._id, roomId: args.roomId, request, selected: args.selected?.slice(0, 80) ?? null, startedAt: Date.now(), status: 'thinking' });
     await ctx.scheduler.runAfter(0, internal.model.think, { askId });
     await ctx.scheduler.runAfter(GIVE_UP, internal.asks.finish, { askId, message: 'The AI took too long to answer. Try again.' }); // does nothing if an answer came

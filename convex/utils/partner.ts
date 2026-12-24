@@ -15,4 +15,4 @@ export async function post(url: string, authorization: string, body: unknown, ms
   } finally { clearTimeout(timer); }
 }
 // For the log: which partner and what sort of trouble, nothing that came from outside.
-export function note(partner: string, e: unknown): Trouble { const t = e instanceof PartnerError ? e.trouble : 'error'; console.warn(`${partner}: ${t}${e instanceof PartnerError && e.status ? ` ${e.status}` : ''}`); return t; }
+export function logTrouble(partner: string, e: unknown): Trouble { const t = e instanceof PartnerError ? e.trouble : 'error'; console.warn(`${partner}: ${t}${e instanceof PartnerError && e.status ? ` ${e.status}` : ''}`); return t; }

@@ -5,7 +5,7 @@ import { env, internalAction } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import AskJs from '../ask.js';
-import { PartnerError, note, post, type Trouble } from './utils/partner';
+import { PartnerError, logTrouble, post, type Trouble } from './utils/partner';
 
 type Message = { role: string; content: string };
 const Ask = AskJs as unknown as { ask(o: { room: unknown; request: string; selected: string | null; house: string; catalog: unknown; send: (m: Message[]) => Promise<string> }): Promise<Record<string, unknown>> };
@@ -36,7 +36,7 @@ export const think = internalAction({
       if (model === BACKUP) return call(messages, model, SECOND);
       try { return await call(messages, model, FIRST); } catch (e) { // slow, busy or broken: the backup takes over for the rest of this question
         if (!(e instanceof PartnerError) || !['timeout', 'busy', 'error'].includes(e.trouble)) throw e;
-        note('model', e); return call(messages, (model = BACKUP), SECOND);
+        logTrouble('model', e); return call(messages, (model = BACKUP), SECOND);
       }
     };
     try {
@@ -45,7 +45,7 @@ export const think = internalAction({
       await ctx.runMutation(internal.asks.finish, { askId, answer: JSON.parse(JSON.stringify(answer), (k, x) => (MONEY.has(k) && typeof x === 'number' ? Math.round(x * 100) / 100 : x)) });
     } catch (e) {
       const own = e instanceof Error && 'status' in e && !(e instanceof PartnerError); // ask.js's own words are ours and safe to show
-      await ctx.runMutation(internal.asks.finish, { askId, message: own ? e.message : SORRY[note('model', e)] });
+      await ctx.runMutation(internal.asks.finish, { askId, message: own ? e.message : SORRY[logTrouble('model', e)] });
     }
   },
 });

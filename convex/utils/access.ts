@@ -2,8 +2,8 @@
 import type { Doc } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 
-export const no = (kind: 'off' | 'busy' | 'missing' | 'bad' | 'stale' | 'fit' | 'failed', message: string) => ({ ok: false as const, kind, message });
-export const GONE = no('missing', 'This house can’t be found. Check the link.');
+export const refuse = (kind: 'off' | 'busy' | 'missing' | 'bad' | 'stale' | 'fit' | 'failed', message: string) => ({ ok: false as const, kind, message });
+export const HOUSE_NOT_FOUND = refuse('missing', 'This house can’t be found. Check the link.');
 
 export const houseBySlug = (ctx: QueryCtx, slug: string) => (slug.length > 64 ? null : ctx.db.query('houses').withIndex('by_slug', (q) => q.eq('slug', slug)).unique());
 export const roomsIn = (ctx: QueryCtx, house: Doc<'houses'>) => ctx.db.query('rooms').withIndex('by_houseId_and_roomId', (q) => q.eq('houseId', house._id)).take(60);

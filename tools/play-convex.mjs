@@ -37,10 +37,10 @@ const standIn = http.createServer(async (q, r) => {
 });
 
 // Only in the copy: makes a day pass for a link, leaves one half read, and uses turns up without spending them on a partner
-const HELPERS = `import { mutation } from './_generated/server'; import { internal } from './_generated/api'; import { v } from 'convex/values'; import { houseBySlug } from './utils/access'; import { spend } from './utils/limits';
+const HELPERS = `import { mutation } from './_generated/server'; import { internal } from './_generated/api'; import { v } from 'convex/values'; import { houseBySlug } from './utils/access'; import { takePaidTurn } from './utils/limits';
 export const age = mutation({ args: { url: v.string() }, handler: async (ctx, { url }) => { for (const p of await ctx.db.query('products').withIndex('by_url', (q) => q.eq('url', url)).collect()) await ctx.db.patch(p._id, { startedAt: p.startedAt - 2 * 86400000 }); } });
 export const stuck = mutation({ args: { slug: v.string() }, handler: async (ctx, { slug }) => { const h = await houseBySlug(ctx, slug), startedAt = Date.now(), productId = await ctx.db.insert('products', { houseId: h!._id, url: 'https://a.com/', shop: 'a.com', startedAt, status: 'reading', name: '', type: null, price: null, currency: null, w: null, d: null, h: null, color: '#b9aea4', sizeFrom: null }); await ctx.scheduler.runAfter(0, internal.firecrawl.giveUp, { productId, startedAt }); return productId; } });
-export const drain = mutation({ args: { name: v.union(v.literal('link'), v.literal('ask'), v.literal('voice')), slug: v.optional(v.string()), from: v.number() }, handler: async (ctx, { name, slug, from }) => { const h = slug && (await houseBySlug(ctx, slug)); for (let i = 0; i < 25; i++) { const r = await spend(ctx, name, h ? h._id : 'nobody-' + (from + i)); if (r) return { turns: i, message: r.message }; } return { turns: 25, message: null }; } });`;
+export const drain = mutation({ args: { name: v.union(v.literal('link'), v.literal('ask'), v.literal('voice')), slug: v.optional(v.string()), from: v.number() }, handler: async (ctx, { name, slug, from }) => { const h = slug && (await houseBySlug(ctx, slug)); for (let i = 0; i < 25; i++) { const r = await takePaidTurn(ctx, name, h ? h._id : 'nobody-' + (from + i)); if (r) return { turns: i, message: r.message }; } return { turns: 25, message: null }; } });`;
 
 // ---------- a Convex of our own ----------
 const dir = mkdtempSync(path.join(tmpdir(), 'houseos-convex-')); let convex, log = '', client; const clients = [];

@@ -2,20 +2,20 @@
 import { mutation, query } from './_generated/server';
 import { v } from 'convex/values';
 import { Core, toHouse, type House } from './core';
-import { houseBySlug, isVisitor, no, roomsIn, secret, tooLong } from './utils/access';
+import { houseBySlug, isVisitor, refuse, roomsIn, secret, tooLong } from './utils/access';
 import { cleanHouse } from './utils/clean';
-import { slow } from './utils/limits';
+import { takeFreeTurn } from './utils/limits';
 
 const BIGGEST = 300_000; // characters of JSON. The sample house has 18,000
 
 export const create = mutation({
   args: { house: v.any(), visitor: v.string() },
   handler: async (ctx, args) => {
-    if (!isVisitor(args.visitor)) return no('bad', 'This browser couldn’t be recognised. Reload the page.');
-    if (tooLong(args.house, BIGGEST)) return no('bad', 'This house is too big to share.');
+    if (!isVisitor(args.visitor)) return refuse('bad', 'This browser couldn’t be recognised. Reload the page.');
+    if (tooLong(args.house, BIGGEST)) return refuse('bad', 'This house is too big to share.');
     let house: House;
-    try { house = cleanHouse(args.house); } catch (e) { return no('bad', e instanceof Error && e.constructor === Error ? e.message : 'This house couldn’t be read.'); } // our own words, never a crash's
-    const full = await slow(ctx, 'create'); if (full) return full;
+    try { house = cleanHouse(args.house); } catch (e) { return refuse('bad', e instanceof Error && e.constructor === Error ? e.message : 'This house couldn’t be read.'); } // our own words, never a crash's
+    const full = await takeFreeTurn(ctx, 'create'); if (full) return full;
 
     const slug = secret(), houseId = await ctx.db.insert('houses', { slug, name: house.name, floors: house.floors.map(({ id, name }) => ({ id, name })) });
     for (const [floor, f] of house.floors.entries()) for (const [order, r] of f.rooms.entries()) {
