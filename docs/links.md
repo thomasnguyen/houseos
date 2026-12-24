@@ -5,6 +5,8 @@ Paste a shop's link: how often does the app read the right size? Twenty links, c
 Link set `test/links/links.json`, SHA-256 `3b7fe6607a7b33213900c638d309ac8410da0b028a92b863c8c3f5129e106f68`, written 23 December 2026, 17:06:19 PST.
 No link has been swapped since. The test refuses to run if the file changes. The time is this computer's clock; nothing outside vouches for it.
 
+A second set of eight links, other shops and other kinds of furniture, was read on 24 December 2026: 5 right, 1 wrong, 1 failed, 1 unchecked. An agent checked the pages before the run, and the builder compared six of the answers with them after it. It has its own page, `docs/fresh-links.md`, and is not mixed into the figures below.
+
 ## Results
 **Held-out links, checked by hand: of 8, 5 read right, 2 asked for the size, 0 failed, 1 wrong.** An agent made this check on 23 December 2026, not a person: it compared the app's answers with each page's text. How, and what was wrong, is below the tables.
 The script's own lines in this section count less than that. Its "0 wrong" leaves out four answers and one wrong size it had no truth for, so don't quote it alone.
@@ -95,7 +97,7 @@ size. Two sizes that disagree still count as none, and the app asks. The model s
 
 - **This is not a new score.** The links were picked because they had failed or are the app's examples, and all eight readings were made within minutes.
 - **The held-out result above stands as it was, and measured the old code.** Saved text of six held-out pages was used to check the repair, so those links can't serve as unseen ones again.
-- The three example links in the app don't depend on this: they show a kept reading of 23 December 2026, with its date (`docs/FAKED.md`).
+- The three example links in the app are read live once a day in the code as it is now, with a marked saved reading of 23 December 2026 to fall back on. That has not run on the live site yet (`docs/FAKED.md`).
 
 ## How the links were chosen
 Eight shops, named beforehand: IKEA, Wayfair, West Elm, Article, Amazon, Target, CB2, Crate & Barrel. From each, the first sofa in its own listing at the
@@ -148,5 +150,5 @@ Wrong must be zero before anything is published.
 - `--live` goes through `products.read` and `products.get`, as the page does, and writes the tables above.
 - Every page read is counted in `/tmp/bb-night/spend.json` before it is asked for. The test stops at 60.
 - The deployment must not have `FIRECRAWL_BASE_URL` set. If it points at a stand-in, the test cannot tell, and its answers would not be live results.
-- The three example links are answered from their kept readings, without a read, until 15 January 2027. Two are development links and one is held out, so a new run doesn't measure those three.
+- The three example links are read once a day at most, and fall back on a saved reading. Two are development links and one is held out, so a new run may not measure those three.
 - The app keeps an answer for a day. For a new development run after a change, start from an empty local deployment; reused answers are marked in the table.

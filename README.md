@@ -17,8 +17,8 @@ Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://ww
 On 24 December 2026:
 
 - **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house. It has not been tried on a real phone.
-- **Firecrawl has read real shop pages.** On 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. [The test, and its limits](#the-test-of-real-links).
-- **AssemblyAI has turned one spoken test phrase into words.** A Mac's voice said it, not a person at a microphone.
+- **Firecrawl has read real shop pages.** On 23 December, of 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. On 24 December, of 8 new ones: 5 right, 1 wrong, 1 failed, 1 unchecked. [The tests, and their limits](#the-test-of-real-links).
+- **AssemblyAI has turned one computer-spoken test phrase into words.** On 24 December 2026, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed.
 - **Sentry has accepted one error report.**
 - **Ask answers with a real AI on the live site:** gpt-oss-120b on Cloudflare Workers AI. Of 11 requests on 24 December, 9 changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers. [What happened](docs/live-runs.md#ask-on-the-live-site).
 
@@ -40,7 +40,7 @@ Your own house works too. Open a scan file from "Your own scan". The house build
 | --- | --- | --- | --- |
 | Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Two components: the rate limiter, and static hosting to serve the site | Live, 24 December 2026 | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
 | Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
-| AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one phrase: "Make the walls green." | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
+| AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
 | Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house link, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is now switched off, and no report has been sent since | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
 
 Every key is optional. Without one, that feature says it is off and the rest works.
@@ -72,7 +72,9 @@ Twenty product links from eight shops were chosen before the app had read one: 1
 - **The script alone can't see that mistake.** Its own line has no "wrong" in it, because it had no truth for that page. Don't quote that line without this table.
 - **Readings used to vary.** Of three fresh readings made for the film, one was right and two asked for the size: a language model chose the lines, and chose differently each time. Now plain code finds them. Eight fresh readings since, of the app's three example links, were all right. That is a check of the repair, not a new score.
 
-Every link, the rules and the full tables: [docs/links.md](docs/links.md).
+**Eight new links, 24 December 2026.** Also chosen beforehand, with sofas, tables, a desk, chairs and a bed. The sizes were right on all 6 pages we could check independently. Of their prices, 4 were right, 1 was not read and 1 was wrong: $1,998 at West Elm buys a set of two chairs, and the app showed it as the price of one. The app now leaves such a price out; that was fixed after the test, on made-up pages, and not read live again. By our rule that is 5 right, 1 wrong, 1 failed (Target's page no longer exists, and the app said it couldn't read it) and 1 unchecked (CB2 blocked our check). An agent checked the pages before the run. After it, the builder, who is not an independent tester, compared the six with the shops' pages, with the app's answers in view, and reported that every size and price the app gave matched. The West Elm price still counts as wrong, because it is for two.
+
+Every link, the rules and the full tables: [docs/links.md](docs/links.md) and [docs/fresh-links.md](docs/fresh-links.md).
 
 ## What is faked
 
@@ -86,11 +88,12 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 
 - It checks whether a piece fits where it stands. It doesn't know if it gets through the front door or up the stairs.
 - It treats every piece as a plain box. An L-shaped sofa takes up the whole rectangle.
-- A shop can change its page, or write a size in a way our code doesn't know. Then you type the size. An answer is kept for a day; the three example links keep a reading of 23 December 2026 until 15 January 2027, and the card gives that date.
-- A shop can refuse to be read. None of our 20 links was refused through Firecrawl that day.
+- A shop can change its page, or write a size in a way our code doesn't know. Then you type the size. An answer is kept for a day.
+- The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. **This way of reading them has not run on the live site yet:** it is tested on a local Convex with a stand-in for Firecrawl.
+- A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. Anyone with a house's link can change the house.
-- Not yet tried: a person speaking into a microphone, and this version on a real phone.
+- Not yet tried: this version on a real phone.
 
 ## Run it yourself
 
@@ -102,7 +105,7 @@ You need Node 22.9 or later.
 
 Step 2 is optional. Without it there are no links, sharing or live sync, and the house works as before. On the bare address, a first visit shows the landing page: a box for a sofa's link, the scan film, then one real sofa followed through the app, step by step, with the partner that does each step.
 
-**Partner keys** live in Convex, never in this repo or a browser. With step 2 running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `ASSEMBLYAI_API_KEY` and `SENTRY_DSN`. Ask uses `AI_PROXY_URL` and `AI_PROXY_TOKEN`: any address that speaks the OpenAI chat format. [model.ts](convex/model.ts) can also use Hedra, if `HEDRA_API_KEY` is set; that has never been run.
+**Partner keys** live in Convex, never in this repo or a browser. With step 2 running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `ASSEMBLYAI_API_KEY` and `SENTRY_DSN`. Ask uses `AI_PROXY_URL` and `AI_PROXY_TOKEN`: any address that speaks the OpenAI chat format.
 
 **Ask without Convex.** Put `AI_PROXY_URL` and `AI_PROXY_TOKEN`, or `ANTHROPIC_API_KEY`, in `.env.local`, which git ignores. If both are set, the proxy is used; `AI=claude` switches and `AI=off` turns it off. With neither, a simple built-in planner answers. That local server has no login, so keep it on a private network: whoever reaches it can spend your credit.
 

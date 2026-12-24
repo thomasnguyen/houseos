@@ -8,10 +8,15 @@ const text = v.optional(v.string());
 const app = defineApp({
   httpPrefix: '/api', // our own routes (http.ts), so the site can own the root
   env: {
-    FIRECRAWL_API_KEY: text, HEDRA_API_KEY: text, ASSEMBLYAI_API_KEY: text, SENTRY_DSN: text,
-    AI_PROXY_URL: text, AI_PROXY_TOKEN: text, // the model behind Ask, unless a Hedra key is set
-    HEDRA_MODEL: text, // default: glm-5.3
-    FIRECRAWL_BASE_URL: text, HEDRA_BASE_URL: text, ASSEMBLYAI_BASE_URL: text, // only for tests against a local stand-in
+    FIRECRAWL_API_KEY: text,
+    ASSEMBLYAI_API_KEY: text,
+    SENTRY_DSN: text,
+    // The model behind Ask
+    AI_PROXY_URL: text,
+    AI_PROXY_TOKEN: text,
+    // Only for tests against a local stand-in
+    FIRECRAWL_BASE_URL: text,
+    ASSEMBLYAI_BASE_URL: text,
   },
 });
 app.use(rateLimiter);

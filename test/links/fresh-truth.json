@@ -1,0 +1,98 @@
+{
+  "about": "Independent agent checks on 24 December 2026: six products have checked size and price, two remain unknown. Dated headed-browser screenshots of the six follow-up pages are kept outside the repository; no person checked them.",
+  "links": {
+    "fresh-ikea-sofa": {
+      "truth": "read",
+      "nameMust": [
+        "mannarp"
+      ],
+      "width": 1.9812,
+      "depth": 0.949325,
+      "height": 0.95885,
+      "price": 499,
+      "currency": "USD",
+      "source": "https://www.ikea.com/us/en/p/mannarp-3-seat-sofa-saxemara-gray-beige-s89604049/",
+      "checkedAt": "2026-12-24T20:29:56Z",
+      "note": "Shop page: width 78 in, depth 37 3/8 in, height including back cushions 37 3/4 in; page accessed via web reader."
+    },
+    "fresh-article-coffee": {
+      "truth": "read",
+      "nameMust": [
+        "isla"
+      ],
+      "width": 1.20015,
+      "depth": 0.67945,
+      "height": 0.381,
+      "price": 899,
+      "currency": "USD",
+      "source": "https://www.article.com/product/30716/isla-47-25-travertine-coffee-table-smoked-oak",
+      "checkedAt": "2026-12-24T20:29:56Z",
+      "note": "Shop page: 47.25 in W, 26.75 in D, 15 in H; page accessed via web reader."
+    },
+    "fresh-wayfair-desk": {
+      "truth": "read",
+      "nameMust": [
+        "adjustable",
+        "desk"
+      ],
+      "width": 1.160018,
+      "depth": 0.59944,
+      "height": 0.7493,
+      "price": 156.99,
+      "currency": "USD",
+      "source": "https://www.wayfair.com/furniture/pdp/ebern-designs-modern-adjustable-desk-with-storage-and-ergonomic-design-w127349125.html?piid=256428379",
+      "checkedAt": "2026-12-24T20:35:27Z",
+      "note": "Headed Chrome, white top. Overall 45.67 in W \u00d7 23.6 in D \u00d7 29.5 in H; page says a stool is included. Dated screenshots are kept privately."
+    },
+    "fresh-westelm-chair": {
+      "truth": "read",
+      "nameMust": ["austin", "swivel", "armchair"],
+      "width": 0.7366,
+      "depth": 0.93345,
+      "height": 0.9144,
+      "price": 1998,
+      "currency": "USD",
+      "source": "https://www.westelm.com/products/austin-swivel-armchair-h2232/?sku=32695",
+      "checkedAt": "2026-12-24T20:39:16Z",
+      "note": "Headed Chrome, selected white performance chunky boucle, dark bronze, set of two. Overall one chair 29 in W x 36.75 in D x 36 in H; $1,998 is for the set of two. If the app presents that amount as a single-chair price, count it as a fault; inspect presentation manually. Dated screenshot kept privately."
+    },
+    "fresh-target-bed": {
+      "truth": "unknown",
+      "reason": "Headed Chrome returned HTTP 404 and Product not found for this URL.",
+      "checkedAt": "2026-12-24T20:35:27Z"
+    },
+    "fresh-cb2-sofa": {
+      "truth": "unknown",
+      "reason": "Headed Chrome displayed Access Denied; stopped without bypassing it.",
+      "checkedAt": "2026-12-24T20:35:27Z"
+    },
+    "fresh-pottery-table": {
+      "truth": "read",
+      "nameMust": ["pembrook", "table"],
+      "width": 1.0668,
+      "depth": 1.0668,
+      "height": 0.762,
+      "price": 1699,
+      "currency": "USD",
+      "source": "https://www.potterybarn.com/products/pembrooke-fixed-dining-table-mp/",
+      "checkedAt": "2026-12-24T20:39:16Z",
+      "note": "Headed Chrome: Pembrook Round Dining Table, overall 42 in diameter by 30 in high. Dated screenshot kept privately."
+    },
+    "fresh-burrow-chair": {
+      "truth": "read",
+      "nameMust": [
+        "union",
+        "armchair"
+      ],
+      "width": 1.016,
+      "depth": 0.9906,
+      "height": 0.8001,
+      "price": 839,
+      "currency": "USD",
+      "source": "https://burrow.com/products/union-armchair?ottoman-add-on=FLRST-OT-UN-S0-A0-C1&sku=FLRST-SF-UN-S3-A2-C0-HCF-DW",
+      "checkedAt": "2026-12-24T20:35:27Z",
+      "note": "Headed Chrome displayed Union Armchair, crushed gravel fabric, and 40 in L \u00d7 39 in D \u00d7 31.5 in H. The URL also contains a sofa SKU and an ottoman parameter, so check the selected variant again when comparing. Dated screenshot is kept privately."
+    }
+  },
+  "reviewed": true
+}

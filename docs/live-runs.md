@@ -11,7 +11,7 @@ npm start        # 2. the app at http://localhost:8787. Reads that address from 
 A key goes into Convex and nowhere else. With `npm run convex` running, this asks for the value, so it stays out of your shell history:
 
 ```sh
-npx convex env set FIRECRAWL_API_KEY     # or HEDRA_API_KEY, ASSEMBLYAI_API_KEY, SENTRY_DSN
+npx convex env set FIRECRAWL_API_KEY     # or AI_PROXY_TOKEN, ASSEMBLYAI_API_KEY, SENTRY_DSN
 ```
 
 ## The partners
@@ -21,17 +21,19 @@ As of 24 December 2026. The tests use stand-ins on this computer, and a stand-in
 |---|---|---|---|
 | Convex | **live, 24 December 2026,** at https://determined-okapi-225.convex.site. A script in Chrome used the three examples, one fresh IKEA link (right: 224.2 × 92.1 × 92.1 cm, $899) and two windows in one house | `npm run test:convex` | nothing |
 | Firecrawl | **live, 23 December 2026.** The probe's IKEA sofa came back as on its page: 207 × 85.1 × 94 cm, $799. Twenty shop links after that, one of them with a wrong size: `docs/links.md` | `node tools/probe-partners.mjs firecrawl` | 1 page read: 5 credits |
-| The AI behind Ask (Cloudflare Workers AI) | **live, 24 December 2026.** 11 requests on the live site, all answered: see below. Hedra is an unused switch in the code | none; ask in the page | 1 question, 1 to 3 model calls, more if the backup steps in |
-| AssemblyAI | **live, 23 December 2026.** A Mac's voice said "make the walls green", and "Make the walls green." came back; the same again through the live site's backend on 24 December. No real microphone or person yet | `node tools/probe-partners.mjs assemblyai` | 1 session of a few seconds |
-| Sentry | **live, 23 December 2026, with one fault, since fixed in the code.** It accepted one report, without the house's link in it. But that report asked Sentry to note the visitor's internet address. The repair has not been sent live: see below | `node tools/probe-partners.mjs sentry` (needs `npm start` too) | 1 event |
+| The AI behind Ask (Cloudflare Workers AI) | **live, 24 December 2026.** 11 requests on the live site, all answered: see below. | `node tools/probe-partners.mjs ask` (added later, not yet run live) | 1 question, 1 to 3 model calls, more if the backup steps in |
+| AssemblyAI | **live, 23 December 2026.** A Mac's voice said "make the walls green", and "Make the walls green." came back; the same again through the live site's backend on 24 December. On 24 December, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed | `node tools/probe-partners.mjs assemblyai` | 1 session of a few seconds |
+| Sentry | **live, 23 December 2026, with one fault, since fixed in the code.** It accepted one report, without the house's link in it. But that report asked Sentry to note the visitor's internet address. The repair is on the live site, but no report has been sent since to confirm it: see below | `node tools/probe-partners.mjs sentry` (needs `npm start` too) | 1 event |
 
 **The four probes spend money.** Each says what it will do and waits for you to type `spend`. Without a key it stops before asking anybody. The cap is 5 probes per
 partner a day, written down before the call. They go through the app's own functions, so the app's limits count them too. `--convex <address>` picks another deployment.
 
 After the next probe, replace that partner's state with the date and what happened, also when it failed.
 
+**Sentry, 24 December 2026:** `node tools/check-live-sentry.mjs` opened the live page and intercepted a deliberately thrown error before it could reach Sentry. The request had no IP address field and did not ask Sentry to infer one. This checks what the live page sends; it does not confirm receipt or what Sentry stores. It blocks the report and makes no paid partner call.
+
 - **Firecrawl:** compare the printed size and price with the page itself. The full test of twenty shop links is separate: `docs/links.md`. The probe's sofa is in neither of its sets.
-- **AssemblyAI:** a Mac speaks "make the walls green" and the words that came back are printed. The microphone itself still needs trying by hand, in the page.
+- **AssemblyAI:** a Mac speaks "make the walls green" and the words that came back are printed. One person has since said it into a real microphone on the live site, and reported that it was heard right and the walls changed.
 - **Sentry:** the error is thrown in a real page of a new house, and the probe fails if the report holds that house's link, or asks Sentry to note the visitor's internet address.
   It failed on that on 23 December 2026: this version of Sentry's library ignores `sendDefaultPii: false`. `web/errors.js` now says `dataCollection: { userInfo: false }`, which turned the request off when tried
   without sending anything. No report has been sent live since, so run this probe once more. We have not looked inside the Sentry project itself.
@@ -52,8 +54,9 @@ Each house has its own limit, and the whole site has two, one for the hour and o
 - New houses: 20 at once, then 2 a minute, for the whole site.
 - **A determined abuser can still use up an hour's allowance**, with four new houses, and the day's in about five hours. Links, Ask or speaking are then off for everyone until it fills up. Nobody signs in, so we can't tell
   one person from another. The money is capped; being open to all isn't guaranteed.
-- A page read in the last 24 hours is given again without a new read. That costs nothing and still works when a limit is reached. The three example links never need a read until 15 January 2027, not even on a new
-  deployment without a key: their dated readings are in `convex/utils/examples.ts`.
+- A page read in the last 24 hours is given again without a new read. That costs nothing and still works when a limit is reached. The three example links are read
+  once a day at most for the whole site, outside the visitors' limits, so they cost three reads a day at the most. Without a key, or when that reading fails, they show
+  a saved one, marked as saved (`convex/utils/examples.ts`). **This way of reading them has not run on the live site yet:** it is tested on a local Convex with a stand-in for Firecrawl.
 - **What a page read costs: 5 Firecrawl credits**, 1 for the page and 4 because a model also answers questions about it (is this one piece of furniture, what kind, what colour) (https://docs.firecrawl.dev/billing, read on 23 December 2026). Firecrawl's own count on our reads also said 5,
   also when it answered from its own copy. A page the shop blocks costs nothing. So 57 reads came to at most 285 credits.
 

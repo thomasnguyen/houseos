@@ -4,39 +4,83 @@ import { mutation, type MutationCtx } from './_generated/server';
 import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
 import { CATALOG, refusal, toRoom, type Piece } from './core';
-import { GONE, houseBySlug, isVisitor, no, roomIn, tooLong } from './utils/access';
-import { MOST_PIECES, asKnown, cleanFittings, cleanItems } from './utils/clean';
-import { slow } from './utils/limits';
+import { HOUSE_NOT_FOUND, houseBySlug, isVisitor, refuse, roomIn, tooLong } from './utils/access';
+import { MOST_PIECES, asKnown, cleanFittings, cleanItems, isColour } from './utils/clean';
+import { takeFreeTurn } from './utils/limits';
 import { bySku } from './utils/links';
+import { sentFitting, sentPiece } from './utils/shapes.ts';
 
 const FLOORS = ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'];
-
-// The piece as our records have it: the catalog, or a link in this house. null: we don't know that sku.
-async function genuine(ctx: MutationCtx, house: Doc<'houses'>, i: Piece): Promise<Piece | null> {
-  if (!i.sku) return { ...i, price: 0 };
-  const known = CATALOG.find((c) => c.sku === i.sku) ?? (await bySku(ctx, house, i.sku)); return known && asKnown(i, known);
-}
+const BIGGEST = 200_000; // characters of JSON
 
 export const save = mutation({
-  args: { slug: v.string(), roomId: v.string(), items: v.any(), fittings: v.any(), wall: v.optional(v.string()), floor: v.optional(v.string()), baseVersion: v.number(), visitor: v.string() },
+  args: {
+    slug: v.string(),
+    roomId: v.string(),
+    items: v.array(sentPiece),
+    fittings: v.array(sentFitting),
+    wall: v.optional(v.string()),
+    floor: v.optional(v.string()),
+    baseVersion: v.number(), // the version this change was made to
+    visitor: v.string(),
+  },
   handler: async (ctx, args) => {
-    const house = await houseBySlug(ctx, args.slug); if (!house) return GONE;
-    const row = await roomIn(ctx, house, args.roomId); if (!row) return no('missing', 'That room isn’t in this house.');
-    if (!isVisitor(args.visitor) || !Array.isArray(args.items) || !Array.isArray(args.fittings) || tooLong([args.items, args.fittings], 200_000)) return no('bad', 'That change couldn’t be read.');
-    if (args.items.length > MOST_PIECES) return no('bad', `A room can hold ${MOST_PIECES} pieces.`);
-    if ((args.wall && !/^#[0-9a-f]{6}$/i.test(args.wall)) || (args.floor && !FLOORS.includes(args.floor))) return no('bad', 'That colour or floor couldn’t be read.');
-    if (args.baseVersion !== row.version) return no('stale', 'Someone else just changed this room. You’re seeing their version now.');
-    const full = await slow(ctx, 'save', house._id); if (full) return full;
+    const house = await houseBySlug(ctx, args.slug);
+    if (!house) return HOUSE_NOT_FOUND;
+    const row = await roomIn(ctx, house, args.roomId);
+    if (!row) return refuse('missing', 'That room isn’t in this house.');
 
-    const was = toRoom(row), items: Piece[] = [];
-    for (const i of cleanItems(was, args.items)) {
-      const known = await genuine(ctx, house, i), own = i.mine && (await genuine(ctx, house, i.mine.item)); // `mine`: the person's own piece that this one took the place of
-      if (!known || (i.mine && !own)) return no('bad', `${(known ? i.mine!.item : i).name} isn’t from our catalog or a link in this house.`);
-      items.push(own ? { ...known, mine: { item: own, at: i.mine!.at } } : known);
+    if (!isVisitor(args.visitor) || tooLong([args.items, args.fittings], BIGGEST)) {
+      return refuse('bad', 'That change couldn’t be read.');
     }
-    const next = { ...was, items, fittings: cleanFittings(args.fittings), wall: args.wall || was.wall, floor: args.floor || was.floor }, why = refusal(next, was, row.first);
-    if (why) return no('fit', why);
-    await ctx.db.patch(row._id, { items, fittings: next.fittings, wall: next.wall, ground: next.floor, version: row.version + 1 });
-    return { ok: true as const, version: row.version + 1 };
+    if (args.items.length > MOST_PIECES) return refuse('bad', `A room can hold ${MOST_PIECES} pieces.`);
+    if ((args.wall && !isColour(args.wall)) || (args.floor && !FLOORS.includes(args.floor))) {
+      return refuse('bad', 'That colour or floor couldn’t be read.');
+    }
+    if (args.baseVersion !== row.version) {
+      return refuse('stale', 'Someone else just changed this room. You’re seeing their version now.');
+    }
+    const busy = await takeFreeTurn(ctx, 'save', house._id);
+    if (busy) return busy;
+
+    const was = toRoom(row);
+    const items: Piece[] = [];
+    for (const piece of cleanItems(was, args.items)) {
+      const { genuine, unknown } = await fromOurRecords(ctx, house, piece);
+      if (!genuine) return refuse('bad', `${unknown.name} isn’t from our catalog or a link in this house.`);
+      items.push(genuine);
+    }
+    const next = {
+      ...was,
+      items,
+      fittings: cleanFittings(args.fittings),
+      wall: args.wall || was.wall,
+      floor: args.floor || was.floor,
+    };
+    const why = refusal(next, was, row.first);
+    if (why) return refuse('fit', why);
+
+    const version = row.version + 1;
+    const { fittings, wall, floor: ground } = next;
+    await ctx.db.patch(row._id, { items, fittings, wall, ground, version });
+    return { ok: true as const, version };
   },
 });
+
+type Checked = { genuine: Piece; unknown?: undefined } | { genuine?: undefined; unknown: Piece };
+
+// The piece, and the person's own piece that it took the place of, with their price and size from our records. `unknown`: we don't have that one.
+async function fromOurRecords(ctx: MutationCtx, house: Doc<'houses'>, piece: Piece): Promise<Checked> {
+  const { mine, ...rest } = piece;
+  const known = await lookUp(ctx, house, rest);
+  if (!known) return { unknown: piece };
+  if (!mine) return { genuine: known };
+  const own = await lookUp(ctx, house, mine.item);
+  return own ? { genuine: { ...known, mine: { item: own, at: mine.at } } } : { unknown: mine.item };
+}
+
+async function lookUp(ctx: MutationCtx, house: Doc<'houses'>, piece: Piece): Promise<Piece | null> {
+  if (!piece.sku) return { ...piece, price: 0 };
+  const known = CATALOG.find((c) => c.sku === piece.sku) ?? (await bySku(ctx, house, piece.sku));
+  return known && asKnown(piece, known);
+}

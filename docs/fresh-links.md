@@ -1,0 +1,53 @@
+# Fresh shop-link test
+
+## Result, 24 December 2026
+
+Run once, live through Firecrawl, on a local Convex with the code of commit `1659fb9`. Eight links chosen beforehand, eight page reads, 67 on the project's ledger in all. The full answers are in `test/links/fresh-results/fresh-1.json`.
+
+**By our rule: 5 right, 1 wrong, 1 failed, 1 answered but unchecked.** An agent checked the pages before the run. The builder compared the answers with them after it.
+
+| Link | Shop | By our rule | Size | Price |
+|---|---|---|---|---|
+| `fresh-ikea-sofa` | IKEA | right | right | right, $499 |
+| `fresh-article-coffee` | Article | right | right | right, $899 |
+| `fresh-wayfair-desk` | Wayfair | right | right | right, $156.99 |
+| `fresh-pottery-table` | Pottery Barn | right | right | right, $1,699 |
+| `fresh-burrow-chair` | Burrow | right | right | not read; the page says $839 |
+| `fresh-westelm-chair` | West Elm | **wrong** | right, of one chair | **wrong**: $1,998 buys a set of two, and the app showed it as one chair's price |
+| `fresh-target-bed` | Target | failed | none | none: the page no longer exists, and the app refused it instead of inventing a piece |
+| `fresh-cb2-sofa` | CB2 | unchecked | not checked | not checked: the app read it, but the shop blocked our own check |
+
+- **Sizes:** right on all 6 pages we could check independently. **Prices:** of those 6, 4 right, 1 not read, 1 wrong.
+- **A person's check, 24 December 2026, after the run.** The builder of the app, not an independent tester, compared the six products we could check with the shops' own pages or dated screenshots of them, with the app's answers in view. They reported that every size and every price the app gave matched the page. That doesn't change the count: Burrow's price was left blank by the app, and West Elm's $1,998 is on the page, but for a set of two. Target and CB2 stay unchecked by a person.
+- **The tool's own output says "6 read right".** It compares numbers and can't tell a set from one chair. Before the run we had written down that this answer counts as a fault (below), so it does. Don't quote the tool's line alone.
+- This is a small set, separate from the older one, where 5 of 8 were right (`docs/links.md`). The two don't add up to one figure.
+
+- **Fixed after the test, and not read live again.** When a page says its price is for a set or for two or more, the app now leaves the price out (`isForSet` in `convex/utils/main.ts`). It is tested on made-up pages only (`test/page.test.mjs`). We did not keep West Elm's page text, so we can't say the fix would catch that very page. The result above stands.
+
+What follows was written before the run.
+
+## The plan
+
+Selected 24 December 2026 before asking the app or Firecrawl to read these links. `test/links/fresh.json` SHA-256: `bde061dd28d4892043a5cc324f22ba9dcd9737f37467cb165a6f1a1e3cfd8b53`. The original development and held-out lists and their results remain separate.
+
+Eight shop and furniture-type combinations were picked before looking for the links: an IKEA sofa, Article coffee table, Wayfair desk, West Elm armchair, Target bed, CB2 sofa, Pottery Barn dining table, and Burrow armchair. For each, an ordinary web search was used to find a single-product page. Category pages and obvious previous test/example products were skipped; CB2's search was refined to a named product after broader results. The queries and final links are in the frozen file. Search results exposed snippets, but the app has not read these pages in this test. This is a small, manually selected convenience sample, not random or blinded; unknown availability, page variants, and access restrictions can affect it.
+
+On 24 December 2026 an agent independently checked six of the eight products; two remain unknown. Before an authorized live run, at least six pages must have independently checked names, dimensions and prices. Document what was visible in `test/links/fresh-truth.json`. Search snippets and Firecrawl's own output are not independent truth. If a page cannot be opened or checked, leave it unknown; never count an unchecked answer as right. Keep every failure and any result that might have come from a cache.
+
+Before the follow-up page checks, the West Elm judging rule was fixed: the frozen selection is a set of two chairs at $1,998. Compare the dimensions of one chair and the price of the selected set. If the app presents $1,998 as the price of one chair, count that as a fault; inspect the answer's presentation manually because comparing the numeric price alone cannot establish the quantity.
+
+The fresh set has its own hard cap of ten reads, counted in the same Firecrawl ledger as the earlier test before each request. The earlier total cap remains 60 by default. A separately approved total cap of 69 can be used only with the explicit option and interactive confirmation shown by the tool; ten is still the most for this set. The ledger recorded 59 reads when the set was prepared, so the default total cap permits at most one more read. Do not reset or replace the ledger. The live deployment must run the code being tested and must not point `FIRECRAWL_BASE_URL` at a stand-in. The app can reuse a reading from the previous day, and Firecrawl may use its own copy: an answer marked reused is not a new read, and the source alone cannot prove every other reading fresh.
+
+## Commands
+
+    node tools/links-test.mjs --fresh
+
+This uses only a local Convex and a local Firecrawl stand-in. It tests all eight made-up pages and confirms that the eleventh attempt is blocked before the stand-in.
+
+After the owner explicitly approves both the live reads and the total cap of 69, and after the independent page checks and backend verification above, run:
+
+    node tools/links-test.mjs --fresh --live --fresh-total-cap 69 --url <Convex address>
+
+The tool asks for an interactive `spend` confirmation. It reads only this set, records results in `test/links/fresh-results/`, and never changes the old result tables. At most ten reads for this set are allowed across interruptions and retries; each is recorded before the call. An interrupted attempt is retained as unchecked rather than retried automatically. If the ledger is missing, invalid, or locked, it stops. Confirm that no other link test is running before starting; a lock left after a crash must be inspected before removal.
+
+For each checked page, set its entry in `test/links/fresh-truth.json` to `truth: "read"`, supply a `source`, an ISO timestamp `checkedAt`, a nonempty lowercase `nameMust` array, `width`, `depth`, `height` in metres (or `null` when the page gives no single value), and `price` and `currency` (or `null` if not known). For an inaccessible page, retain `truth: "unknown"` and record the reason. Record the evidence and its date, then set `reviewed` to `true`; the live command refuses to run until at least six entries are checked. The test never uses the synthetic stand-in fixtures as live evidence.

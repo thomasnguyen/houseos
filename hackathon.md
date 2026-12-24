@@ -11,17 +11,18 @@
 - **Partner stack:** convex, firecrawl, assemblyai, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions, crons, scheduled functions, realtime queries, registered components
 - **Auth:** none
+- **Sharing:** the house link is the key: anyone holding it can view and edit the house. Share it only with people you trust.
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-24T17:01:09Z
+- **Last updated:** 2026-12-24T21:33:59Z
 
 ## Partner evidence
 
 - **Convex:** saves a house room by room, pushes every change to everyone on its link, shows who is there, and refuses a save that is out of date or doesn't fit. The fit check is `web/core.js`, the same file the browser runs, imported by `convex/core.ts`. Crons clear away people who left; the rate limiter caps every paid call per house and for the whole site (`convex/schema.ts`, `convex/rooms.ts`, `convex/products.ts`, `convex/presence.ts`, `convex/crons.ts`, `convex/convex.config.ts`, `web/live.js`). Deployed on 2026-12-24; on the live site a chair moved in one window moved in the other (`tools/play-convex.mjs` runs the same backend locally).
-- **Firecrawl:** reads a shop's page with one scrape call from a scheduled action. Plain code finds the name, price and size in the page's text; what it can't find, the person is asked for (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links use a dated reading kept in `convex/utils/examples.ts`. Live on 2026-12-24: of 8 real shop links chosen beforehand, 5 read right, 2 asked for the size, 1 wrong. An agent checked them, not a person; the fault was fixed afterwards and the set was not run again (`docs/links.md`).
-- **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). Live on 2026-12-24: one phrase, spoken by a computer's voice, came back right (`docs/live-runs.md`). Not yet tried with a person at a microphone.
-- **Sentry:** errors from visitors' browsers, started only when the backend holds `SENTRY_DSN`. Each report is rebuilt from a short list of fields before it leaves (`convex/status.ts`, `web/errors.js`, `tools/vendor.mjs`). Live on 2026-12-24: it accepted one report, without the house's link in it (`docs/live-runs.md`).
-- **Not a partner, the model behind Ask:** called from a scheduled action. It only suggests; `ask.js` and `web/core.js` throw out what doesn't fit and ask again, three tries at most (`convex/model.ts`, `convex/asks.ts`, `ask.js`). Live on 2026-12-24: 11 requests, all answered (`docs/live-runs.md`). The code can use Hedra instead, but that is switched off and has never run, so Hedra is not in our stack.
+- **Firecrawl:** reads a shop's page with one scrape call from a scheduled action. Plain code finds the name, price and size in the page's text; what it can't find, the person is asked for (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links are read the same way, once a day at most for the whole site and shared by everyone; a saved reading of 2026-12-23 stands in only when that fails, is over the limit or has no key, and the card then says it is saved (`convex/utils/readings.ts`, `convex/utils/examples.ts`). This has been tested locally against a stand-in and has not run on the live site yet. On 2026-12-23, of 8 real shop links chosen beforehand, 5 read right, 2 asked for the size, 1 wrong. An agent checked them, not a person; the fault was fixed afterwards and the held-out set was not run again. After the repair, eight readings of three previously used links had the right size and price; those links were chosen because they had failed or were examples, and the readings were made minutes apart, so this is not a new accuracy score (`docs/links.md`). On 2026-12-24, 8 new links chosen beforehand were read live once: 5 right, 1 wrong, 1 failed because the page no longer exists, 1 answered but unchecked. Sizes were right on all 6 pages an agent could check. After the run the builder, not an independent tester, compared those six with the shops' pages, with the answers in view, and reported that every size and price the app gave matched; the wrong one showed the price of a set of two chairs as the price of one. That was fixed afterwards, tested on made-up pages and not read live again (`docs/fresh-links.md`).
+- **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). A computer-spoken phrase came back right; on 2026-12-24, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed (`docs/live-runs.md`).
+- **Sentry:** errors from visitors' browsers, started only when the backend holds `SENTRY_DSN`. Each report is rebuilt from a short list of fields before it leaves (`convex/status.ts`, `web/errors.js`, `tools/vendor.mjs`). On 2026-12-23 it accepted one report without the house's link, but that report asked Sentry to note the visitor's internet address. The fix is on the live site. On 2026-12-24 a test intercepted a report from that page before sending it: it had no IP address field or request to infer one. No report has been sent since to confirm receipt (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
+- **Not a partner, the model behind Ask:** called from a scheduled action. It only suggests; `ask.js` and `web/core.js` throw out what doesn't fit and ask again, three tries at most (`convex/model.ts`, `convex/asks.ts`, `ask.js`). Live on 2026-12-24: 11 requests, all answered (`docs/live-runs.md`).
 
 ## Log
 
@@ -68,11 +69,11 @@ before a tap, and one button turns it off (`web/sound.js`,
 `web/landing/foley.js`).
 
 ### 2026-12-24 - d57bd56
-Convex and the four other partners. Paste a shop's link and get the piece at
+At this stage, Convex and four other partners were planned. Paste a shop's link and get the piece at
 its real size, a yes, or a no with the reason (`web/link.js`,
 `convex/products.ts`). Share a house by link and work in it together
 (`web/share.js`, `web/live.js`, `convex/rooms.ts`, `convex/presence.ts`). Ask
-can run through Convex and Hedra, by typing or by voice (`convex/asks.ts`,
+could run through Convex and Hedra, by typing or by voice (`convex/asks.ts`,
 `convex/voice.ts`). Errors are cleaned before they leave the browser
 (`web/errors.js`). Tested on a local Convex with stand-ins for the partners: a
 live update between two people, two saves at once, a size that isn't on the
@@ -124,3 +125,22 @@ quicker one standing by (`convex/model.ts`, `convex/status.ts`). Of 11 requests 
 the live site, all were answered, in 4 to 58 seconds; an agent read them, and
 two were weak: one said the catalog had no plant to add, one called a side
 table a matching nightstand (`docs/live-runs.md`).
+
+### 2026-12-24 - df14b54
+Went through the backend file by file to make it easier to read. What a browser
+may send is now written down (`convex/utils/shapes.ts`) and anything else is
+refused before our code runs (`test/shapes.test.mjs`); what is stored did not
+change. Three faults found on the way were fixed: a house wider than 100 m was
+let in, failed links could fill a house for good, and a large crowd that left
+was cleared only 500 at a time. Eight new shop links were read live once: 5
+right, 1 wrong, 1 failed, 1 unchecked. The wrong one, a price for two chairs
+shown as the price of one, was fixed afterwards and not read live again
+(`docs/fresh-links.md`).
+
+### 2026-12-24 - 677a3b0
+The three example links used to show saved readings. In the code they now take
+the same path as a pasted link: one live read a day for each page, shared by
+everyone, and two people pressing at once cause one read. The saved reading is
+left as a fallback and the card says when it is one (`convex/products.ts`,
+`convex/utils/readings.ts`, `tools/play-convex.mjs`). Tested on a local Convex
+with a stand-in for Firecrawl; it has not run on the live site yet.

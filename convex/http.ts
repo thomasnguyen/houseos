@@ -4,5 +4,14 @@ import { httpRouter } from 'convex/server';
 import { env, httpAction } from './_generated/server';
 
 const http = httpRouter();
-http.route({ path: '/health', method: 'GET', handler: httpAction(async () => Response.json({ claude: false, ai: null, backup: false, convex: env.CONVEX_CLOUD_URL }, { headers: { 'cache-control': 'no-store' } })) });
+
+http.route({
+  path: '/health',
+  method: 'GET',
+  handler: httpAction(async () => {
+    const answer = { claude: false, ai: null, backup: false, convex: env.CONVEX_CLOUD_URL };
+    return Response.json(answer, { headers: { 'cache-control': 'no-store' } });
+  }),
+});
+
 export default http;

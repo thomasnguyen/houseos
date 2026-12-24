@@ -2,16 +2,17 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
-import { question, readAnswer } from '../convex/page.ts';
+import { question, readAnswer, whatIsMissing } from '../convex/page.ts';
 import { cleanUrl } from '../convex/utils/address.ts';
 import { sizeLines } from '../convex/utils/find.ts';
 import { agrees, manySizes, priceLine, spelled } from '../convex/utils/main.ts';
-import { KEPT, keptFor } from '../convex/utils/examples.ts';
+import { KEPT, asRow, isExample, isSaved, keptFor } from '../convex/utils/examples.ts';
 import { onPage, sizeQuote } from '../convex/utils/quotes.ts';
 
 // The readings we keep are for exactly the links on the first screen, dated, and end with 15 January 2027
 { const links = JSON.parse(readFileSync(new URL('../web/examples.json', import.meta.url), 'utf8')).map((l) => cleanUrl(l.url).url), day = Date.parse('2027-01-15T20:00:00-08:00'); assert.deepEqual(KEPT.map((k) => k.url).sort(), links.sort());
-  for (const k of KEPT) { assert.equal(cleanUrl(k.url).shop, k.shop); assert(k.readAt > Date.parse('2026-12-23T00:00:00-08:00') && k.readAt < Date.now() && k.w && k.d && k.h && k.price); assert.equal(keptFor(k.url, null, day), k); assert.equal(keptFor(k.url, null, day + 5 * 3600e3), null, 'after that day it is read live'); assert.equal(keptFor(k.url + '?x=1', null, day), null, 'any other link is read live'); assert.equal(keptFor(k.url, 'desk', day), null); } }
+  for (const k of KEPT) { assert.equal(cleanUrl(k.url).shop, k.shop); assert(k.readAt > Date.parse('2026-12-23T00:00:00-08:00') && k.readAt < Date.now() && k.w && k.d && k.h && k.price); assert.equal(keptFor(k.url, null, day), k); assert.equal(keptFor(k.url, null, day + 5 * 3600e3), null, 'after that day it is read live'); assert.equal(keptFor(k.url + '?x=1', null, day), null, 'any other link is read live'); assert.equal(keptFor(k.url, 'desk', day), null);
+    assert(isExample(k.url) && !isExample(k.url + '?x=1')); const row = asRow(k); assert(!('readAt' in row) && isSaved(row), 'a saved reading is known as one'); assert(!isSaved({ ...row, startedAt: k.readAt + 1 }) && !isSaved({ ...row, url: k.url + '?x=1' }), 'and a live one isn’t'); } }
 
 const URL_ = 'https://www.shop.com/sofa';
 assert.deepEqual(cleanUrl(' https://www.shop.com/sofa?color=blue&utm_source=x&gclid=1#top '), { url: 'https://www.shop.com/sofa?color=blue', shop: 'shop.com' });
@@ -41,6 +42,28 @@ assert.deepEqual(at3('Size 95 x 228 x 83 cm'), [null, null, null, '', [95, 228, 
 { const f = (...rows) => read({}, { markdown: ['# Harper Sofa', ...rows].join('\n\n'), metadata: { title: 'Harper Sofa' } }).price;
   for (const [want, ...rows] of [[1299, '$1,299.00Price $ 1299.00'], [820, '$820.00', 'was ~~$1,499.97~~45% Off', 'As low as $52/mo.', 'Click for $20 off in cart'], [820, 'Click for $20 off in cart', '$820.00'], [299.99, '$299.99 reg $399.99', '$100 off'], [899, 'Sale $899 was $1,299'], [899, '**$899**', '~~$1,299~~'], [799, '- $799'], [639.99, '$639.99 $639.99'], [899, 'Regular price $1,299', 'Sale price $899'],
     [null, '$1,999', '$1,499'], [null, 'Limited Time Offer $1,439.20 - $2,299$1,599 - $2,299 Up to 20% Off'], [null, 'From $899'], [null, 'As low as $52/mo.'], [null, 'Call us'], [null, ...'x'.repeat(45), '$146.99']]) assert.equal(f(...rows), want, rows.join(' / ').slice(0, 90)); assert.equal(priceLine('# Sofa'), null); }
+// A price for two or more is not the price of one piece. Made-up pages, after the kind of fault found on 24 December 2026
+{
+  const price = (rows, name = 'Harper Armchair', title = `${name} | Shop`) =>
+    readAnswer({ markdown: [`# ${name}`, ...rows].join('\n\n'), json: { is_furniture_product: true, kind: 'armchair' }, metadata: { title } }, URL_, null).price;
+  const forSet = [
+    ['$1,998', 'Quantity: Set of 2'], ['$1,998', '**Quantity:** Set of 2'], ['Quantity', 'Set of 2', '$1,998'], ['$1,998', '- Quantity: [Set of 2](https://shop.com/x)'],
+    ['$1,998', 'Quantity: Set of Two'], ['$1,998', 'Quantity: 2'], ['$1,998', 'Set size: 4'], ['$1,998', 'Sold as a set of 2.'], ['$1,998', 'Sold in pairs'], ['$1,998', 'Price is for a set of 2 chairs'],
+    ['$1,998', '(set of 2)'], ['$1,998', 'Set of 2 $1,998'], ['$1,998', '$1,998 per set'], ['$1,998', '- [ ] Individual', '- [x] Set of 2'], ['$1,998', 'Quantity: 2-pack'],
+  ];
+  for (const rows of forSet) assert.equal(price(rows), null, rows.join(' / '));
+  assert.equal(price(['$1,998'], 'Harper Armchair, Set of 2'), null);
+  assert.equal(price(['$1,998'], 'Harper Armchair', 'Harper Armchair (Set of 2) | Shop'), null, 'only the title says so');
+  assert.equal(price(['$1,998'], 'Oak Dining Table with Set of 4 Chairs'), null, 'the chairs are in the price too');
+
+  const forOne = [
+    ['$1,998', 'Quantity: 1'], ['$1,998', 'Quantity: Individual', 'Set of 2'], ['$1,998', '- [x] Individual', '- [ ] Set of 2'], ['$1,998', 'Set of 2 $3,796'], ['$1,998', 'Quantity 1 2 3 4'],
+    ['$1,998', 'Set of 4 chairs sold separately'], ['$1,998', 'Goes with our set of 4 chairs'], ['$1,998', 'Chairs: set of 4, sold separately'], ['$1,998', 'Number of pieces: 2'], ['$1,998', 'Comes with a set of 2 pillows'],
+    ['$1,998', '## You may also like', 'Set of 2', 'Quantity: Set of 2'], ['$1,998', 'Similar items', '[Side chair, set of 2](https://shop.com/y)', 'Set of 2'], ['$1,998', '[Side chair, set of 2](https://shop.com/y)'],
+  ];
+  for (const rows of forOne) assert.equal(price(rows), 1998, rows.join(' / '));
+  for (const name of ['Lounge 2-Piece Sectional Sofa', 'Nightstand with Set of 2 Drawers', 'Oak Dining Table', 'Sunset of 4 Seasons Armchair']) assert.equal(price(['$1,998'], name), 1998, name);
+}
 // A page that contradicts itself: neither size is filled in. Made-up pages
 { const says = 'Overall sofa size is 84 in D x 36 in W x 30 in H, with an 18 in seat height', table = '| Product Dimensions | 36"D x 84"W x 33"H |', overall = 'Overall: 84"W x 36"D x 30"H', f = (...rows) => at3(rows);
   assert.deepEqual(f(says, table), [null, null, null, 'wdh', null]); assert.deepEqual(f(overall, 'Product Dimensions', '84"W x 36"D x 33"H'), [2.134, 0.914, null, 'h', null], 'only the side in doubt is asked for');
@@ -60,6 +83,19 @@ assert.deepEqual(at3('Size 95 x 228 x 83 cm'), [null, null, null, '', [95, 228, 
   assert.deepEqual(at3('Measurements\n89 3/8 "\nWidth\n37 3/8 "\nDepth\n32 5/8 "\nHeight'), NONE, 'numbers above their labels'); }
 { const f = (more, metadata) => { const { price, currency } = read({}, { markdown: markdown + more, ...(metadata ? { metadata } : {}) }); return [price, currency]; }, title = 'Harper Sofa | Shop'; // whose dollars
   assert.deepEqual(f(''), [1299, 'USD']); assert.deepEqual(f('\nPrices in CAD'), [1299, 'CAD']); assert.deepEqual(f('\nPrices in COP'), [null, null]); assert.deepEqual(f('', { title, 'og:price:currency': 'CAD' }), [1299, 'CAD']); }
+// What the person is asked for, in words
+{
+  const known = { type: 'sofa', w: 2, d: 0.9, h: 0.8 };
+  const says = (facts, words) => assert.equal(whatIsMissing({ ...known, ...facts }), words);
+  says({}, null);
+  says({ w: null }, 'We couldn’t tell from the page how wide it is.');
+  says({ w: null, d: null, h: null }, 'We couldn’t tell from the page how wide it is, how deep it is or how high it is.');
+  says({ type: null }, 'We couldn’t tell from the page what kind of piece it is.');
+  says({ type: null, d: null }, 'We couldn’t tell from the page what kind of piece it is or how deep it is.');
+  says({ h: null, clash: ['h'] }, 'The page gives two different sizes for how high it is.');
+  says({ w: null, d: null, clash: ['w', 'd'] }, 'The page gives two different sizes for how wide it is and how deep it is.');
+  says({ w: null, h: null, clash: ['w'] }, 'The page gives two different sizes for how wide it is. We couldn’t tell from the page how high it is.');
+}
 assert.equal(question(URL_).url, URL_); assert.equal(question(URL_).formats[1].type, 'json');
 
 // partner.ts uses a TypeScript shorthand Node can't strip, so esbuild turns it into plain JavaScript first

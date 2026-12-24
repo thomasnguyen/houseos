@@ -4,6 +4,14 @@
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { savedAnswer } from './ask-stub.mjs'
+import { sentFitting, sentHouse, sentPiece } from '../convex/utils/shapes.ts'
+import { wrongWith } from '../test/validate.mjs'
+// What the page sends has to pass the same checks as on the real Convex. When it doesn't, the played tool fails
+function checkSent(name, args) {
+  const wrong = name === 'houses.create' ? wrongWith(sentHouse, args.house, 'house')
+    : name === 'rooms.save' ? [...args.items.map((i) => wrongWith(sentPiece, i, 'piece')), ...args.fittings.map((f) => wrongWith(sentFitting, f, 'fitting'))].find(Boolean) : null
+  if (wrong) { process.exitCode = 1; console.error(`the page sent something Convex refuses, ${name}: ${wrong}`); setTimeout(() => process.exit(1), 100); throw new Error(wrong) }
+}
 const need = createRequire(import.meta.url), C = need('../web/core.js'), Ask = need('../ask.js'), catalog = C.loadCatalog(JSON.parse(readFileSync(new URL('../web/catalog.json', import.meta.url), 'utf8'))), wait = (ms) => new Promise((r) => setTimeout(r, ms)), id = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
 const PAGE = `class ConvexClient { constructor() { window.__subs = new Map(); window.__push = (n, v) => window.__subs.get(n)?.(v); this.n = 0; window.__convex = this; this.state = []; window.__fake('hello', '', {}, 0); }
   subscribeToConnectionState(f) { this.state.push(f); return () => {}; } online(on) { this.cut = !on; for (const f of this.state) f({ isWebSocketConnected: on }); if (on) for (const f of (this.held || []).splice(0)) f(); }
@@ -23,11 +31,12 @@ export const SHOP = { // what the made-up shop's pages say
   table: { name: 'Long oak table for ten', type: 'dining table', price: 1290, currency: 'USD', w: 3, d: 1, h: .75, color: '#b98a5a', shop: 'shop.example' },
   table240: { name: 'Oak table for eight', type: 'dining table', price: 990, currency: 'USD', w: 2.4, d: 1, h: .75, color: '#b98a5a', shop: 'shop.example' },
   bed: { name: 'Upholstered double bed', type: 'bed', price: 890, currency: 'USD', w: 1.8, d: 2.4, h: 1.1, color: '#8a8f7a', shop: 'shop.example' },
+  saved: { name: 'Three-seat sofa, dark green', type: 'sofa', price: 799, currency: 'USD', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example', saved: true }, // an example whose page could not be read today
   desk: { name: 'Oak desk', type: 'desk', price: 340, currency: 'USD', w: 1.3, d: .65, h: .74, color: '#c79a68', shop: 'shop.example' },
 }
 // answer: the name of a saved conversation, or a function of the room that gives the model's reply
 export function fakeConvex({ status = {}, slow = 500, answer = 'Movie nights under $1,500', voice, examples = null } = {}) {
-  const houses = new Map(), pages = new Set(), log = [], on = { firecrawl: true, hedra: false, assemblyai: false, sentryDsn: null, ...status }, no = (kind, message) => ({ ok: false, kind, message }); let products = 0
+  const houses = new Map(), pages = new Set(), log = [], on = { firecrawl: true, ask: false, assemblyai: false, sentryDsn: null, ...status }, no = (kind, message) => ({ ok: false, kind, message }); let products = 0
   const people = [['Maple', '#e07a5f'], ['Juniper', '#6fb98f'], ['Indigo', '#7b7fe0']], room = (h, r) => C.roomsOf(h.house).find((o) => o.id === r), item = (p) => C.asItem({ ...p, price: p.currency === 'USD' ? p.price || 0 : 0 })
   const does = {
     'status.get': () => on, 'houses.create': ({ house }) => { const slug = id(), h = C.normaliseHouse(house); C.roomsOf(h).forEach((r) => { const was = C.roomsOf(house).find((o) => o.id === r.id); r.fittings = was.fittings; r.items = was.items }); houses.set(slug, { house: C.clone(h), versions: Object.fromEntries(C.roomsOf(h).map((r) => [r.id, 1])), people: new Map(), products: new Map(), asks: new Map() }); return { ok: true, slug } },
@@ -45,6 +54,6 @@ export function fakeConvex({ status = {}, slow = 500, answer = 'Movie nights und
   function push() { for (const p of pages) for (const [n, s] of p.subs) { let v; try { v = does[s.name](s.args) } catch { continue } const j = JSON.stringify(v); if (j === s.last) continue; s.last = j; p.page.evaluate(([n, v]) => window.__push?.(n, v), [n, v]).catch(() => {}) } }
   return { houses, log, on, push, room: (slug, name) => C.roomsOf(houses.get(slug).house).find((r) => r.name === name), does,
     async give(page) { const me = { page, subs: new Map() }; pages.add(me); page.on('close', () => pages.delete(me));
-      await page.exposeFunction('__fake', async (kind, name, args, n) => { if (kind === 'hello') return void me.subs.clear(); if (kind === 'sub') { me.subs.set(n, { name, args }); setTimeout(push, 5); return } if (kind === 'unsub') return void me.subs.delete(n); log.push({ name, args }); const v = await does[name](args); setTimeout(push, 5); return v })
+      await page.exposeFunction('__fake', async (kind, name, args, n) => { if (kind === 'hello') return void me.subs.clear(); if (kind === 'sub') { me.subs.set(n, { name, args }); setTimeout(push, 5); return } if (kind === 'unsub') return void me.subs.delete(n); log.push({ name, args }); checkSent(name, args); const v = await does[name](args); setTimeout(push, 5); return v })
       await page.route('**/live.json', (r) => r.fulfill({ json: { convexUrl: 'http://127.0.0.1:9', api: true } })); if (examples) await page.route('**/examples.json', (r) => r.fulfill({ json: examples })); await page.route('**/vendor/live.js', (r) => r.fulfill({ contentType: 'text/javascript', body: PAGE })) } }
 }

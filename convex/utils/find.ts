@@ -3,38 +3,136 @@
 import { sizeQuote } from './quotes.ts';
 import { BOX, measure } from './sizes.ts';
 
-const WHOLE = /\b(overall|dimensions?|measurements?|product size|measures)\b/i; // words that speak of the piece's size
-const LABEL = /^(?:(?:overall|total|assembled|product|item|max\.?|min\.?)\s+)?(?:width|depth|height|length|diameter)(?![a-z])/i; // a line that begins with a side: "Width: 84 in"
-const PIECE = /^(?:other |general |overall |product |item |assembled |total )*(?:dimensions?|measurements?|sizes?)\b/i; // a heading over the piece's own sizes
-const words = (r: string) => r.replace(/^[\s|>]*(?:[-*+•]\s+|#+\s*)?/, '').replace(/[*_|]+/g, ' ').replace(/\s+/g, ' ').trim();
-const digits = (r: string) => /\d/.test(r), few = (r: string | undefined): r is string => !!r && r.length < 60 && !digits(r); // a heading or a label
-
-const THREE = /^sizes?\b[^\d]{0,12}\d[^a-z]*?(?:mm|cm|in|m)?\s*[x×]\s*\d[^a-z]*?(?:mm|cm|in|m)?\s*[x×]\s*\d/i; // "Size 228 x 95 x 83 cm": three numbers, no sides
+const MOST_LINES = 40;
+const LONGEST_LIST = 30; // rows under a heading
 
 export function sizeLines(page: string): string[] {
-  const raw = page.split('\n').filter((r) => /[\p{L}\p{N}]/u.test(r)), rows = raw.map(words), ours = new Set<string>(), maybe = new Set<string>(); // ours: the page says it is about the whole piece
-  const take = (to: Set<string>, quote: string, line = quote) => { if (to.size < 40 && sizeQuote(quote, page)) to.add(line); };
-  const sides = (s: string) => { const m = measure([s], null); return (['w', 'd', 'h'] as const).filter((k) => m[k] != null).length + (m.w != null && m.d == null && m.h != null && /\d\s*["”']*\s*l\b|\blength\b/i.test(s) ? 1 : 0); };
-  // One side a line, or its name on one line and the number on the next: how many rows it takes, and the line. null: neither
-  const single = (i: number) => {
-    if (raw[i]?.includes('](') || !/\b(?:width|depth|height|length|diameter)(?![a-z])/i.test(rows[i] ?? '') || rows[i].length > 80) return null;
-    if (digits(rows[i])) return { n: 1, line: rows[i], own: LABEL.test(rows[i]) };
-    const next = rows[i + 1]; return next && /^\d/.test(next) && next.length < 25 ? { n: 2, line: `${rows[i]} ${next}`, own: LABEL.test(rows[i]) } : null;
+  const raw = page.split('\n').filter((row) => /[\p{L}\p{N}]/u.test(row));
+  const rows = raw.map(words);
+  const sure = new Set<string>(); // the page says these are about the whole piece
+  const maybe = new Set<string>();
+  // `quote`: the words as they stand on the page. `line`: the same, ready to read.
+  const take = (to: Set<string>, quote: string, line: string) => {
+    if (to.size < MOST_LINES && sizeQuote(quote, page)) to.add(line);
   };
-  let done = 0; // the end of the last such list
+
+  let done = 0; // the end of the last list without a heading
   for (let i = 0; i < rows.length; i++) {
-    const r = rows[i], above = rows[i - 1]; if (raw[i].includes('](')) continue;
-    if (digits(r) && r.length < 700) { // everything in one line
-      const all = sides(r) >= 3, head = few(above) ? above : ''; if (THREE.test(r)) take(ours, raw[i].trim(), r); else if (WHOLE.test(r) ? r.length < 160 || all : head && WHOLE.test(head) && !LABEL.test(r) && r.length < 80) take(ours, raw[i].trim(), (WHOLE.test(r) ? '' : head + ' ') + r);
-      else if (all && r.length < 160) take(maybe, raw[i].trim(), head ? `${head} ${r}` : r);
+    if (isLink(raw[i])) continue;
+
+    const whole = wholeSize(rows[i], rows[i - 1]);
+    if (whole) take(whole.isSure ? sure : maybe, raw[i].trim(), whole.line);
+
+    if (isPieceHeading(rows[i])) {
+      for (const side of listUnder(raw, rows, i)) take(sure, side.quote, side.line);
     }
-    if (few(r) && PIECE.test(r) && !BOX.test(r.toLowerCase())) for (let k = i + 1; k < i + 31 && rows[k]; k++) { // a list under "Measurements"
-      if (/^\s*#/.test(raw[k]) || (few(rows[k]) && (BOX.test(rows[k].toLowerCase()) || PIECE.test(rows[k])))) break;
-      const s = single(k); if (s) { take(ours, raw.slice(k, k + s.n).join('\n'), s.line); k += s.n - 1; }
-    }
-    const list = []; for (let k = i, s; i >= done && (s = single(k)); k += s.n) list.push({ ...s, at: k }); // a list with no heading: at least two different sides in a row
-    if (list.length) { if (new Set(list.filter((s) => s.own).map((s) => /width|depth|height|length|diameter/i.exec(s.line)![0].toLowerCase())).size > 1) for (const s of list) take(maybe, raw.slice(s.at, s.at + s.n).join('\n'), s.line); done = i + list.reduce((n, s) => n + s.n, 0); }
+
+    if (i < done) continue;
+    const list = sidesInARow(raw, rows, i);
+    if (differentSides(list) > 1) for (const side of list) take(maybe, side.quote, side.line);
+    done = i + list.reduce((n, side) => n + side.rows, 0);
   }
-  return [...(ours.size && measured([...ours]) ? ours : [...ours, ...maybe])];
+
+  const lines = sure.size && hasSize([...sure]) ? sure : [...sure, ...maybe];
+  return [...lines];
 }
-const measured = (lines: string[]) => { const m = measure(lines, null); return m.w != null || m.d != null || m.h != null || m.clash.length > 0 || lines.some((l) => (l.match(/\d\s*(?:mm|cm|m|in|["”])?\s*[x×]\s*\d/gi) ?? []).length > 1); };
+
+// ---------- the whole size in one line ----------
+const SPEAKS_OF_SIZE = /\b(overall|dimensions?|measurements?|product size|measures)\b/i;
+// "Size 228 x 95 x 83 cm": three numbers, no sides
+const THREE_NUMBERS =
+  /^sizes?\b[^\d]{0,12}\d[^a-z]*?(?:mm|cm|in|m)?\s*[x×]\s*\d[^a-z]*?(?:mm|cm|in|m)?\s*[x×]\s*\d/i;
+
+// `above`: the row before it, which may be its heading
+function wholeSize(row: string, above: string | undefined): { line: string; isSure: boolean } | null {
+  if (!hasDigit(row) || row.length >= 700) return null;
+  if (THREE_NUMBERS.test(row)) return { line: row, isSure: true };
+  const isWhole = countSides(row) >= 3;
+  if (SPEAKS_OF_SIZE.test(row) && (row.length < 160 || isWhole)) return { line: row, isSure: true };
+
+  const heading = isShort(above) ? above : '';
+  const line = heading ? `${heading} ${row}` : row;
+  const headingSaysSo = SPEAKS_OF_SIZE.test(heading) && !SPEAKS_OF_SIZE.test(row);
+  if (headingSaysSo && !STARTS_WITH_SIDE.test(row) && row.length < 80) return { line, isSure: true };
+  return isWhole && row.length < 160 ? { line, isSure: false } : null;
+}
+
+function countSides(row: string) {
+  const { w, d, h } = measure([row], null);
+  const count = [w, d, h].filter((side) => side != null).length;
+  const hasLength = w != null && h != null && d == null && /\d\s*["”']*\s*l\b|\blength\b/i.test(row);
+  return hasLength ? count + 1 : count;
+}
+
+// ---------- one side a line ----------
+const NAMES_SIDE = /\b(?:width|depth|height|length|diameter)(?![a-z])/i;
+const STARTS_WITH_SIDE = // "Width: 84 in"
+  /^(?:(?:overall|total|assembled|product|item|max\.?|min\.?)\s+)?(?:width|depth|height|length|diameter)(?![a-z])/i;
+// A heading over the piece's own sizes
+const PIECE_HEADING =
+  /^(?:other |general |overall |product |item |assembled |total )*(?:dimensions?|measurements?|sizes?)\b/i;
+
+type SideLine = { line: string; quote: string; rows: number };
+
+// One side, with its number in the same row or in the next. null: neither
+function sideAt(raw: string[], rows: string[], i: number): SideLine | null {
+  const row = rows[i];
+  if (!row || isLink(raw[i]) || !NAMES_SIDE.test(row) || row.length > 80) return null;
+  if (hasDigit(row)) return { line: row, quote: raw[i], rows: 1 };
+  const next = rows[i + 1];
+  const nextIsNumber = next && /^\d/.test(next) && next.length < 25;
+  return nextIsNumber ? { line: `${row} ${next}`, quote: `${raw[i]}\n${raw[i + 1]}`, rows: 2 } : null;
+}
+
+const isPieceHeading = (row: string) =>
+  isShort(row) && PIECE_HEADING.test(row) && !BOX.test(row.toLowerCase());
+
+// The sides listed under a heading like "Measurements", up to the next heading
+function listUnder(raw: string[], rows: string[], heading: number): SideLine[] {
+  const list: SideLine[] = [];
+  for (let i = heading + 1; i <= heading + LONGEST_LIST && rows[i];) {
+    const isNextHeading =
+      isShort(rows[i]) && (BOX.test(rows[i].toLowerCase()) || PIECE_HEADING.test(rows[i]));
+    if (/^\s*#/.test(raw[i]) || isNextHeading) break;
+    const side = sideAt(raw, rows, i);
+    if (side) list.push(side);
+    i += side?.rows ?? 1;
+  }
+  return list;
+}
+
+// A list with no heading
+function sidesInARow(raw: string[], rows: string[], start: number): SideLine[] {
+  const list: SideLine[] = [];
+  let i = start;
+  for (let side = sideAt(raw, rows, i); side; side = sideAt(raw, rows, i)) {
+    list.push(side);
+    i += side.rows;
+  }
+  return list;
+}
+
+function differentSides(list: SideLine[]) {
+  const named = list.filter(({ line }) => STARTS_WITH_SIDE.test(line));
+  return new Set(named.map(({ line }) => NAMES_SIDE.exec(line)![0].toLowerCase())).size;
+}
+
+// ---------- rows ----------
+// The words of a row, without the marks of a list, a heading or a table
+function words(row: string) {
+  return row
+    .replace(/^[\s|>]*(?:[-*+•]\s+|#+\s*)?/, '')
+    .replace(/[*_|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+const hasDigit = (row: string) => /\d/.test(row);
+const isLink = (raw: string) => raw.includes('](');
+const isShort = (row: string | undefined): row is string => !!row && row.length < 60 && !hasDigit(row); // a heading or a label
+
+// Do these lines give any size, if only without saying which side is which?
+function hasSize(lines: string[]) {
+  const { w, d, h, clash } = measure(lines, null);
+  if (w != null || d != null || h != null || clash.length) return true;
+  return lines.some((l) => (l.match(/\d\s*(?:mm|cm|m|in|["”])?\s*[x×]\s*\d/gi) ?? []).length > 1);
+}

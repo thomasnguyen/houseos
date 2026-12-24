@@ -1,26 +1,46 @@
 // Saving a house and opening it again. There are no accounts: whoever has the link (a random slug) can see and change the house.
 import { mutation, query } from './_generated/server';
 import { v } from 'convex/values';
-import { Core, toHouse, type House } from './core';
-import { houseBySlug, isVisitor, no, roomsIn, secret, tooLong } from './utils/access';
+import { toHouse, type House } from './core';
+import { UNKNOWN_BROWSER, houseBySlug, isVisitor, refuse, roomsIn, secret, tooLong } from './utils/access';
 import { cleanHouse } from './utils/clean';
-import { slow } from './utils/limits';
+import { takeFreeTurn } from './utils/limits';
+import { sentHouse } from './utils/shapes.ts';
 
 const BIGGEST = 300_000; // characters of JSON. The sample house has 18,000
 
 export const create = mutation({
-  args: { house: v.any(), visitor: v.string() },
+  args: { house: sentHouse, visitor: v.string() },
   handler: async (ctx, args) => {
-    if (!isVisitor(args.visitor)) return no('bad', 'This browser couldn’t be recognised. Reload the page.');
-    if (tooLong(args.house, BIGGEST)) return no('bad', 'This house is too big to share.');
+    if (!isVisitor(args.visitor)) return UNKNOWN_BROWSER;
+    if (tooLong(args.house, BIGGEST)) return refuse('bad', 'This house is too big to share.');
     let house: House;
-    try { house = cleanHouse(args.house); } catch (e) { return no('bad', e instanceof Error && e.constructor === Error ? e.message : 'This house couldn’t be read.'); } // our own words, never a crash's
-    const full = await slow(ctx, 'create'); if (full) return full;
+    try {
+      house = cleanHouse(args.house);
+    } catch (e) {
+      return refuse('bad', ourWords(e) ?? 'This house couldn’t be read.');
+    }
+    const busy = await takeFreeTurn(ctx, 'create');
+    if (busy) return busy;
 
-    const slug = secret(), houseId = await ctx.db.insert('houses', { slug, name: house.name, floors: house.floors.map(({ id, name }) => ({ id, name })) });
-    for (const [floor, f] of house.floors.entries()) for (const [order, r] of f.rooms.entries()) {
-      const { id: roomId, floor: ground, items, ...rest } = r;
-      await ctx.db.insert('rooms', { ...rest, houseId, roomId, floor, order, ground, items, first: items, version: 1 });
+    const slug = secret();
+    const floors = house.floors.map(({ id, name }) => ({ id, name }));
+    const houseId = await ctx.db.insert('houses', { slug, name: house.name, floors });
+    for (const [floor, { rooms }] of house.floors.entries()) {
+      for (const [order, room] of rooms.entries()) {
+        const { id: roomId, floor: ground, items, ...rest } = room;
+        await ctx.db.insert('rooms', {
+          ...rest,
+          houseId,
+          roomId,
+          floor,
+          order,
+          ground,
+          items,
+          first: items,
+          version: 1,
+        });
+      }
     }
     return { ok: true as const, slug };
   },
@@ -29,8 +49,13 @@ export const create = mutation({
 export const get = query({
   args: { slug: v.string() },
   handler: async (ctx, { slug }) => {
-    const house = await houseBySlug(ctx, slug); if (!house) return null;
+    const house = await houseBySlug(ctx, slug);
+    if (!house) return null;
     const rooms = await roomsIn(ctx, house);
-    return { name: house.name, house: toHouse(house, rooms), versions: Object.fromEntries(rooms.map((r) => [r.roomId, r.version])) };
+    const versions = Object.fromEntries(rooms.map((r) => [r.roomId, r.version]));
+    return { name: house.name, house: toHouse(house, rooms), versions };
   },
 });
+
+// clean.ts and core.js throw a plain Error with words for the person. A TypeError and the like is a crash, whose words are not for them.
+const ourWords = (e: unknown) => (e instanceof Error && e.constructor === Error ? e.message : null);

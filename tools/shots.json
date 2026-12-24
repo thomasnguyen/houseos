@@ -168,5 +168,5 @@
   {"name": "link-sides", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#linkbtn"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "loose"}]},
   {"name": "lamp-off", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#linkbtn"}, {"waitFor": "canvas[data-settled='1']"}, {"click": "#orb", "wait": 700}]},
   {"name": "share", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#share"}, {"click": "#share", "wait": 900}]},
-  {"name": "speak", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {"status": {"hedra": true, "assemblyai": true}}, "steps": [{"waitFor": "#share"}, {"click": "#orb", "wait": 700}]}
+  {"name": "speak", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {"status": {"ask": true, "assemblyai": true}}, "steps": [{"waitFor": "#share"}, {"click": "#orb", "wait": 700}]}
 ]

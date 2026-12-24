@@ -2,17 +2,41 @@
 // with it. The token opens speech to text only and must be used within a minute, and its session ends by itself after a minute, so our key
 // never leaves the server. voice.ts calls this, after the rate limits.
 import { env } from './_generated/server';
-import { note, post } from './utils/partner';
+import { logTrouble, post } from './utils/partner';
 
-const RATE = 16_000, OPEN_WITHIN = 60, LASTS = 60; // samples a second; seconds
-const LISTEN = `wss://streaming.assemblyai.com/v3/ws?sample_rate=${RATE}&speech_model=assemblyai-stt-3-7-realtime-agent`;
-const shut = { enabled: false }, ONLY_SPEECH_TO_TEXT = { tts: shut, speech_to_speech: shut, llm_gateway: shut, sync: shut, dictation: shut };
+const SAMPLE_RATE = 16_000; // samples a second
+const OPEN_WITHIN = 60; // seconds
+const LASTS = 60; // seconds
+const LISTEN =
+  'wss://streaming.assemblyai.com/v3/ws' +
+  `?sample_rate=${SAMPLE_RATE}&speech_model=assemblyai-stt-3-7-realtime-agent`;
 
-// null: it didn't work, and the log says in one word why.
-export async function speechToken(key: string) {
+const off = { enabled: false };
+const ONLY_SPEECH_TO_TEXT = { tts: off, speech_to_speech: off, llm_gateway: off, sync: off, dictation: off };
+
+export type SpeechToken = {
+  token: string;
+  url: string;
+  sampleRate: number;
+  expiresIn: number;
+  seconds: number;
+};
+
+// null: it didn't work, and the log says in one word why
+export async function speechToken(key: string): Promise<SpeechToken | null> {
+  const host = env.ASSEMBLYAI_BASE_URL || 'https://token.assemblyai.com';
+  const request = {
+    product: 'streaming',
+    expires_in_seconds: OPEN_WITHIN,
+    max_session_duration_seconds: LASTS,
+    access: ONLY_SPEECH_TO_TEXT,
+  };
   try {
-    const ask = { product: 'streaming', expires_in_seconds: OPEN_WITHIN, max_session_duration_seconds: LASTS, access: ONLY_SPEECH_TO_TEXT };
-    const { token } = await post(`${env.ASSEMBLYAI_BASE_URL || 'https://token.assemblyai.com'}/v1/token`, key, ask, 10_000); // the key alone, no "Bearer"
-    return typeof token === 'string' && token ? { token, url: LISTEN, sampleRate: RATE, expiresIn: OPEN_WITHIN, seconds: LASTS } : null;
-  } catch (e) { note('assemblyai', e); return null; }
+    const { token } = await post(`${host}/v1/token`, key, request, 10_000); // the key alone, no "Bearer"
+    if (typeof token !== 'string' || !token) return null;
+    return { token, url: LISTEN, sampleRate: SAMPLE_RATE, expiresIn: OPEN_WITHIN, seconds: LASTS };
+  } catch (e) {
+    logTrouble('assemblyai', e);
+    return null;
+  }
 }

@@ -36,9 +36,6 @@ type Env = {
   readonly ASSEMBLYAI_BASE_URL: string | undefined;
   readonly FIRECRAWL_API_KEY: string | undefined;
   readonly FIRECRAWL_BASE_URL: string | undefined;
-  readonly HEDRA_API_KEY: string | undefined;
-  readonly HEDRA_BASE_URL: string | undefined;
-  readonly HEDRA_MODEL: string | undefined;
   readonly SENTRY_DSN: string | undefined;
 };
 
