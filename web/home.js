@@ -38,20 +38,20 @@ const share = createShare({ live, at: () => at(), view: () => view, dock, esc, C
 // what is in view, once, for everything that draws it
 function at() {
   const f = view ? view.focus : { level: 'house', floor: null, room: null }, floor = f.floor == null ? null : house.floors[f.floor], room = floor && f.room ? floor.rooms.find((r) => r.id === f.room) : null, id = hands()?.selected;
-  return { house, level: f.level, k: f.floor, floor, room, piece: (room && id && [...room.items, ...room.fittings].find((i) => i.id === id)) || null, rooms: C.roomsOf(house), away: !!start.mode, dot: (r) => start.dot(theme, r) };
+  return { house, level: f.level, k: f.floor, floor, room, piece: (room && id && [...room.items, ...room.fittings].find((i) => i.id === id)) || null, rooms: C.roomsOf(house), away: !!start.mode, look: live.locked(house), dot: (r) => start.dot(theme, r) };
 }
 
 // ---------- drawing: the words first, then the sizes, then the camera makes room ----------
 function draw(calm) { // calm: the camera is about to travel, or to be placed, and takes the new frame by itself
-  if (view) { lamp.heed(); link.heed(); } const w = at(), { level, room, piece } = w; body.classList.remove('lv-house', 'lv-floor', 'lv-room'); body.classList.add('lv-' + level);
+  if (view) { lamp.heed(); link.heed(); } const w = at(), { level, room, piece } = w; body.classList.remove('lv-house', 'lv-floor', 'lv-room'); body.classList.add('lv-' + level); body.classList.toggle('look', w.look); // look: this house came by a view-only link
   if (level !== 'house') turn = false; if (piece && !picked) { picked = true; once('localStorage', 'showroom-picked'); }
   link.paint(); share.paint(); dock.paint(w); lamp.paint(); start.paint(); hands()?.paint(room); dock.lay(w); dock.fit(piece ? piece.id : null, hands()?.picks); hands()?.slideCards(); quiet(); lamp.after(); shots(); live.here(w.room?.id, piece?.id); live.poke();
   if (!calm && view && start.mode !== 'load' && start.mode !== 'build') view.refit(); // only when the free part of the window changed
 }
 // the one line over the chips: what a scan had to say, or how to begin
 function quiet() {
-  const { level, room, piece } = at(), told = lamp.hint(level);
-  dock.say(start.mode || piece || link.card || link.line || lamp.open || dock.menuOpen || (dock.sheetOpen && dock.kind !== 'answer') ? '' : (level === 'house' && start.told()) || (lamp.ears.peeking() ? told : level === 'house' && link.hint ? `${turn ? 'Drag to turn. ' : ''}Paste a sofa link to see if it fits.` : level === 'house' && turn ? (told && 'Drag to turn. Tap Ask to change a room.') || 'Drag to turn. Tap a floor to open it.' : room && !picked && room.items.some(C.movable) ? (told && !matchMedia('(min-width: 1024px)').matches ? `Tap a piece, or tap Ask to change ${C.furnishable(room) ? 'the' : 'a'} room` : 'Tap a piece to move or swap it') : told));
+  const { level, room, piece, look } = at(), told = look ? '' : lamp.hint(level);
+  dock.say(start.mode || piece || link.card || link.line || lamp.open || dock.menuOpen || (dock.sheetOpen && dock.kind !== 'answer') ? '' : (level === 'house' && start.told()) || (lamp.ears.peeking() ? told : level === 'house' && link.hint ? `${turn ? 'Drag to turn. ' : ''}Paste a sofa link to see if it fits.` : level === 'house' && turn ? (told && 'Drag to turn. Tap Ask to change a room.') || 'Drag to turn. Tap a floor to open it.' : look ? '' : room && !picked && room.items.some(C.movable) ? (told && !matchMedia('(min-width: 1024px)').matches ? `Tap a piece, or tap Ask to change ${C.furnishable(room) ? 'the' : 'a'} room` : 'Tap a piece to move or swap it') : told));
 }
 
 // ---------- what the controls do ----------
@@ -91,12 +91,13 @@ try {
     const make = (house, canvas, labelLayer) => { // one house, one view, one canvas: start.js makes a second for an opened scan
     const v = kit.createHouseView({ canvas, labelLayer, theme, house, catalog, shapes, inset });
     v.onFocus = (f, starting) => { view = v; if (starting) { lamp.travel(f, true); v.arranger.leave(); draw(true); } else lamp.travel(f, false); }; v.onDraw = () => { if (v === view) { dock.place(); share.place(); link.place(); } }; v.onPick = (room, k) => (start.busy ? null : v.focus.level === 'house' ? v.focusFloor(k) : v.focusRoom(room.id));
-    v.arranger = arrange.createArranger({ view: v, house, catalog, look: theme.piece, draw, dock, set, money, esc, cue, worth, extra: () => live.products(), changed: (what, words) => { if (what === 'paste') return link.open(); if (words) tell(words); if (what) link.changed(what); } }); Object.assign(v.arranger.ask, lamp.ears, { spent: () => lamp.ears.spent() || link.spent() }); return v; }, v = make(house, $('#c'), $('#tags'));
+    v.arranger = arrange.createArranger({ view: v, house, catalog, locked: () => live.locked(house), look: theme.piece, draw, dock, set, money, esc, cue, worth, extra: () => live.products(), changed: (what, words) => { if (what === 'paste') return link.open(); if (words) tell(words); if (what) link.changed(what); } }); Object.assign(v.arranger.ask, lamp.ears, { spent: () => lamp.ears.spent() || link.spent() }); return v; }, v = make(house, $('#c'), $('#tags'));
     // the opening plays on the first look only; ?open=1500 plays it anyway, that many milliseconds late, so a film can catch the dark house
     const first = once('sessionStorage', 'showroom-opened') || start.at !== 'sample';
     await v.start({ open: (first && !handed) || q.has('open'), wait: 200 + (Number(q.get('open')) || 0) }); view = v; clearTimeout(late); $('#wait').hidden = true; draw(); dock.arrive(); let landed; const down = handed ? new Promise((ok) => { landed = ok; }) : null; // the landing page's last frame has to lie exactly over our house: nothing may move it until that is gone
     if (handed) { const lift = () => { if (!v.resting()) return requestAnimationFrame(lift); handed.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in-out', fill: 'forwards' }).finished.finally(() => { handed.remove(); landed(); }); }; requestAnimationFrame(() => requestAnimationFrame(lift)); } // our own house is under it, in the same place
     start.stage(v, make); if (got && !got.h) tell(got.e ? 'The shared house can’t be reached right now. This is the sample house.' : 'No house was found behind this link. Part of it may be missing, so ask for it again. This is the sample house.', { ms: 0, ...(got.e ? { label: 'Try again', act: () => location.reload() } : {}) });
+    if (got?.h && live.locked(got.h)) tell('This is a view-only link. You can look around, but not change anything. What others change shows up here.', { ms: 12000 });
     if (brokenIn(location.search)) tell('This link is incomplete, so it opens no house. Ask for it again. This is the sample house.', { ms: 0 });
     (window.requestIdleCallback || setTimeout)(async () => { await down; await offers; link.begin(); if (live.there) draw(); if (await live.start()) { draw(); if (sent) link.arrive(sent, ours); } }); // after the first picture: the house never waits for the server
     if (view.focus.level === 'house' && !start.busy && once('localStorage', 'showroom-turned')) { turn = true; quiet(); $('#c').addEventListener('pointerdown', () => { turn = false; quiet(); }, { once: true }); }

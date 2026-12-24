@@ -17,7 +17,7 @@ Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://ww
 On 24 December 2026:
 
 - **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house. It has not been tried on a real phone.
-- **Firecrawl has read real shop pages.** On 23 December, of 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. On 24 December, of 8 new ones: 5 right, 1 wrong, 1 failed, 1 unchecked. [The tests, and their limits](#the-test-of-real-links).
+- **Firecrawl has read real shop pages.** On 23 December, of 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. On 24 December, of 8 new ones, the sizes were right on all 6 pages that could be checked; the other two were a deleted page and one we couldn't check. One of the 6 had a wrong price, so our stricter count, which also wants the price, is 5 right, 1 wrong, 1 failed, 1 unchecked. [The tests, and their limits](#the-test-of-real-links).
 - **AssemblyAI has turned one computer-spoken test phrase into words.** On 24 December 2026, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed.
 - **Sentry has accepted two test error reports,** the second without the fault of the first (below).
 - **Ask answers with a real AI on the live site:** gpt-oss-120b on Cloudflare Workers AI. Of 11 requests on 24 December, 9 changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers. [What happened](docs/live-runs.md#ask-on-the-live-site).
@@ -41,7 +41,7 @@ Your own house works too. Open a scan file from "Your own scan". The house build
 | Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Two components: the rate limiter, and static hosting to serve the site | Live, 24 December 2026 | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
 | Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
 | AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
-| Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house link, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is switched off, and on 24 December a second report went from the live site without it and was accepted | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
+| Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house's links, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is switched off, and on 24 December a second report went from the live site without it and was accepted | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
 
 Every key is optional. Without one, that feature says it is off and the rest works.
 
@@ -72,7 +72,7 @@ Twenty product links from eight shops were chosen before the app had read one: 1
 - **The script alone can't see that mistake.** Its own line has no "wrong" in it, because it had no truth for that page. Don't quote that line without this table.
 - **Readings used to vary.** Of three fresh readings made for the film, one was right and two asked for the size: a language model chose the lines, and chose differently each time. Now plain code finds them. Eight fresh readings since, of the app's three example links, were all right. That is a check of the repair, not a new score.
 
-**Eight new links, 24 December 2026.** Also chosen beforehand, with sofas, tables, a desk, chairs and a bed. The sizes were right on all 6 pages we could check independently. Of their prices, 4 were right, 1 was not read and 1 was wrong: $1,998 at West Elm buys a set of two chairs, and the app showed it as the price of one. The app now leaves such a price out; that was fixed after the test, on made-up pages, and not read live again. By our rule that is 5 right, 1 wrong, 1 failed (Target's page no longer exists, and the app said it couldn't read it) and 1 unchecked (CB2 blocked our check). An agent checked the pages before the run. After it, the builder, who is not an independent tester, compared the six with the shops' pages, with the app's answers in view, and reported that every size and price the app gave matched. The West Elm price still counts as wrong, because it is for two.
+**Eight new links, 24 December 2026.** The sizes were right on all 6 pages that could be checked. The other two were a page Target had deleted, where the app said it couldn't read it, and one from CB2 that we couldn't check, because the shop blocked us. All eight were chosen beforehand, with sofas, tables, a desk, chairs and a bed. Of the 6 prices, 4 were right, 1 was not read and 1 was wrong: $1,998 at West Elm buys a set of two chairs, and the app showed it as the price of one. The app now leaves such a price out; that was fixed after the test, on made-up pages, and not read live again. By our rule, where a wrong price makes the whole link wrong, that is 5 right, 1 wrong, 1 failed (Target) and 1 unchecked (CB2). An agent checked the pages before the run. After it, the builder, who is not an independent tester, compared the six with the shops' pages, with the app's answers in view, and reported that every size and price the app gave matched. The West Elm price still counts as wrong, because it is for two.
 
 Every link, the rules and the full tables: [docs/links.md](docs/links.md) and [docs/fresh-links.md](docs/fresh-links.md).
 
@@ -92,7 +92,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. On 24 December 2026 each of the three was pressed once on the live site: all three were read from the shop's page, in 2 to 4 seconds. The fallback has only been tried locally, against a stand-in.
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
-- There are no accounts. Anyone with a house's link can change the house.
+- There are no accounts. A house has two links: anyone with the first can change the house, anyone with the view-only one can only look. Neither can be taken back once it is given out. **The view-only link has not run on the live site yet:** it is tested on a local Convex.
 - Not yet tried: this version on a real phone.
 
 ## Run it yourself
@@ -113,9 +113,9 @@ Step 2 is optional. Without it there are no links, sharing or live sync, and the
 
 | Command | What it checks |
 | --- | --- |
-| `npm test` | The fit rules, the models, Ask, reading sizes and prices, merging two people's changes, and what an error report may hold |
+| `npm test` | The fit rules, the models, Ask, reading sizes and prices, merging two people's changes, what an error report may hold, and that a view-only link can't change a house, for every function a browser can call |
 | `npm run test:convex` | The whole backend on a local Convex, with stand-ins for Firecrawl, the AI and AssemblyAI |
-| `node tools/play-share.mjs` | Two browser windows in one house. Add `--real` for a real local Convex; the partners stay stand-ins |
+| `node tools/play-share.mjs` | Two browser windows in one house, both editing, or one that can only look. Add `--real` for a real local Convex; the partners stay stand-ins |
 | `node tools/play-sound.mjs` | Listens to both pages: nothing before a tap, each cue once, muted, hidden and listening are silent |
 | `node tools/links-test.mjs` | The link test on a stand-in, to prove the tool. `--live` runs the real one, which costs money |
 

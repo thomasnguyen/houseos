@@ -4,7 +4,9 @@
 
 Run once, live through Firecrawl, on a local Convex with the code of commit `1659fb9`. Eight links chosen beforehand, eight page reads, 67 on the project's ledger in all. The full answers are in `test/links/fresh-results/fresh-1.json`.
 
-**By our rule: 5 right, 1 wrong, 1 failed, 1 answered but unchecked.** An agent checked the pages before the run. The builder compared the answers with them after it.
+**The sizes were right on all 6 pages that could be checked.** The other two links were a page the shop had deleted, which the app said it couldn't read, and one the shop didn't let us check.
+
+**By our stricter rule, where a wrong price makes the whole link wrong: 5 right, 1 wrong, 1 failed, 1 answered but unchecked.** An agent checked the pages before the run. The builder compared the answers with them after it.
 
 | Link | Shop | By our rule | Size | Price |
 |---|---|---|---|---|

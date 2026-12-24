@@ -32,16 +32,19 @@ Priority if time runs short: Convex, Firecrawl, Hedra, Sentry, AssemblyAI.
 
 ## The contract between `convex/` and `web/`
 A house's link is `/?house=<slug>`. The slug is random (128 bits or more). Whoever has the link can edit; the page says so. No accounts.
+A house can have a second slug, `viewSlug`, which only looks. `houses.get`, `presence.beat`, `presence.list` and `products.list` take either; every other function that takes a slug refuses it
+with `kind: 'look'` (`products.get`, `asks.get` and `products.fit` in the shape they answer in). `test/functions.mjs` lists all of them, and `test/access.test.mjs` fails when a new one isn't listed. The edit slug is never sent to a viewer.
 `visitor` is a random id kept in the browser. Expected failures are returned as `{ ok: false, kind, message }`, not thrown.
 
 | Function | Type | Arguments → result |
 |---|---|---|
 | `status.get` | query | `{}` → `{ firecrawl, ask, assemblyai: booleans, sentryDsn: string or null }` |
 | `houses.create` | mutation | `{ house, visitor }` (a Core house) → `{ ok, slug }` |
-| `houses.get` | query | `{ slug }` → `null` or `{ name, house, versions: { [roomId]: number } }`, `house` put together from its rooms |
+| `houses.get` | query | `{ slug }` → `null` or `{ name, house, versions: { [roomId]: number }, canEdit }`, `house` put together from its rooms. `canEdit` is false for a view-only link |
+| `houses.viewLink` | mutation | `{ slug }` → `{ ok, viewSlug }`, made the first time it is asked for |
 | `rooms.save` | mutation | `{ slug, roomId, items, fittings, wall?, floor?, baseVersion, visitor }` → `{ ok, version }`; or `kind: 'stale'` (someone else changed it), `kind: 'fit'` (core.js refused it) |
 | `presence.beat` | mutation | `{ slug, visitor, roomId?, pieceId? }`, about every 10 s and when either changes → `{ ok, visitor: your own public id }`, so the page can leave itself out of the list |
-| `presence.list` | query | `{ slug }` → `[{ visitor: public id that is not the secret one, name, colour, roomId, pieceId }]`; stale people are removed by a scheduled job |
+| `presence.list` | query | `{ slug }` → `[{ visitor: public id that is not the secret one, name, colour, roomId, pieceId, looking }]`, `looking` for someone on a view-only link; stale people are removed by a scheduled job |
 | `products.read` | mutation | `{ slug, url, type?, visitor }` → `{ ok, productId }`; schedules the Firecrawl action; the same link is reused for a day |
 | `products.get` | query | `{ slug, productId }` → `{ status: 'reading' or 'ready' or 'needs_size' or 'failed', message?, product? }` |
 | `products.setSize` | mutation | `{ slug, productId, type, w, d, h, visitor }` metres, typed by the person and marked as such |

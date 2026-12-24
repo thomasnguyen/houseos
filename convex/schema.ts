@@ -7,12 +7,15 @@ const textOrNull = v.union(v.string(), v.null());
 const numberOrNull = v.union(v.number(), v.null());
 
 export default defineSchema({
-  // One saved house. The slug in its link is the only key to it.
+  // One saved house. The slug in its link is the key to it. `viewSlug` opens the same house only to look, and is made when someone asks for it.
   houses: defineTable({
     slug: v.string(),
+    viewSlug: v.optional(v.string()),
     name: v.string(),
     floors: v.array(v.object({ id: v.string(), name: v.string() })),
-  }).index('by_slug', ['slug']),
+  })
+    .index('by_slug', ['slug'])
+    .index('by_viewSlug', ['viewSlug']),
 
   // One room. `version` goes up with every save. `first` is how it was when the house was saved, so undo can always go back there.
   rooms: defineTable({
@@ -42,6 +45,7 @@ export default defineSchema({
     colour: v.string(),
     roomId: textOrNull,
     pieceId: textOrNull,
+    looking: v.optional(v.boolean()), // came by a view-only link
     seenAt: v.number(),
   })
     .index('by_houseId_and_visitor', ['houseId', 'visitor'])
