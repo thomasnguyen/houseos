@@ -1,6 +1,7 @@
 // Makes everything on the landing page that is a picture or a film of our own app, and the pictures of the page itself.
 //   node tools/make-landing.mjs pack            the sample house's models in one compressed file, web/landing/house.pack (after any change to web/models or the sample house)
 //   node tools/make-landing.mjs stills          web/landing/img: the resting house, the measurement, the living room
+//   node tools/make-landing.mjs sofa            web/landing/img/sofa-*: one real sofa followed through the app, drawn by the showroom itself from the kept readings in convex/utils/examples.ts
 //   node tools/make-landing.mjs share           web/landing/img/share.jpg, the picture a shared link shows (after stills)
 //   node tools/make-landing.mjs tex             web/landing/tex: the haze in the film's light, copied from where it was delivered, and the page's grain, baked on the night colour
 //   node tools/make-landing.mjs clips [room,swap,ask] [wide,phone]    web/landing/clips: the showroom, recorded. AI off, so the built-in planner answers (needs ffmpeg)
@@ -63,6 +64,23 @@ try {
     ff('-i', join(IMG, 'measured-1600.jpg'), '-vf', 'scale=800:-1:flags=lanczos', '-q:v', '4', join(IMG, 'measured-800.jpg')) // the same picture made smaller: the stage is never under 620 px tall, so one shot at 800 by 400 is a piece of it, and the pins miss
   }
 
+  // ---------- "Follow one sofa": the sample living room before, with the shop's sofa in it, with one that does not fit, moved, and with green walls. The sizes and colours are the kept
+  // readings', the showroom's own code puts the pieces in and core.js passes every room that is shown. mine and theirs are the same house from two sides, for the two windows ----------
+  if (want('sofa')) {
+    const KEPT = JSON.parse(readFileSync(join(ROOT, 'convex/utils/examples.ts'), 'utf8').match(/KEPT: Kept\[\] = (\[[\s\S]*?\n\]);/)[1].replace(/([{,]\s*)(\w+):/g, '$1"$2":').replace(/'/g, '"').replace(/90"" Sofa/, '90 Sofa').replace(/90" Sofa/, '90 Sofa').replace(/,\s*\]/, ']')), kept = (shop) => KEPT.find((k) => k.shop === shop), WALLS = '#3f9a68'
+    const shot = async (file, size, { az = '', piece, moved, walls } = {}) => {
+      const { page, clip } = await open(size, '/?focus=room:Living%20room&bare' + az, { ready: false, dsf: 1 }); await still(page)
+      const said = await page.evaluate(async ({ piece, moved, walls }) => { const C = window.Core, V = window.__house, r = C.findRoom(V.house, V.focus.room).room; if (!piece) return 'as it is'; const it = C.asItem({ ...piece, sku: 'link-x' }), o = C.whereFits([r], it)[0]
+        if (!o.v.fits) { V.wrong(r.id, { at: o.v.at, old: o.old.id, door: null, other: o.v.why.other }); return 'does not fit' }
+        const next = C.clone(o.v.room), i = next.items.find((i) => i.id === it.id); if (moved) Object.assign(i, moved); if (walls) next.wall = walls; const bad = C.check(next, { baseline: r })[0]; if (bad) throw new Error(bad.text); if (!await V.arranger.attempt(r, next, [[o.old.id, it.id]], it.id)) throw new Error('not put in'); V.mark(null); return 'fits' }, { piece, moved, walls })
+      await page.waitForTimeout(1600); await still(page); await page.waitForTimeout(500); await page.screenshot({ path: join(IMG, `sofa-${file}.jpg`), type: 'jpeg', quality: 78, clip }); await page.close(); console.log('sofa', file, said)
+    }
+    const piece = kept('article.com'), MOVED = { x: 5.2, z: 6.2, rot: Math.PI / 2 }, BIG = '1120x840', PANE = '560x840', THEIRS = '&az=146'
+    const all = [['room', BIG], ['fits', BIG, { piece }], ['no', BIG, { piece: kept('crateandbarrel.com') }], ['green', BIG, { piece, moved: MOVED, walls: WALLS }], ['mine', PANE, { piece }], ['mine-moved', PANE, { piece, moved: MOVED }], ['theirs', PANE, { piece, az: THEIRS }], ['theirs-moved', PANE, { piece, moved: MOVED, az: THEIRS }]]
+    for (let k = 0; k < all.length; k += 4) await Promise.all(all.slice(k, k + 4).map((a) => shot(...a)))
+    for (const f of ['room', 'fits', 'no', 'green']) ff('-i', join(IMG, `sofa-${f}.jpg`), '-vf', 'scale=720:-1:flags=lanczos', '-q:v', '5', join(IMG, `sofa-${f}-720.jpg`))
+  }
+
   // ---------- the picture a shared link shows: our own house and the name, on the generated plate if there is one ----------
   if (want('share')) {
     const plate = join(ROOT, '.design/variants/17/astra/share-plate-2.jpg'), has = !process.env.NOPLATE && existsSync(plate), page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })
@@ -72,7 +90,7 @@ try {
       .w { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px; display: grid; align-content: center; gap: 26px; } .m { display: flex; align-items: center; gap: 12px; font-size: 26px; letter-spacing: -.01em; } .m svg { width: 30px; height: 30px; } .m b { font-weight: 650; } .m span { color: rgba(244,234,217,.66); margin-left: -12px; }
       h1 { margin: 0; font: 650 62px/1.04 "Avenir Next"; letter-spacing: -.028em; } p { margin: 0; color: rgba(244,234,217,.7); font-size: 23px; }</style>
       ${has ? `<img class="bg" src="${b64(plate)}">` : ''}<img class="house" src="${b64(join(IMG, 'rest-1600.jpg'))}">
-      <div class="w"><div class="m"><svg viewBox="0 0 20 20"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b>House</b><span>OS</span></div><h1>Your own house, small enough<br>to rearrange.</h1><p>It starts with an iPhone LiDAR scan.</p></div>`)
+      <div class="w"><div class="m"><svg viewBox="0 0 20 20"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b>House</b><span>OS</span></div><h1>Paste a sofa link.<br>See if it fits<br>your house.</h1><p>A real shop’s sofa, in a 3D house, at its real size.</p></div>`)
     await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode()))); await page.screenshot({ path: join(IMG, 'share.jpg'), type: 'jpeg', quality: 85 }); await page.close(); console.log('share:', has ? 'on the generated plate' : 'our house alone')
   }
 
