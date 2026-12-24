@@ -10,7 +10,7 @@ import { keptFor } from './utils/examples';
 import { HOUSE_NOT_FOUND, houseBySlug, isVisitor, refuse, roomsIn } from './utils/access';
 import { takeFreeTurn, takePaidTurn } from './utils/limits';
 import { MOST_LINKS, asCatalog, inUse, linkIn, linksIn, readyIn, skuOf, type Product } from './utils/links';
-import { isType, oddSize } from './utils/sizes.ts';
+import { isType, oddSize } from './utils/pieces.ts';
 
 const DAY = 86_400_000, GIVE_UP = 180_000;
 const NOT_HERE = refuse('missing', 'That link isn’t in this house.');

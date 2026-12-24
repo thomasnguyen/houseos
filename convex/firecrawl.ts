@@ -5,7 +5,7 @@ import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import { question, readAnswer } from './page.ts';
 import { logTrouble, post, type Trouble } from './utils/partner';
-import { isType } from './utils/sizes.ts';
+import { isType } from './utils/pieces.ts';
 
 const SORRY: Record<Trouble, string> = {
   timeout: 'The shop’s page took too long to open. Try again.', busy: 'Reading links is busy right now. Try again in a minute.', offline: 'Links can’t be read right now. Try again in a minute.',

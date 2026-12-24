@@ -1,6 +1,8 @@
 // The size and price reader for linked furniture (convex/utils/sizes.ts), on the ways real shops write them. Lines are made up in the shops' formats.
 import assert from 'node:assert';
-import { oddSize, readSize, readLoose, readPrice, typeFrom, colourFrom, plausible } from '../convex/utils/sizes.ts';
+import { oddSize, typeFrom, colourFrom, plausible } from '../convex/utils/pieces.ts';
+import { readPrice } from '../convex/utils/prices.ts';
+import { readSize, readLoose } from '../convex/utils/sizes.ts';
 
 const SOFA = [2.13, 0.97, 0.84], EU = [2.28, 0.95, 0.83], near = (a, b) => (b == null ? a === null : a !== null && Math.abs(a - b) < 0.006);
 const size = (text, want, type = 'sofa') => { const s = readSize([].concat(text), type); assert(near(s.w, want[0]) && near(s.d, want[1]) && near(s.h, want[2]), `${JSON.stringify(text)} gave ${JSON.stringify(s)}, not ${want}`); };

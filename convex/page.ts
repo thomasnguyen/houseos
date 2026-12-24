@@ -3,7 +3,9 @@
 // ones. Firecrawl's language model only says whether this is a page for one piece of furniture, and gives a hint on its kind and colour.
 import { mainOf, manySizes, moneyOf, priceLine, spelled } from './utils/main.ts';
 import { sizeLines } from './utils/find.ts';
-import { TYPES, colourFrom, isType, readLoose, readPrice, readSizes, typeFrom, type Loose, type Size, type Type } from './utils/sizes.ts';
+import { TYPES, colourFrom, isType, typeFrom, type Type } from './utils/pieces.ts';
+import { readPrice } from './utils/prices.ts';
+import { readLoose, readSizes, type Loose, type Size } from './utils/sizes.ts';
 
 export type Found = Size & { name: string; type: Type | null; price: number | null; currency: string | null; color: string; loose?: Loose; clash?: ('w' | 'd' | 'h')[] };
 
