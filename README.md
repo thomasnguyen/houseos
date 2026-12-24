@@ -16,7 +16,7 @@ Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://ww
 
 On 24 December 2026:
 
-- **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house. It has not been tried on a real phone.
+- **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house. Three friends of the builder have tried the app, one of them on a phone ([what they said](docs/testers.md)).
 - **Firecrawl has read real shop pages.** On 23 December, of 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. On 24 December, of 8 new ones, the sizes were right on all 6 pages that could be checked; the other two were a deleted page and one we couldn't check. One of the 6 had a wrong price, so our stricter count, which also wants the price, is 5 right, 1 wrong, 1 failed, 1 unchecked. [The tests, and their limits](#the-test-of-real-links).
 - **AssemblyAI has turned one computer-spoken test phrase into words.** On 24 December 2026, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed.
 - **Sentry has accepted two test error reports,** the second without the fault of the first (below).
@@ -93,7 +93,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. A house has two links: anyone with the first can change the house, anyone with the view-only one can only look. Neither can be taken back once it is given out. The view-only link is tested on a local Convex, and was tried on the live site with two browsers on 24 December (sample house and a scanned one).
-- Not yet tried: this version on a real phone.
+- One friend used the website on a phone on 24 December 2026. We haven't tested it on real phones step by step.
 
 ## Run it yourself
 
