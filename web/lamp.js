@@ -38,13 +38,15 @@ function mark() {
   </svg><b class="word" aria-hidden="true">Ask</b><svg class="ring" viewBox="0 0 88 88" aria-hidden="true"><circle class="rest" cx="44" cy="44" r="42"/><circle id="clock" cx="44" cy="44" r="42" pathLength="75" stroke-dasharray="0 75"/></svg>`;
 }
 
-// ?hands=1: the changes are set down by helpers out of the lamp, overlapping (hands.js). Without it, or with reduced motion, that file is never fetched
-const crewed = !still && new URLSearchParams(location.search).get('hands') === '1' ? import('./hands.js') : null, WORD = (t) => (t === 'tv' ? 'TV' : t === 'nightstand' ? 'Side table' : t[0].toUpperCase() + t.slice(1));
+// the word on a helper's tag (hands.js)
+const WORD = (t) => (t === 'tv' ? 'TV' : t === 'nightstand' ? 'Side table' : t[0].toUpperCase() + t.slice(1));
 
 // draw(calm): home.js draws the page. at(): what is in view. view(), hands(): the house in view, and arrange.js for it
 export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, draw, view, hands, catalog, worth, live, money, esc, count, other = () => {} }) {
   const orb = $('#orb'), dockEl = $('#dock'), line = $('#lampline'), say = $('#say'), go = $('#go'), stopEl = $('#stop'), run = $('#lrun'), onward = $('#lmore'), scope = $('#scope'), alt = $('#lalt'), box = $('#lbox'), sec = $('#lsec'), card = $('#anscard'), bodyEl = $('#ans-body'); orb.innerHTML = mark(); const ring = $('#clock');
-  let state = 'rest', scoped = '', chosen = null, picking = false, told = '', kept = null, req = null, waiting = null, answer = null, lit = null, kb = 0, crew = null; crewed?.then((m) => { crew = m.createHands({ orb, within: $('#os'), floor: () => line.getBoundingClientRect().top || innerHeight }); });
+  let state = 'rest', scoped = '', chosen = null, picking = false, told = '', kept = null, req = null, waiting = null, answer = null, lit = null, kb = 0, crew = null;
+  // The changes are set down by helpers out of the lamp (hands.js). Fetched when someone turns to the lamp, so the first picture never waits for it; with less motion, never. Without it the changes land one at a time
+  let crewed = null; const team = () => (still ? null : crewed ??= import('./hands.js').then((m) => { crew = m.createHands({ orb, within: $('#os'), floor: () => line.getBoundingClientRect().top || innerHeight }); }).catch((e) => { console.warn(e); crewed = null; }));
   // state: rest | ask | working | ready | landing | answered | fail. chosen: a room picked instead of the one a request goes to when it names none. picking: those rooms are on the line. told: what the line says until the words change.
   // kept: the room a stopped or failed request was for, while its words are the same. req: the request that is out or landing. waiting: one whose answer is in and not seen yet
   const the = (r) => `the ${low(r)}`, piece = (r, id) => (id && r.items.find((i) => i.id === id && C.movable(i))) || null;
@@ -100,11 +102,11 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
   function label() { orb.setAttribute('aria-label', state === 'working' ? 'Ask: working. Show what was asked' : waiting ? `Ask: the ${low(waiting.room)} is ready` : name(at().house ? aim() : {})); }
   const uncover = () => { const over = dock.sheetOpen && dock.kind !== 'answer'; if (over) dock.toggle(false); return over; }; // under 1024 the list and the things that fit lie where the line opens: one sheet at a time, and the one asked for last
   function open() {
-    if (state !== 'rest' || start.busy || !view() || view().held) return; uncover(); if (waiting) return ready(); health(); mode('ask'); cue('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
+    if (state !== 'rest' || start.busy || !view() || view().held) return; uncover(); if (waiting) return ready(); health(); team(); mode('ask'); cue('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
   }
   function close(back) { if (state === 'rest' || state === 'working' || state === 'landing') return; if (state === 'answered') return dismiss(back); mode('rest'); chosen = null; picking = false; if (back) rest(); draw(true); } // the words stay for the next time
   const rest = () => { orb.classList.add('soft'); orb.focus({ preventScroll: true }); }; // the focus comes back to the lamp, and shows once the keyboard is used
-  orb.addEventListener('pointerenter', () => { if (at().house) health(); }); // so the examples are there when the line opens
+  orb.addEventListener('pointerenter', () => { if (at().house) health(); team(); }); // so the examples are there when the line opens
   for (const e of ['blur', 'keydown']) orb.addEventListener(e, () => orb.classList.remove('soft'));
 
   // A phone's keyboard lies over the page: the line and the dock ride above it. Listened to only while there are words to write.
@@ -139,7 +141,8 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
     note(t < 30 ? `<b>Working on the ${n}.</b> Most answers take 2 to 30 seconds.` : t < 38 ? `<b>Still working on the ${n}.</b> This one is slower than most.` : `<b>Still working on the ${n}.</b> ${known?.backup ? 'A slow answer is handed to a faster backup model. ' : ''}It stops at ${LIMIT} seconds at the latest.`);
   }
   function over(me) { clearInterval(me.timer); me.ctl.abort(); if (req === me) req = null; if (waiting === me) waiting = null; me.H.hold(null); } // nothing of it is left: the room can be touched again
-  function stop() { const me = req; if (!me || state !== 'working') return; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('ask'); told = '<p class="lnote" role="status"><b>Stopped.</b> Nothing has changed.</p>'; render(); grow(); say.focus({ preventScroll: true }); draw(true); }
+  function stop() { const me = req; if (me && state === 'working') unasked(me); }
+  function unasked(me) { over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('ask'); told = '<p class="lnote" role="status"><b>Stopped.</b> Nothing has changed.</p>'; render(); grow(); say.focus({ preventScroll: true }); draw(true); }
   function fail(me, code, why) {
     const [head, words] = FAILS[code], rest = code === 'timeout' && performance.now() - me.t0 > (LIMIT - 1) * 1000 ? words.replace('in time', `in ${LIMIT} seconds`) : words; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('fail'); cue('no'); render(); grow();
     set(run, `<p class="lnote" role="alert"><span class="no">${esc(head)}</span> ${(code === 'bad_request' || code === 'said') && why ? esc(String(why).replace(/\s+/g, ' ').trim().slice(0, 160).replace(/([^.!?])$/, '$1.')) + ' ' : ''}${esc(rest)}</p><button class="btn alt" data-lamp="plan">Use the built-in planner</button>`); tall(); say.focus({ preventScroll: true }); draw(true);
@@ -152,36 +155,55 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
   const price = (n) => (n > 0 ? `<span class="new">+${money(n)}</span>` : n < 0 ? `<span class="cost">−${money(-n)}</span>` : ''), pic = (c) => (c.sku ? `<span class="thumb">${worth.pic({ sku: c.sku, id: c.id })}</span>` : c.kind === 'wall' || c.kind === 'floor' ? `<span class="thumb swatch" style="--c:${esc(c.kind === 'wall' ? c.to : FLOORS[c.to] || '#888')}"></span>` : `<span class="thumb glyph">${c.kind === 'turn' ? TURN : c.kind === 'remove' ? OUT : MOVE}</span>`);
   const caption = (html) => { alt.innerHTML = `<div class="cap${still ? '' : ' in'}">${html}</div>`; }, all = (me) => me.ans.changes.length;
   function pairs(cs) { const out = []; for (const c of cs) if (c.kind === 'swap') { const p = out.find((p) => p[1] === c.from.id); if (p) p[1] = c.to.id; else out.push([c.from.id, c.to.id]); } return out; }
-  function opening(me) { const n = all(me); sec.textContent = `0 of ${n}`; if (crew) { note('<b>Changing the room.</b> All at once.'); return caption(`<p><b>${count(n, 'change')}</b>All at once, and the lamps come back up last.</p>`); } note('<b>Changing the room.</b> One piece at a time.'); caption(`<p><b>${count(n, 'change')}</b>${me.ans.changes.some((c) => c.kind === 'swap') ? 'The old piece goes, the new one lands, and the lamps come back up last.' : 'One at a time, and the lamps come back up last.'}</p>`); }
+  const HALT = '<button class="btn" data-lamp="halt">Stop</button>', changing = (me) => (me.crewed ? '<b>Changing the room.</b>' : '<b>Changing the room.</b> One piece at a time.');
+  function opening(me) { const n = all(me); sec.textContent = `0 of ${n}`; me.crewed ??= !still; note(changing(me), still || !n ? '' : HALT); caption(`<p><b>${count(n, 'change')}</b>${me.crewed ? (n > 1 ? 'All at once, and the lamps come back up last.' : 'The lamps come back up last.') : me.ans.changes.some((c) => c.kind === 'swap') ? 'The old piece goes, the new one lands, and the lamps come back up last.' : 'One at a time, and the lamps come back up last.'}</p>`); }
   async function show(me) { // the visitor is in the room, or on the way into it
     req = me; waiting = null; const { V, H, room: r, ans } = me, n = all(me); H.drop(); H.hold(r.id, true); answer = { room: r, request: me.text, ans, by: me.by, V, H, upTo: 0, fresh: -1 };
     if (!n) { while (!V.resting()) await tick(30); if (req !== me) return; over(me); V.glow(r.id, 1, 600); answer.sheet = true; mode('rest'); cue('ready'); draw(); focus(); return; }
-    mode('landing'); render(); opening(me); draw(); while (V.moving()) await tick(30); if (req !== me) return; V.glow(r.id, .42, 500);
+    me.steps = [...new Set(ans.changes.map((c) => c.step))].map((s) => ans.changes.filter((c) => c.step === s)); me.next = 0; me.put = []; me.halted = false; me.crewed = null; const stopped = new Promise((ok) => { me.halt = () => { me.halted = true; ok(); }; }), off = () => { if (req !== me) return true; if (me.halted) { halted(me); return true; } return false; }; // next: the step whose turn it is. put: what has landed
+    mode('landing'); render(); opening(me); draw(); const crewIn = team(); while (V.moving()) await tick(30); if (off()) return; V.glow(r.id, .42, 500);
     const every = new Map(ans.changes.filter((c) => c.to && c.to.id).map((c) => [c.to.id, c.to])); for (const i of ans.room.items) every.set(i.id, i); // also a piece that comes and goes again
-    if (crew) { let how; try { if (me.cam) await home(V, me.cam); if (req !== me) return; how = await carry(me, V.prepare(r.id, { ...ans.room, items: [...every.values()] }, pairs(ans.changes)).then(() => { if (req === me) me.in = true; })); } catch (e) { console.warn(e); if (req === me) { answer = null; fail(me, 'load'); } return; } if (req !== me) return; if (how === 'home') return settle(me); } // 'late': its models are slow. The normal way, when they are in
-    try { await Promise.all([V.prepare(r.id, { ...ans.room, items: [...every.values()] }, pairs(ans.changes)), still ? 0 : tick(900)]); } catch (e) { console.warn(e); if (req === me) { answer = null; fail(me, 'load'); } return; } if (req !== me) return; me.in = true;
-    if (me.cam && !still) await home(V, me.cam); if (req !== me) return;
-    const steps = [...new Set(ans.changes.map((c) => c.step))], gap = steps.length > 5 ? Math.max(760, Math.min(1000, 8000 / steps.length)) : 1400;
-    if (still) land(me, ans.changes); else for (const s of steps) { const cs = ans.changes.filter((c) => c.step === s), c = cs[0]; answer.fresh = answer.upTo; answer.upTo += cs.length; land(me, cs); sec.textContent = `${answer.upTo} of ${n}`; caption(`${pic(c)}<p><b>${esc(c.name.split(',')[0])}</b>${esc(c.reason)}</p>${price(c.price)}`); draw(true); await tick(gap); if (req !== me) return; }
+    let bad = null; const load = V.prepare(r.id, { ...ans.room, items: [...every.values()] }, pairs(ans.changes)).then(() => { if (req === me) me.in = true; }, (e) => { console.warn(e); bad = e; throw e; }), broke = () => { if (req === me) { answer = null; fail(me, 'load'); } }; load.catch(() => {});
+    if (!crew && crewIn) await Promise.race([crewIn, tick(2500), stopped]); if (off()) return;
+    if (crew) {
+      if (me.cam) await home(V, me.cam); if (off()) return; let how = ''; try { how = await carry(me, load); } catch (e) { if (bad) return broke(); console.warn(e); } if (req !== me) return; if (how === 'home') return settle(me); if (off()) return; // 'late': its models are slow. The normal way, when they are in. '': the helpers failed, not the change: the same way, from the step they had come to
+    }
+    if (!still) { me.crewed = false; if (!me.next) opening(me); } try { await Promise.race([Promise.all([load, still || me.next ? 0 : tick(900)]), stopped]); } catch { return broke(); } if (off()) return;
+    if (me.cam && !still && !crew) await home(V, me.cam); if (off()) return;
+    const gap = me.steps.length > 5 ? Math.max(760, Math.min(1000, 8000 / me.steps.length)) : 1400;
+    if (still) { me.steps = [me.steps.flat()]; lay(me); } else while (me.next < me.steps.length) { const c = me.steps[me.next][0]; if (lay(me)) caption(`${pic(c)}<p><b>${esc(c.name.split(',')[0])}</b>${esc(c.reason)}</p>${price(c.price)}`); draw(true); await Promise.race([tick(gap), stopped]); if (off()) return; }
     return settle(me);
   }
   async function settle(me) { // the lamps come back up, and all of it is one step
-    const { V, room: r } = me, n = all(me); answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; done(me); cue('done', null, still ? n * APART + .1 : 0); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
+    const { V, room: r } = me; answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; const n = all(me); if (!n) { over(me); answer.sheet = true; mode('rest'); draw(); return focus(); } // nothing landed after all, and the answer says why
+    done(me); cue('done', null, still ? n * APART + .1 : 0); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
   }
-  // The helpers' clock says when; what lands, and in which order, is the answer's own: one land() for each step, as above, and core.js has passed the room after every one
+  // The helpers' clock says when; what lands, and in which order, is the answer's own: one step at a time, and core.js has passed the room after every one
   function carry(me, ready) {
-    const { V, room: r, ans } = me, n = all(me), steps = [...new Set(ans.changes.map((c) => c.step))].map((s) => ans.changes.filter((c) => c.step === s)), busy = new Map(), base = (room, id) => { const g = id && C.group(room, id); return g && g.base.id !== id ? g.base.h : 0; };
-    const jobs = steps.map(([c]) => ({ kind: c.kind === 'turn' ? 'move' : c.kind, word: c.kind === 'wall' ? 'Walls' : c.kind === 'floor' ? 'Floor' : WORD((c.to || c.from).type), pic: (c.to || c.from)?.sku ? worth.pic({ sku: (c.to || c.from).sku, id: c.id }) : pic(c), colour: c.kind === 'wall' ? c.to : c.kind === 'floor' ? FLOORS[c.to] || '#888' : '', id: c.id, from: c.from, to: c.to, lift: base(ans.room, c.id), was: base(r, c.from?.id) }));
+    const { V, room: r, ans } = me, busy = new Map(), base = (room, id) => { const g = id && C.group(room, id); return g && g.base.id !== id ? g.base.h : 0; };
+    const jobs = me.steps.map(([c]) => ({ kind: c.kind === 'turn' ? 'move' : c.kind, word: c.kind === 'wall' ? 'Walls' : c.kind === 'floor' ? 'Floor' : WORD((c.to || c.from).type), pic: (c.to || c.from)?.sku ? worth.pic({ sku: (c.to || c.from).sku, id: c.id }) : pic(c), colour: c.kind === 'wall' ? c.to : c.kind === 'floor' ? FLOORS[c.to] || '#888' : '', id: c.id, from: c.from, to: c.to, lift: base(ans.room, c.id), was: base(r, c.from?.id) }));
     return crew.play({ V, room: r, jobs, ready, land(k, stroke) {
-      const cs = steps[k], now = performance.now(), again = cs.some((c) => now - (busy.get(c.from?.id) || -1e4) < 1000); for (const c of cs) if (c.id) busy.set(c.id, now); // a piece that changes twice in a row has to be down before it goes again
-      answer.fresh = answer.upTo; answer.upTo += cs.length; land(me, cs, false, { over: !again, drop: true, brush: cs[0].kind === 'wall' ? stroke : null }); sec.textContent = `${answer.upTo} of ${n}`; draw(true);
+      const cs = me.steps[k], now = performance.now(), again = cs.some((c) => now - (busy.get(c.from?.id) || -1e4) < 1000); for (const c of cs) if (c.id) busy.set(c.id, now); // a piece that changes twice in a row has to be down before it goes again
+      const ok = lay(me, { over: !again, drop: true, brush: cs[0].kind === 'wall' ? stroke : null }); draw(true); return ok;
     } });
   }
+  // The next step lands, or is left out: after one that failed, each later one is checked again, because it was planned for a room with that change in it. The rest goes on, and the answer says only what happened
+  function lay(me, how = {}) {
+    const { V, room: r } = me, cs = me.steps[me.next++], was = C.holds(r); let why = '';
+    try {
+      if (me.missed && (cs.some((c) => c.from?.id && !r.items.some((i) => i.id === c.from.id)) || C.check({ ...r, ...C.holds(C.landChanges(r, cs)) }, { baseline: r }).length)) why = 'It needed a change that did not land.'; else land(me, cs, how);
+    } catch (e) { console.warn(e); why = 'It could not be put in the room.'; if (!C.sameRoom(C.holds(r), was)) { V.drawnAs(r.id); Object.assign(r, C.clone(was)); } try { V.become(r.id, pairs(cs).map(([a, b]) => [b, a]), { now: true }); } catch (e) { console.warn(e); } }
+    if (why) { me.missed = true; without(me, cs, why, `${me.ans.reply.replace(/ Not all of it could be done\.$/, '')} Not all of it could be done.`); cue('no'); } else me.put.push(...cs);
+    answer.fresh = why ? -1 : answer.upTo; answer.upTo = me.put.length; sec.textContent = `${answer.upTo} of ${all(me)}`; if (me.next >= me.steps.length && $('[data-lamp=halt]', run)) note(changing(me)); return !why;
+  }
+  function without(me, cs, why, reply) { const { ans } = me, left = ans.changes.filter((c) => !cs.includes(c)), paid = left.reduce((s, c) => s + (c.price || 0), 0); me.ans = answer.ans = { ...ans, reply, changes: left, refused: [...ans.refused, ...cs.map((c) => ({ name: c.name, why }))], total: { ...ans.total, bought: paid, after: C.spend(me.before) + paid } }; }
+  function halt() { const me = req; if (!me || state !== 'landing' || me.halted || !me.halt) return; me.halt(); crew?.recall(); } // Stop, while it lands: what has landed stays, and is one step
+  function halted(me) { if (!me.put.length) { answer = null; return unasked(me); } const rest = me.steps.slice(me.next).flat(); if (rest.length) without(me, rest, 'You stopped before this one.', 'You stopped it partway. What had landed stays.'); return settle(me); }
   const APART = .24; // seconds between the sounds of changes that land together: each is heard as one
-  function land(me, cs, now = false, how = {}) { const { V, room: r } = me; V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, cs))); me.landed = (me.landed || 0) + cs.length; V.become(r.id, pairs(cs), { now, ...how }); if (!now) cs.forEach((c, k) => cue('change', c, k * APART)); }
-  function done(me) { const { H, room: r, ans } = me; if (answer) answer.upTo = all(me); const step = H.whole({ room: r.id, before: me.before, after: C.holds(r), pairs: pairs(ans.changes) }); if (answer) { answer.step = step; answer.kept = keeps(); } over(me); }
+  function land(me, cs, how = {}) { const { V, room: r } = me; V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, cs))); V.become(r.id, pairs(cs), how); if (!how.now) cs.forEach((c, k) => cue('change', c, k * APART)); }
+  function done(me) { const { H, room: r } = me; if (answer) answer.upTo = all(me); const step = H.whole({ room: r.id, before: me.before, after: C.holds(r), pairs: pairs(me.put) }); if (answer) { answer.step = step; answer.kept = keeps(); } over(me); }
   function finish() { // the visitor leaves while it lands: the rest of it at once. If its models are not in yet, it waits
-    crew?.fade(); const me = req; if (!me.in) { req = null; answer = null; waiting = me; me.H.hold(me.room.id, false); mode('ready'); ready(); return; } const rest = me.ans.changes.slice(me.landed || 0); if (rest.length) land(me, rest, true); done(me); answer = null; mode('rest');
+    crew?.fade(); const me = req; if (!me.in) { req = null; answer = null; waiting = me; me.H.hold(me.room.id, false); mode('ready'); ready(); return; } if (!me.missed) me.steps = [...me.steps.slice(0, me.next), me.steps.slice(me.next).flat()].filter((l) => l.length); while (me.next < me.steps.length) lay(me, { now: true }); if (me.put.length) done(me); else over(me); answer = null; mode('rest');
   }
   const stand = (V) => ({ az: V.view.az, el: V.view.el, zoom: V.view.dist / V.view.fit });
   async function home(V, was) { // the camera back to where it stood when the request was sent, if it was turned since
@@ -238,7 +260,7 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
   for (const el of [line, card]) el.addEventListener('click', (e) => {
     const b = e.target.closest('button'), d = b?.dataset; if (!b) return; if (d.pickroom) { chosen = C.findRoom(at().house, d.pickroom)?.room || null; picking = false; say.focus(); render(); label(); } else if (d.eg) { say.value = b.textContent; told = ''; say.focus(); render(); grow(); label(); } else if (d.ans) { if (answer && !hands().busy) does[d.ans](b); }
     else if (d.lamp === 'rooms') { picking = true; told = ''; render(); if (e.detail) say.focus({ preventScroll: true }); else $('.rm', run)?.focus({ preventScroll: true }); }
-    else if (d.lamp === 'plan') send(true); else if (d.lamp === 'show') { const me = waiting; if (!me) return; if (view().focus.room === me.room.id) show(me); else { mode('rest'); view().focusRoom(me.room.id); } } else if (b === go) { if (go.getAttribute('aria-disabled') === 'true') say.focus(); else send(); } else if (b === stopEl) stop();
+    else if (d.lamp === 'halt') halt(); else if (d.lamp === 'plan') send(true); else if (d.lamp === 'show') { const me = waiting; if (!me) return; if (view().focus.room === me.room.id) show(me); else { mode('rest'); view().focusRoom(me.room.id); } } else if (b === go) { if (go.getAttribute('aria-disabled') === 'true') say.focus(); else send(); } else if (b === stopEl) stop();
   });
   line.addEventListener('pointerdown', (e) => { if (e.target.closest('.eg')) e.preventDefault(); }); // a press on an example leaves the caret where it is
   let spent = false; document.addEventListener('pointerdown', (e) => { spent = false; if (['ask', 'fail', 'ready', 'answered'].includes(state) && !e.target.closest('#lampline, #orb') && !(state === 'answered' && e.target.closest('#hist, #slot'))) { spent = true; close(); } }, true); // a press anywhere else closes it. On empty ground that is all it does: it does not leave the room too
@@ -255,7 +277,7 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
   }, true);
 
   // ---------- what the rest of the page asks ----------
-  function reset() { const me = req || waiting; if (me) { if (state === 'landing' && me.in) finish(); else { over(me); me.V.calm(); me.V.level(me.room.id, 1); } } if (answer) { look(); answer = null; } chosen = kept = null; picking = false; if (state !== 'rest') mode('rest'); else dockEl.classList.remove('warm'); }
+  function reset() { crew?.fade(); const me = req || waiting; if (me) { if (state === 'landing' && me.in) { finish(); me.V.level(me.room.id, 1); } else { over(me); me.V.calm(); me.V.level(me.room.id, 1); } } if (answer) { look(); answer = null; } chosen = kept = null; picking = false; if (state !== 'rest') mode('rest'); else dockEl.classList.remove('warm'); }
   return {
     relive() { asked = null; known = null; if (state === 'ask') { mode('ask'); health(); } },
     ears: { peeking: () => !!answer?.before, look, spent: () => spent, stepped(s, way) { if (answer && answer.step === s) { answer.undone = way === 'undo'; answer.before = false; answer.fresh = -1; requestAnimationFrame(() => { if (answer?.undone && document.activeElement === body) $(`[data-ans="again"]`, carded() ? card : alt)?.focus({ preventScroll: true }); }); } else dismiss(); } }, // for arrange.js
