@@ -1,0 +1,23 @@
+# Fresh shop-link test, not yet run
+
+Selected 24 December 2026 before asking the app or Firecrawl to read these links. `test/links/fresh.json` SHA-256: `bde061dd28d4892043a5cc324f22ba9dcd9737f37467cb165a6f1a1e3cfd8b53`. The original development and held-out lists and their results remain separate.
+
+Eight shop and furniture-type combinations were picked before looking for the links: an IKEA sofa, Article coffee table, Wayfair desk, West Elm armchair, Target bed, CB2 sofa, Pottery Barn dining table, and Burrow armchair. For each, an ordinary web search was used to find a single-product page. Category pages and obvious previous test/example products were skipped; CB2's search was refined to a named product after broader results. The queries and final links are in the frozen file. Search results exposed snippets, but the app has not read these pages in this test. This is a small, manually selected convenience sample, not random or blinded; unknown availability, page variants, and access restrictions can affect it.
+
+No ground truth has yet been established. Before an authorized live run, a person or agent must check each product page independently for the selected item's name, dimensions, price and currency, document what was visible, and fill `test/links/fresh-truth.json`. Search snippets and Firecrawl's own output are not independent truth. If a page cannot be opened or checked, leave it unknown; never count an unchecked answer as right. Keep every failure and any result that might have come from a cache.
+
+The fresh set has its own hard cap of ten reads, counted in the same Firecrawl ledger as the earlier test before each request. The earlier total cap remains 60 by default. A separately approved total cap of 69 can be used only with the explicit option and interactive confirmation shown by the tool; ten is still the most for this set. The ledger recorded 59 reads when the set was prepared, so the default total cap permits at most one more read. Do not reset or replace the ledger. The live deployment must run the code being tested and must not point `FIRECRAWL_BASE_URL` at a stand-in. The app can reuse a reading from the previous day, and Firecrawl may use its own copy: an answer marked reused is not a new read, and the source alone cannot prove every other reading fresh.
+
+## Commands
+
+    node tools/links-test.mjs --fresh
+
+This uses only a local Convex and a local Firecrawl stand-in. It tests all eight made-up pages and confirms that the eleventh attempt is blocked before the stand-in.
+
+After the owner explicitly approves both the live reads and the total cap of 69, and after the independent page checks and backend verification above, run:
+
+    node tools/links-test.mjs --fresh --live --fresh-total-cap 69 --url <Convex address>
+
+The tool asks for an interactive `spend` confirmation. It reads only this set, records results in `test/links/fresh-results/`, and never changes the old result tables. At most ten reads for this set are allowed across interruptions and retries; each is recorded before the call. An interrupted attempt is retained as unchecked rather than retried automatically. If the ledger is missing, invalid, or locked, it stops. Confirm that no other link test is running before starting; a lock left after a crash must be inspected before removal.
+
+For each checked page, set its entry in `test/links/fresh-truth.json` to `truth: "read"`, supply a `source`, an ISO timestamp `checkedAt`, a nonempty lowercase `nameMust` array, `width`, `depth`, `height` in metres (or `null` when the page gives no single value), and `price` and `currency` (or `null` if not known). For an inaccessible page, retain `truth: "unknown"` and record the reason. Record the evidence and its date, then set `reviewed` to `true`; until then the live command refuses to run. The test never uses the synthetic stand-in fixtures as live evidence.

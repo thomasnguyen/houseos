@@ -2,19 +2,24 @@
 //   node tools/links-test.mjs                    a STAND-IN for Firecrawl on this computer. Proves this tool works; says nothing about real shops
 //   node tools/links-test.mjs --live             the development set (12 links, at most three runs) through the app's own Convex functions
 //   node tools/links-test.mjs --live --held-out  the held-out set (8 links), each link once and never again
+//   node tools/links-test.mjs --fresh             the new set against a local stand-in; no real read
+//   node tools/links-test.mjs --fresh --live --fresh-total-cap 69 --url <address>  the new set, only after approval
 // --url <Convex address> says which deployment; otherwise CONVEX_URL, then web/live.json. A page read is written in the ledger before it is asked for, and at 60 it stops.
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createInterface } from 'node:readline/promises';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))), at = (...p) => path.join(ROOT, ...p), json = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const LINKS = at('test/links/links.json'), TRUTH = at('test/links/truth.json'), RESULTS = at('test/links/results'), DOC = at('docs/links.md');
-export const CAP = 60, SETS = ['development', 'held-out'], LEDGER = '/tmp/bb-night/spend.json';
+const FRESH_LINKS = at('test/links/fresh.json'), FRESH_TRUTH = at('test/links/fresh-truth.json'), FRESH_RESULTS = at('test/links/fresh-results'), FRESH_DOC = at('docs/fresh-links.md');
+export const CAP = 60, FRESH_CAP = 10, FRESH_TOTAL_CAP = 69, SETS = ['development', 'held-out'], LEDGER = '/tmp/bb-night/spend.json';
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // ---------- the score ----------
@@ -39,17 +44,35 @@ export function score(got, truth) {
   const name = String(p.name ?? '').toLowerCase(); if (!truth.nameMust.every((w) => name.includes(w))) return { score: 'wrong', why: `the name “${p.name}” is not this product’s` };
   return { score: 'right', why: p.price == null ? 'price not read' : '' };
 }
+// Evidence is filled in by a person or agent independently of the app's result.
+export const validFreshTruth = (t) => t && ((t.truth === 'unknown' && typeof t.reason === 'string' && !!t.reason.trim()) || (t.truth === 'read' && typeof t.source === 'string' && !!t.source.trim() && typeof t.checkedAt === 'string' && Number.isFinite(Date.parse(t.checkedAt)) && Array.isArray(t.nameMust) && t.nameMust.length > 0 && t.nameMust.every((n) => typeof n === 'string' && n.length > 0 && n === n.toLowerCase()) && ['width', 'depth', 'height', 'price'].every((k) => t[k] === null || (typeof t[k] === 'number' && Number.isFinite(t[k]) && t[k] > 0)) && (t.price === null || typeof t.currency === 'string')));
 export const tally = (rows) => Object.fromEntries(['right', 'asked', 'failed', 'wrong', 'unchecked'].map((s) => [s, rows.filter((r) => r.score === s).length]));
 export const headline = (rows) => { const t = tally(rows); return `Of ${rows.length} links chosen beforehand, ${t.right} read right, ${t.asked} asked for the size, ${t.failed} failed, ${t.wrong} wrong${t.unchecked ? `, ${t.unchecked} answered but could not be checked` : ''}.`; };
 
 // ---------- the ledger ----------
 // Counts a page read before it happens. A ledger it cannot understand stops everything. `atLeast`: reads that saved results already prove.
-export function takeRead(file, what, atLeast = 0) {
-  const book = existsSync(file) ? json(file) : {}, f = (book.firecrawl ??= { reads: 0, log: [] });
-  if (!Number.isInteger(f.reads) || f.reads < 0) throw new Error(`${file} does not say how many pages were read. Nothing was asked for.`);
-  f.reads = Math.max(f.reads, atLeast); if (f.reads >= CAP) throw new Error(`The cap of ${CAP} page reads is reached. Nothing more was asked for.`);
-  f.reads++; (f.log ??= []).push({ at: new Date().toISOString(), ...what });
-  mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file + '.new', JSON.stringify(book, null, 2)); renameSync(file + '.new', file); return f.reads;
+export function takeRead(file, what, atLeast = 0, { fresh = false, totalCap = CAP } = {}) {
+  if (![CAP, FRESH_TOTAL_CAP].includes(totalCap) || (!fresh && totalCap !== CAP)) throw new Error('That total cap is not allowed.');
+  mkdirSync(path.dirname(file), { recursive: true }); let fd;
+  try { fd = openSync(file + '.lock', 'wx'); } catch (e) { if (e.code === 'EEXIST') throw new Error('The ledger is locked. Check the other test before trying again.'); throw e; }
+  try {
+    if (fresh && !existsSync(file)) throw new Error('The original ledger is missing. Nothing was asked for.');
+    const book = existsSync(file) ? json(file) : {};
+    if (fresh && (!book.firecrawl || !Array.isArray(book.firecrawl.log))) throw new Error('The original Firecrawl ledger is incomplete. Nothing was asked for.');
+    const f = (book.firecrawl ??= { reads: 0, log: [] });
+    if (!Number.isInteger(f.reads) || f.reads < 0 || (f.log != null && !Array.isArray(f.log))) throw new Error(`${file} does not say how many pages were read. Nothing was asked for.`);
+    f.reads = Math.max(f.reads, atLeast); f.log ??= [];
+    if (fresh) {
+      const logged = f.log.filter((l) => l.set === 'fresh').length;
+      if (f.freshReads != null && (!Number.isInteger(f.freshReads) || f.freshReads < 0)) throw new Error('The fresh count is invalid. Nothing was asked for.');
+      f.freshReads = Math.max(f.freshReads ?? 0, logged);
+      if (f.freshReads > f.reads) throw new Error('The fresh count exceeds the total. Nothing was asked for.');
+      if (f.freshReads >= FRESH_CAP) throw new Error(`The fresh set's cap of ${FRESH_CAP} reads is reached. Nothing more was asked for.`);
+    }
+    if (f.reads >= totalCap) throw new Error(`The total cap of ${totalCap} page reads is reached. Nothing more was asked for.`);
+    f.reads++; if (fresh) f.freshReads++; f.log.push({ at: new Date().toISOString(), ...what, ...(fresh ? { set: 'fresh' } : {}) });
+    writeFileSync(file + '.new', JSON.stringify(book, null, 2)); renameSync(file + '.new', file); return f.reads;
+  } finally { closeSync(fd); rmSync(file + '.lock'); }
 }
 
 // ---------- what may run ----------
@@ -66,7 +89,7 @@ export function nextRun(set, runs, dev) {
 
 // ---------- the app, asked the way its page asks ----------
 const PARTNER = /out of credit|busy right now|can’t be read right now/, NO_KEY = /isn’t set up right/; // Firecrawl's trouble, not a reading of the shop's page
-async function run({ links, truth, url, ledger, before = 0, done = [], save = () => {}, live }) {
+async function run({ links, truth, url, ledger, before = 0, done = [], save = () => {}, live, fresh = false, totalCap = CAP }) {
   const { ConvexHttpClient } = await import('convex/browser'), { anyApi: api } = await import('convex/server'), client = new ConvexHttpClient(url), C = createRequire(import.meta.url)('../web/core.js');
   if (!(await client.query(api.status.get, {})).firecrawl) throw new Error('Reading links is off there: no Firecrawl key is set. Nothing was asked for.');
   const house = C.furnish(C.load(json(at('web/sample-scan.json'))), json(at('web/showroom.json')), C.loadCatalog(json(at('web/catalog.json')))), visitor = 'links-test-' + crypto.randomUUID();
@@ -74,13 +97,16 @@ async function run({ links, truth, url, ledger, before = 0, done = [], save = ()
   const rows = [...done]; let answered = 0;
   for (const l of links) {
     if (rows.some((r) => r.id === l.id)) continue;
-    takeRead(ledger, { link: l.id, set: l.set, ...(live ? {} : { standIn: true }) }, before + rows.length); const t = Date.now();
+    takeRead(ledger, { link: l.id, set: l.set, ...(live ? {} : { standIn: true }) }, before + rows.length, { fresh, totalCap }); const t = Date.now();
+    if (fresh) { rows.push({ id: l.id, shop: l.shop, kind: l.kind, url: l.url, score: 'unchecked', why: 'The test stopped during this attempt; do not retry automatically.', got: null }); save(rows); }
     const asked = await client.mutation(api.products.read, { slug: made.slug, url: l.url, visitor }); // no kind given, as when a person pastes a link
     if (!asked.ok && asked.kind !== 'bad') throw new Error(`Stopped at ${l.id}: ${asked.message}`);
     let got = asked.ok ? { status: 'reading' } : { status: 'failed', message: asked.message }, looks = 0;
-    if (asked.ok) for (rows.push({ id: l.id, shop: l.shop, kind: l.kind, url: l.url, score: 'failed', why: 'the test stopped before an answer came', got: null }), save(rows), rows.pop(); got.status === 'reading' && Date.now() - t < 200_000; looks++) { if (looks) await wait(400); got = await client.query(api.products.get, { slug: made.slug, productId: asked.productId }); }
+    if (asked.ok) for (fresh ? undefined : (rows.push({ id: l.id, shop: l.shop, kind: l.kind, url: l.url, score: 'failed', why: 'the test stopped before an answer came', got: null }), save(rows), rows.pop()); got.status === 'reading' && Date.now() - t < 200_000; looks++) { if (looks) await wait(400); got = await client.query(api.products.get, { slug: made.slug, productId: asked.productId }); }
     if (got.status === 'failed' && (PARTNER.test(got.message) || (NO_KEY.test(got.message) && !answered))) { save(rows); throw new Error(`Stopped at ${l.id}, which stays unread: ${got.message}`); }
-    answered++; const row = { id: l.id, shop: l.shop, kind: l.kind, url: l.url, ...score(got, truth[l.id]), got, seconds: Math.round((Date.now() - t) / 100) / 10, ...(asked.ok && looks === 1 ? { reused: true } : {}) };
+    if (fresh) rows.pop();
+    const outcome = fresh && truth[l.id]?.truth !== 'read' && ['ready', 'needs_size'].includes(got.status) ? { score: 'unchecked', why: 'The shop’s page could not be independently checked.' } : score(got, truth[l.id]);
+    answered++; const row = { id: l.id, shop: l.shop, kind: l.kind, url: l.url, ...outcome, got, seconds: Math.round((Date.now() - t) / 100) / 10, ...(asked.ok && looks === 1 ? { reused: true } : {}) };
     rows.push(row); save(rows); console.log(`${live ? '' : 'stand-in, not a result  '}${row.score.padEnd(9)} ${l.id.padEnd(15)} ${row.why}`);
   }
   return rows;
@@ -110,10 +136,54 @@ async function live(set, url) {
   if (tally(rows).wrong) { console.log('WRONG must be zero before anything is published.'); process.exitCode = 1; }
 }
 
+async function liveFresh(url, totalCap) {
+  const { links } = json(FRESH_LINKS), truthFile = json(FRESH_TRUTH), truth = truthFile.links, hash = hashOf(FRESH_LINKS);
+  if (!readFileSync(FRESH_DOC, 'utf8').includes(hash) || links.length !== 8 || links.some((l) => l.set !== 'fresh')) throw new Error('The fresh list is not the frozen list. Nothing was asked for.');
+  if (truthFile.reviewed !== true || links.some((l) => !validFreshTruth(truth?.[l.id]))) throw new Error('Check the pages independently and complete the fresh truth file before marking it reviewed.');
+  if (!existsSync(LEDGER)) throw new Error('The original ledger is missing. Nothing was asked for.');
+  const f = json(LEDGER).firecrawl;
+  if (!f || !Number.isInteger(f.reads) || f.reads < 0 || !Array.isArray(f.log) || (f.freshReads != null && (!Number.isInteger(f.freshReads) || f.freshReads < 0))) throw new Error('The original ledger is invalid. Nothing was asked for.');
+  const freshCount = Math.max(f.freshReads ?? 0, f.log.filter((l) => l.set === 'fresh').length);
+  if (freshCount > f.reads) throw new Error('The fresh count exceeds the total. Nothing was asked for.');
+  const file = path.join(FRESH_RESULTS, 'fresh-1.json'), previous = existsSync(file) ? json(file) : null;
+  const resultHash = previous ? hashOf(file) : null;
+  if (previous?.finished) throw new Error('This set was already run; it is not read again.');
+  if (previous && previous.linksSha256 !== hash) throw new Error('The unfinished result belongs to another list.');
+  const done = previous?.rows ?? [], remaining = links.filter((l) => !done.some((r) => r.id === l.id)).length;
+  if (remaining > FRESH_CAP - freshCount || remaining > totalCap - f.reads) throw new Error(`The remaining ${remaining} links do not fit: ${FRESH_CAP - freshCount} fresh reads and ${totalCap - f.reads} total reads remain.`);
+  const where = url || process.env.CONVEX_URL || json(at('web/live.json')).convexUrl; if (!where) throw new Error('Which Convex? Give --url <address>.');
+  const destination = new URL(where); if (!['http:', 'https:'].includes(destination.protocol) || destination.username || destination.password || destination.search || destination.hash) throw new Error('Give a Convex address without credentials or query parameters.');
+  const git = (...a) => { const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }); if (r.status !== 0) throw new Error('Could not identify the code commit.'); return r.stdout.trim(); };
+  const commit = git('rev-parse', 'HEAD'), truthHash = hashOf(FRESH_TRUTH), changed = git('diff', '--name-only', 'HEAD').split('\n').filter(Boolean).filter((p) => p !== 'test/links/fresh-truth.json');
+  if (changed.length) throw new Error('Commit the code changes before testing.');
+  if (previous && (previous.commit !== commit || previous.truthSha256 !== truthHash || previous.deployment !== destination.origin)) throw new Error('The commit, truth file, or deployment changed since this run began.');
+  if (!process.stdin.isTTY) throw new Error('Interactive approval is required. Nothing was asked for.');
+  const ask = createInterface({ input: process.stdin, output: process.stdout });
+  const said = await ask.question(`This can spend up to ${remaining} Firecrawl reads. Fresh cap ${FRESH_CAP}; total cap ${totalCap}. Only continue if the owner approved the live reads and this total cap, and the backend runs commit ${commit}. Type spend: `); ask.close();
+  if (said.trim() !== 'spend') throw new Error('Nothing was asked for.');
+  mkdirSync(FRESH_RESULTS, { recursive: true });
+  let fd; const lock = path.join(FRESH_RESULTS, 'fresh.lock');
+  try { fd = openSync(lock, 'wx'); } catch (e) { if (e.code === 'EEXIST') throw new Error('The fresh test is locked. Check the other test before trying again.'); throw e; }
+  try {
+    if ((existsSync(file) ? hashOf(file) : null) !== resultHash) throw new Error('Fresh results changed while waiting. Review them before trying again.');
+    const head = { set: 'fresh', live: true, n: 1, started: previous?.started ?? new Date().toISOString(), linksSha256: hash, truthSha256: truthHash, commit, deployment: destination.origin, totalCap };
+    const keep = (rows, finished = null) => { writeFileSync(file + '.new', JSON.stringify({ ...head, finished, rows }, null, 2) + '\n'); renameSync(file + '.new', file); };
+    const rows = await run({ links, truth, url: where, ledger: LEDGER, done, save: keep, live: true, fresh: true, totalCap }); keep(rows, new Date().toISOString());
+    console.log(`\nfresh: ${headline(rows)}\n${file}`);
+    if (rows.some((r) => r.reused)) console.log('Some answers were used again; they are not new reads.');
+    if (tally(rows).wrong) process.exitCode = 1;
+  } finally { closeSync(fd); rmSync(lock); }
+}
+
 // ---------- the stand-in: a local Convex of our own, and a Firecrawl that repeats the size words we wrote down ----------
-async function standIn() {
-  const { links } = json(LINKS), truth = json(TRUTH).links, byUrl = new Map(links.map((l) => [l.url, l])), { cleanUrl } = await import('../convex/utils/address.ts'); for (const l of links) byUrl.set(cleanUrl(l.url).url, l);
+async function standIn(onlyFresh = false) {
+  const { links } = json(onlyFresh ? FRESH_LINKS : LINKS);
+  const sizes = { sofa: [200, 90, 80], 'coffee table': [100, 60, 45], desk: [120, 60, 75], armchair: [80, 80, 90], bed: [160, 200, 90], 'dining table': [180, 90, 75] };
+  const truth = onlyFresh ? Object.fromEntries(links.map((l) => { const [w, d, h] = sizes[l.kind]; return [l.id, { truth: 'read', name: `Sample ${l.kind}`, nameMust: ['sample'], price: 100, currency: 'USD', width: w / 100, depth: d / 100, height: h / 100, sizeWords: [`Width: ${w} cm`, `Depth: ${d} cm`, `Height: ${h} cm`] }]; })) : json(TRUTH).links;
+  const byUrl = new Map(links.map((l) => [l.url, l])), { cleanUrl } = await import('../convex/utils/address.ts'); for (const l of links) byUrl.set(cleanUrl(l.url).url, l);
+  let calls = 0;
   const server = http.createServer(async (q, r) => { let raw = ''; for await (const d of q) raw += d; const l = byUrl.get(JSON.parse(raw || '{}').url), t = l && truth[l.id], send = (c, o) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
+    calls++;
     if (!t || t.truth !== 'read') return send(500, { success: false }); const price = '$' + t.price.toFixed(2);
     send(200, { success: true, data: { markdown: `# ${t.name}\n\n${price}\n\n${t.sizeWords.join('\n\n')}`, json: { is_furniture_product: true, name: t.name, kind: l.kind, size_lines: t.sizeWords, price_text: price }, metadata: { title: t.name, statusCode: 200 } } }); });
   const dir = mkdtempSync(path.join(tmpdir(), 'houseos-links-')), env = { ...process.env, CONVEX_AGENT_MODE: 'anonymous' }; for (const k of Object.keys(env)) if (/^CONVEX_(DEPLOY|URL|SITE|SELF)/.test(k)) delete env[k]; let convex, log = '';
@@ -123,15 +193,34 @@ async function standIn() {
     mkdirSync(path.join(dir, 'web')); for (const f of ['convex', 'convex.json', 'package.json', 'ask.js', 'web/core.js', 'web/catalog.json']) cpSync(at(f), path.join(dir, f), { recursive: true }); symlinkSync(at('node_modules'), path.join(dir, 'node_modules'));
     await new Promise((ok) => server.listen(0, '127.0.0.1', ok)); convex = spawn('npx', ['convex', 'dev', '--typecheck', 'disable'], { cwd: dir, env, detached: true }); for (const s of [convex.stdout, convex.stderr]) s.on('data', (d) => { log += d; });
     for (const end = Date.now() + 90_000; !/functions ready/.test(log);) { if (convex.exitCode !== null || Date.now() > end) throw new Error('The local Convex did not start:\n' + log.slice(-2000)); await wait(200); }
-    const url = /^CONVEX_URL=["']?([^"'\s#]+)/m.exec(readFileSync(path.join(dir, '.env.local'), 'utf8'))[1]; if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(url)) throw new Error('Only ever a local Convex.'); // written a moment ago by our own Convex, in our own folder
+    const url = /Configured a local deployment for (http:\/\/(?:127\.0\.0\.1|localhost):\d+)/.exec(log)?.[1]; if (!url) throw new Error('Only ever a local Convex; its address was not found in the startup log.');
     writeFileSync(path.join(dir, 'vars'), `FIRECRAWL_API_KEY=standin\nFIRECRAWL_BASE_URL=http://127.0.0.1:${server.address().port}`); const set = spawnSync('npx', ['convex', 'env', 'set', '--force', '--from-file', 'vars'], { cwd: dir, env, encoding: 'utf8' }); if (set.status) throw new Error(set.stderr);
     const { ConvexHttpClient } = await import('convex/browser'), { anyApi: api } = await import('convex/server'), c = new ConvexHttpClient(url); for (let i = 0; i < 50 && !(await c.query(api.status.get, {})).firecrawl; i++) await wait(200);
-    console.log('STAND-IN, NOT A RESULT: no shop and no partner is asked. The pages below are made up from the size words in truth.json.'); let count = 0;
+    console.log('STAND-IN, NOT A RESULT: no shop and no partner is asked. The pages below are made up from test data.'); let count = 0;
+    if (onlyFresh) {
+      const ledger = path.join(dir, 'fresh-spend.json'); writeFileSync(ledger, JSON.stringify({ firecrawl: { reads: 0, log: [] } }));
+      const rows = await run({ links, truth, url, ledger, live: false, fresh: true });
+      assert.equal(rows.length, 8); assert(rows.every((r) => r.score === 'right'), JSON.stringify(rows)); assert.equal(calls, 8);
+      const extra = links.slice(0, 3).map((l, i) => { const u = new URL(l.url); u.searchParams.set('cap-test', String(i)); const x = { ...l, id: l.id + '-cap', url: u.href }; truth[x.id] = truth[l.id]; byUrl.set(cleanUrl(x.url).url, x); return x; });
+      await assert.rejects(run({ links: extra, truth, url, ledger, live: false, fresh: true }), /fresh set's cap/);
+      const spent = json(ledger).firecrawl; assert.equal(spent.reads, 10); assert.equal(spent.freshReads, 10); assert.equal(calls, 10, 'the eleventh attempt never reached the stand-in');
+      console.log('fresh stand-in: eight links read, two more attempts counted, the eleventh blocked before the stand-in; no partner was asked.'); return;
+    }
     for (const s of SETS) { const rows = await run({ links: links.filter((l) => l.set === s), truth, url, ledger: path.join(dir, 'spend.json'), before: count, live: false }); count += rows.length; console.log(`stand-in, not a result  ${s}: ${JSON.stringify(tally(rows))}\n`); }
   } finally { await stop(); }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const a = process.argv.slice(2), i = a.indexOf('--url'), url = i >= 0 ? a.splice(i, 2)[1] : null, odd = a.filter((x) => !['--live', '--held-out'].includes(x));
-  try { if (odd.length) throw new Error(`Unknown: ${odd.join(' ')}`); if (a.includes('--live')) await live(a.includes('--held-out') ? 'held-out' : 'development', url); else if (a.length || url) throw new Error('--held-out and --url need --live.'); else await standIn(); } catch (e) { console.error(e.message); process.exitCode = 1; }
+  const a = process.argv.slice(2), take = (flag) => { const i = a.indexOf(flag); if (i < 0) return null; if (!a[i + 1] || a[i + 1].startsWith('--')) throw new Error(`${flag} needs a value.`); return a.splice(i, 2)[1]; };
+  try {
+    const url = take('--url'), cap = take('--fresh-total-cap'), odd = a.filter((x) => !['--live', '--held-out', '--fresh'].includes(x));
+    if (odd.length) throw new Error(`Unknown: ${odd.join(' ')}`);
+    const isLive = a.includes('--live'), fresh = a.includes('--fresh'), held = a.includes('--held-out');
+    if (fresh && held) throw new Error('Choose the fresh set or the held-out set, not both.');
+    if (cap != null && (!fresh || !isLive || cap !== String(FRESH_TOTAL_CAP))) throw new Error(`--fresh-total-cap is only available for a fresh live run at ${FRESH_TOTAL_CAP}.`);
+    if (!isLive && (url || held)) throw new Error('--held-out and --url need --live.');
+    if (isLive && fresh) await liveFresh(url, cap ? FRESH_TOTAL_CAP : CAP);
+    else if (isLive) await live(held ? 'held-out' : 'development', url);
+    else await standIn(fresh);
+  } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

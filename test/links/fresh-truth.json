@@ -1,0 +1,38 @@
+{
+  "about": "Independent page checks are not yet recorded. Unknown is not a successful reading.",
+  "links": {
+    "fresh-ikea-sofa": {
+      "truth": "unknown",
+      "reason": "Not independently checked yet."
+    },
+    "fresh-article-coffee": {
+      "truth": "unknown",
+      "reason": "Not independently checked yet."
+    },
+    "fresh-wayfair-desk": {
+      "truth": "unknown",
+      "reason": "Not independently checked yet."
+    },
+    "fresh-westelm-chair": {
+      "truth": "unknown",
+      "reason": "Not independently checked yet."
+    },
+    "fresh-target-bed": {
+      "truth": "unknown",
+      "reason": "Not independently checked yet."
+    },
+    "fresh-cb2-sofa": {
+      "truth": "unknown",
+      "reason": "Not independently checked yet."
+    },
+    "fresh-pottery-table": {
+      "truth": "unknown",
+      "reason": "Not independently checked yet."
+    },
+    "fresh-burrow-chair": {
+      "truth": "unknown",
+      "reason": "Not independently checked yet."
+    }
+  },
+  "reviewed": false
+}

@@ -1,0 +1,14 @@
+{
+  "about": "Eight new single-product pages chosen by web search on 24 December 2026 before any app reading. Selection and limits: docs/fresh-links.md.",
+  "chosen": "2026-12-24",
+  "links": [
+    { "id": "fresh-ikea-sofa", "set": "fresh", "shop": "IKEA", "kind": "sofa", "url": "https://www.ikea.com/us/en/p/mannarp-3-seat-sofa-saxemara-gray-beige-s89604049/", "query": "site:ikea.com/us/en/p/ 3 seat sofa" },
+    { "id": "fresh-article-coffee", "set": "fresh", "shop": "Article", "kind": "coffee table", "url": "https://www.article.com/product/30716/isla-47-25-travertine-coffee-table-smoked-oak", "query": "site:article.com/product/ coffee table" },
+    { "id": "fresh-wayfair-desk", "set": "fresh", "shop": "Wayfair", "kind": "desk", "url": "https://www.wayfair.com/furniture/pdp/ebern-designs-modern-adjustable-desk-with-storage-and-ergonomic-design-w127349125.html?piid=256428379", "query": "site:wayfair.com/furniture/pdp/ office desk" },
+    { "id": "fresh-westelm-chair", "set": "fresh", "shop": "West Elm", "kind": "armchair", "url": "https://www.westelm.com/products/austin-swivel-armchair-h2232/?sku=32695", "query": "site:westelm.com/products/ armchair upholstered" },
+    { "id": "fresh-target-bed", "set": "fresh", "shop": "Target", "kind": "bed", "url": "https://www.target.com/p/-/A-83074010", "query": "site:target.com/p/ upholstered bed frame" },
+    { "id": "fresh-cb2-sofa", "set": "fresh", "shop": "CB2", "kind": "sofa", "url": "https://www.cb2.com/camden-101-sofa-luca-sage/s124270", "query": "CB2 camden 101 sofa luca sage s124270" },
+    { "id": "fresh-pottery-table", "set": "fresh", "shop": "Pottery Barn", "kind": "dining table", "url": "https://www.potterybarn.com/products/pembrooke-fixed-dining-table-mp/", "query": "site:potterybarn.com/products/ dining table wood" },
+    { "id": "fresh-burrow-chair", "set": "fresh", "shop": "Burrow", "kind": "armchair", "url": "https://burrow.com/products/union-armchair?ottoman-add-on=FLRST-OT-UN-S0-A0-C1&sku=FLRST-SF-UN-S3-A2-C0-HCF-DW", "query": "site:burrow.com/products/ armchair living room" }
+  ]
+}
