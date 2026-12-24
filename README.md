@@ -100,7 +100,7 @@ You need Node 22.9 or later.
 2. `npm run convex` starts a local Convex, with no account. Leave it running.
 3. In a second terminal: `npm start`, then open http://localhost:8787/?showroom
 
-Step 2 is optional. Without it there are no links, sharing or live sync, and the house works as before. On the bare address, a first visit shows the landing page.
+Step 2 is optional. Without it there are no links, sharing or live sync, and the house works as before. On the bare address, a first visit shows the landing page: a box for a sofa's link, the scan film, then one real sofa followed through the app, step by step, with the partner that does each step.
 
 **Partner keys** live in Convex, never in this repo or a browser. With step 2 running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `ASSEMBLYAI_API_KEY` and `SENTRY_DSN`. Ask uses `AI_PROXY_URL` and `AI_PROXY_TOKEN`: any address that speaks the OpenAI chat format. [model.ts](convex/model.ts) can also use Hedra, if `HEDRA_API_KEY` is set; that has never been run.
 

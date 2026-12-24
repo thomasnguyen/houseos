@@ -439,6 +439,17 @@ Pictures: `docs/design/pictures/19-moonlight-before-after.jpg`. At rest the hous
 **Checks changed.** `npm test` and `play-landing` asked for the line under the film. They now ask that it is gone, and that "The iPhone scanner is written and has not been released." is in the window, whole and uncovered, at the first paint at 360, 390, 768 and 1440, with the LiDAR line on one row, the new sentence and the button.
 `npm test` also refuses "scanned with an iPhone", a centimetre and "in the dark". The Tab key makes 13 stops, not 12, and "Sound" must be the third. Nothing else changed.
 
+## The landing page, fourth pass: a sofa's link, and who does the work (24 December)
+
+**From top to bottom.** The first screen has the headline "Paste a sofa link. See if it fits your house.", the box, the three examples and the partners' names; the film still plays beside them. Then the scan the scroll bar runs, "Follow one sofa", the three recordings, what a scan is, the way in, and "Built with".
+
+- **Why the story comes after the film.** The idea and the way in are on the first screen, so nobody has to scroll for them. The film ends on the lit house, and the story puts a sofa in it. "How a scan works" moved down to stand beside "Yours starts with a scan". The partners' names on the first screen jump past the film.
+- **The link goes in the address:** `./?showroom&link=<the address, encoded>`. The box is a plain form and the examples are plain links, so both work without a script (the form then writes `?showroom=&link=...`). With one, `page.js` checks the address by the same rule as `link.js`, and `leave()` brings the lit house along.
+- **The showroom's side** is `link` in `home.js` and `link.js`: see "A shop's link in the dock" below.
+- **The pictures** are `web/landing/img/sofa-*.jpg`, made by `node tools/make-landing.mjs sofa` (10 s) from the readings kept in `convex/utils/examples.ts`. Make them again when the showroom's look, the sample house or those readings change.
+- **Partners** are plain names in our own type, not logos. `npm test` holds their links, the reading, the two answers and the examples to the real files, and refuses a partner we do not use.
+- **Tools.** `play-landing.mjs` has two new parts, `--only link` and `--only follow`. `shots.json` has `landing-sofa-1` to `-5`, `landing-sofa-no` and `landing-built`.
+
 ## A shop's link in the dock
 
 It was a headline, a field and three examples over the top of the house. Now `web/link.js` has a button beside the lamp (`#linkbtn`) and a line (`#linkline`) that opens in the place of the rooms, with Ask's own CSS (`.lampline`).
