@@ -29,7 +29,7 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
     $('#ways').hidden = !!refused; $('#oops').hidden = !refused; cls();
   }
   const some = (n, w) => `${NUM[n] || n} ${w}${n === 1 ? '' : 's'}`, many = (h) => `${some(h.floors.length, 'floor')}, ${some(C.roomsOf(h).length, 'room')}`;
-  const title = (h) => (sample(h) ? 'Sample house' : C.houseTitle(h)), sample = (h) => /^sample house$/i.test(h.name), name = () => (at === 'sample' ? 'Sample house' : at === 'mine' ? C.houseTitle(house()) : title(house())), key = () => Object.keys(KEYS).find((k) => KEYS[k] === at);
+  const title = (h) => (dressed(h) ? 'Sample house' : C.houseTitle(h)), dressed = (h) => /^sample house$/i.test(h.name), name = () => (at === 'sample' ? 'Sample house' : at === 'mine' ? C.houseTitle(house()) : title(house())), key = () => Object.keys(KEYS).find((k) => KEYS[k] === at);
 
   // The chips come back under a mouse that is only resting there. Until it moves, that is not pointing at a room.
   let resting = false, spot = null; const rest = () => { resting = true; spot = null; };
@@ -130,7 +130,7 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
 
   return {
     paint, leave, get mode() { return mode; }, get making() { return making; }, get caption() { return caption; }, get staged() { return staged; }, short: () => short(name()),
-    get at() { return at; }, get busy() { return !!mode || !!going; }, get resting() { return resting; }, get own() { return at === 'mine'; }, get dressed() { return at === 'sample' || (at === 'live' && sample(house())); }, get key() { return key(); }, name, share, live: () => sets.live, say(t) { notes = [t]; draw(); }, get coming() { return coming; }, // coming: the house a build is on its way to
+    get at() { return at; }, get busy() { return !!mode || !!going; }, get resting() { return resting; }, get own() { return at === 'mine'; }, get dressed() { return at === 'sample' || (at === 'live' && dressed(house())); }, get key() { return key(); }, name, share, live: () => sets.live, say(t) { notes = [t]; draw(); }, get coming() { return coming; }, // coming: the house a build is on its way to
     // which house the page opens on: the one the address names (coming back from the workbench), else the one that was in view
     first(sample, shared) {
       const want = new URLSearchParams(location.hash.slice(1)).get('house') || store(() => localStorage.getItem(SEEN)), mine = kept(); sets.sample = { fresh: JSON.stringify(sample), house: sample, view: null }; if (mine) sets.mine = { fresh: JSON.stringify(mine), house: mine, view: null };
@@ -140,7 +140,7 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
     told: () => (mode || going ? '' : notes.join(' ')), // what a scan had to say, until the next click
     stage(v, make) { tools = { make }; sets[at].view = v; open3d(tools); if (mode === 'step' || mode === 'load') dim(.4); },
     failed() { open3d(null); }, // no 3D here
-    dot: (theme, r) => ((at === 'sample' || (at === 'live' && sample(house()))) && Object.hasOwn(theme.dots, r.name) ? theme.dots[r.name] : theme.dot),
+    dot: (theme, r) => ((at === 'sample' || (at === 'live' && dressed(house()))) && Object.hasOwn(theme.dots, r.name) ? theme.dots[r.name] : theme.dot),
     tries() { const rs = C.roomsOf(house()).filter(C.furnishable), a = C.roomInText(house(), ''); if (!a) return []; const low = (r) => r.name.toLowerCase(), b = rs.find((r) => r !== a) || a; return [`Make the ${low(a)} cosier, under $1,500`, a.items.some((i) => i.type !== 'fixture') ? `Swap one piece in the ${low(a)} for something smaller` : `Furnish the ${low(a)} for two`, `Calmer colours in the ${low(b)}`]; },
   };
 }

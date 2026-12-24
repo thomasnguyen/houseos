@@ -5,7 +5,7 @@ import type { MutationCtx } from './_generated/server';
 import { no } from './access';
 
 const limiter = new RateLimiter(components.rateLimiter, {
-  create: { kind: 'token bucket', rate: 60, period: HOUR }, // new houses, whole site
+  create: { kind: 'token bucket', rate: 200, period: HOUR }, // new houses, whole site
   save: { kind: 'token bucket', rate: 120, period: MINUTE }, beat: { kind: 'token bucket', rate: 600, period: MINUTE },
   link: { kind: 'token bucket', rate: 12, period: HOUR }, linkSite: { kind: 'fixed window', rate: 200, period: DAY }, // Firecrawl
   ask: { kind: 'token bucket', rate: 20, period: HOUR }, askSite: { kind: 'fixed window', rate: 400, period: DAY }, // Hedra

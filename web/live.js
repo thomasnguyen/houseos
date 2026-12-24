@@ -13,7 +13,7 @@ const visitor = guarded(() => localStorage.getItem('house-visitor')) || (() => {
 // started(status, lib): the server answered for the first time. hush(words...): never let these reach an error report
 export function createLive({ draw, now, took, tell, started = () => {}, hush = () => {} }) {
   let lib = null, client = null, status = null, joining = null, making = null, slug = '', house = null, view = () => null, rooms = new Map(), others = [], me = '', products = new Map(), stops = [], away = false, told = '';
-  const fn = (name) => name.split('.').reduce((a, k) => a[k], lib.anyApi), call = (kind, name, args) => client[kind](fn(name), args), watch = (name, args, cb, no) => client.onUpdate(fn(name), args, cb, (e) => { console.warn(name, e.message); no?.(e); });
+  const fn = (name) => name.split('.').reduce((a, k) => a[k], lib.anyApi), call = (kind, name, args) => client[kind](fn(name), args), watch = (name, args, cb, no) => { const stop = client.onUpdate(fn(name), args, cb, (e) => { console.warn(name, e.message); no?.(e); }); let on = true; return () => { if (on) { on = false; stop(); } }; }; // stopped once: the client throws at a second time
 
   // ---------- the way there ----------
   async function find() {
@@ -27,7 +27,7 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   })().catch((e) => { console.warn(e); joining = null; return false; }));
   async function start() { if (!await join() || status) return !!status; return new Promise((ok) => { watch('status.get', {}, (s) => { const first = !status; status = s || {}; if (first) { ok(true); started(status, lib); } draw(); }, () => ok(false)); }); }
   let down = 0; function connection(s) { // a blink says nothing; three seconds do, and only while there is something that is not saved
-    const off = !s.isWebSocketConnected; if (off === away) return; away = off; clearTimeout(down); if (off) down = setTimeout(() => { if (away && slug) { told = 'off'; tell('Not connected. What you change stays here, and is saved when the connection is back.', { ms: 0 }); } }, 3000); else { if (told === 'off') { told = ''; tell('Connected again.', { ms: 2400 }); } poke(); }
+    const off = !s.isWebSocketConnected; if (off === away) return; away = off; clearTimeout(down); if (off) down = setTimeout(() => { if (away && slug) { told = 'off'; tell('Not connected. What you change stays here, and is saved when the connection is back.', { ms: 0 }); } }, 3000); else { if (told === 'off') { told = ''; tell(''); tell('Connected again.', { ms: 2400 }); } poke(); }
   }
 
   // ---------- one house ----------
@@ -104,8 +104,8 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
     if (!p || !/^link-[\w-]{1,80}$/.test(p.sku || '')) return null; const url = guarded(() => { const u = new URL(p.url); return u.protocol === 'https:' ? u.href : ''; }) || '', o = { sku: p.sku, name: text(p.name, 60) || 'A piece from a shop', type: C.TYPES.includes(p.type) && p.type !== 'fixture' ? p.type : null, price: typeof p.price === 'number' && p.price >= 0 && isFinite(p.price) ? p.price : null, currency: /^[A-Z]{3}$/.test(p.currency || '') ? p.currency : 'USD', w: len(p.w), d: len(p.d), h: len(p.h), color: /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#b9aea4', url, shop: text(p.shop, 40) || (url && new URL(url).hostname.replace(/^www\./, '')), sizeFrom: p.sizeFrom === 'you' ? 'you' : 'page' }; hush(o.name, url); return o;
   }
   const whole = (p) => !!(p && p.type && p.w && p.d && p.h);
-  // on({ status, message, product }) for every answer; returns { id, stop }
-  async function read(url, type, on) { const s = await ensure(); hush(url); const a = await later(call('mutation', 'products.read', { slug: s, url, ...(type ? { type } : {}), visitor }), 15000); if (!a?.ok) throw Object.assign(new Error('refused'), { said: a?.message, kind: a?.kind }); return { id: a.productId, stop: watch('products.get', { slug: s, productId: a.productId }, (g) => { const p = product(g?.product ? { sku: 'link-' + a.productId, ...g.product } : null); on({ status: !g ? 'failed' : g.status === 'ready' && !whole(p) ? 'needs_size' : g.status, message: g?.message, product: p }); }, () => on({ status: 'failed' })) }; }
+  // on({ status, message, product }) for every answer; returns { id, stop }. The server takes a type as the last word over the page's, so none is sent: what is picked is not what was pasted
+  async function read(url, on) { const s = await ensure(); hush(url); const a = await later(call('mutation', 'products.read', { slug: s, url, visitor }), 15000); if (!a?.ok) throw Object.assign(new Error('refused'), { said: a?.message, kind: a?.kind }); return { id: a.productId, stop: watch('products.get', { slug: s, productId: a.productId }, (g) => { const p = product(g?.product ? { sku: 'link-' + a.productId, ...g.product } : null); on({ status: !g ? 'failed' : g.status === 'ready' && !whole(p) ? 'needs_size' : g.status, message: g?.message, product: p }); }, () => on({ status: 'failed' })) }; }
   const size = (id, o) => later(call('mutation', 'products.setSize', { slug, productId: id, ...o, visitor }), 15000);
   async function fit(id, roomId, pieceId) { const rm = rooms.get(roomId); if (!rm || !C.sameRoom(rm.base, rm.r)) return null; try { return await later(call('query', 'products.fit', { slug, productId: id, roomId, pieceId }), 6000); } catch { return null; } } // the server's own answer, on the room it holds
 

@@ -1,0 +1,43 @@
+// "Share this house": the button, its small card with the link, who else is here, and the page's one notice. Nobody has an account and nobody is
+// drawn as a face: a person is a name and a light of their own colour, by the button and on the piece they have picked.
+const $ = (s, el = document) => el.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function createShare({ live, at, view, dock, esc, C }) {
+  const button = $('#share'), card = $('#sharecard'), link = $('#sharelink'), copy = $('#copy'), said = $('#share-said'), who = $('#who'), list = $('#people'), told = $('#told'), tags = $('#others'); let open = false, state = '', timer = 0, act = null, shown = '', copied = 0;
+  const say = (t, bad = false) => { said.textContent = t; said.classList.toggle('no', bad); };
+  async function press() {
+    if (open) return shut(true); open = true; card.hidden = false; button.setAttribute('aria-expanded', 'true'); dock.quiet(); if (live.slug && live.house === at().house) { state = 'ready'; paint(); return put(); }
+    state = 'saving'; say('Making a private link for this house.'); paint(); const made = live.ensure().then((s) => live.link(s)); let done = false; // asked for while the press still counts, or Safari says no
+    try { if (window.ClipboardItem && navigator.clipboard?.write) { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': made.then((t) => new Blob([t], { type: 'text/plain' })) })]); done = true; } } catch {}
+    try { await made; } catch (e) { state = 'failed'; say(e.said || 'The house could not be saved. Check the connection and try again.', true); return paint(); }
+    state = 'ready'; paint(); if (done) ok(); else put();
+  }
+  const ok = () => { say('Link copied. Whoever has it can see this house and change it.'); copy.textContent = 'Copied'; clearTimeout(copied); copied = setTimeout(() => { copy.textContent = 'Copy'; }, 2400); };
+  async function put() { try { await navigator.clipboard.writeText(live.link()); ok(); } catch { say('Copy the link above. Whoever has it can see this house and change it.'); if (open) { link.focus({ preventScroll: true }); link.select(); } } }
+  function shut(back) { if (!open) return; const had = card.contains(document.activeElement); open = false; card.hidden = true; button.setAttribute('aria-expanded', 'false'); if (back || had) button.focus({ preventScroll: true }); }
+  button.addEventListener('click', press); copy.addEventListener('click', () => (state === 'failed' ? (open = false, press()) : put())); link.addEventListener('focus', () => link.select());
+  document.addEventListener('pointerdown', (e) => { if (open && !e.target.closest('#sharecard, #share')) shut(false); }, true); addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopImmediatePropagation(); shut(true); } }, true);
+
+  // ---------- the notice: one line, and sometimes one thing to do about it ----------
+  // one that waits for an answer (ms: 0) comes back after one that passes. tell(''): away with it. tell(null): away with one that passes
+  let stays = null; function tell(words, more = {}) {
+    const { ms = 5000, label = '', act: does = null } = more; if (words === null) return void (timer && again()); clearTimeout(timer); timer = 0; act = does; told.hidden = !words; if (!words) { stays = null; return; } if (!ms) stays = [words, more];
+    const r = $('#paste').getBoundingClientRect(); told.style.setProperty('--at', r.width && innerWidth > 720 ? Math.round(r.left + r.width / 2) + 'px' : '50%'); $('span', told).textContent = words; const b = $('.btn', told); b.hidden = !label; b.textContent = label; $('.x', told).hidden = ms > 0; if (!still) told.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }); if (ms) timer = setTimeout(again, ms);
+  }
+  const again = () => (stays ? tell(...stays) : tell(''));
+  $('.btn', told).addEventListener('click', () => { const f = act; tell(''); f?.(); }); $('.x', told).addEventListener('click', () => tell(''));
+
+  // ---------- who is here ----------
+  const where = (o) => { const f = o.roomId && C.findRoom(at().house, o.roomId), r = f && f.room, i = r && o.pieceId && r.items.find((i) => i.id === o.pieceId); return !r ? 'Looking at the whole house' : i ? `${r.name}, at the ${C.inWords(i.name)}` : r.name; };
+  function paint() {
+    const w = at(), shared = !!live.slug && live.house === w.house, people = shared ? live.people() : []; $('.t', button).textContent = shared ? 'Shared' : 'Share this house'; button.classList.toggle('on', shared); button.setAttribute('aria-label', shared ? `Shared house${people.length ? `. ${people.map((o) => o.name).join(', ')} ${people.length === 1 ? 'is' : 'are'} here too` : ''}. Show the link` : 'Share this house');
+    const html = people.slice(0, 3).map((o) => `<i style="--c:${o.colour}"></i>`).join('') + (people.length ? `<b>${people.length === 1 ? esc(people[0].name) + ' is here' : `${people.length} others here`}</b>` : ''); if (who._h !== html) { who._h = html; who.innerHTML = html; }
+    if (open) { link.hidden = copy.hidden = state !== 'ready'; if (state === 'failed') { copy.hidden = false; copy.textContent = 'Try again'; } else if (copy.textContent === 'Try again') copy.textContent = 'Copy'; if (state === 'ready') link.value = live.link(); const l = people.map((o) => `<li style="--c:${o.colour}"><i></i><b>${esc(o.name)}</b><span>${esc(where(o))}</span></li>`).join(''); if (list._h !== l) { list._h = l; list.innerHTML = l; } }
+    // the piece someone else has picked, in this room: their name rides on it
+    const here = w.level === 'room' && w.room ? people.filter((o) => o.roomId === w.room.id && o.pieceId && w.room.items.some((i) => i.id === o.pieceId)) : [], key = here.map((o) => o.visitor + o.name + o.pieceId).join(); if (key !== shown) { shown = key; tags.innerHTML = here.map((o) => `<span class="other" data-id="${esc(o.pieceId)}" style="--c:${o.colour}"><i></i>${esc(o.name)}</span>`).join(''); } place();
+  }
+  function place() { // in the house's own frames, and once when the names change
+    if (!shown) return; const v = view(); for (const t of tags.children) { try { const [x, y] = v.whereIs(t.dataset.id, 1); t.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.max(60, y - 12))}px) translate(-50%, -100%)`; t.hidden = false; } catch { t.hidden = true; } }
+  }
+  return { paint, place, tell, get open() { return open; }, shut };
+}

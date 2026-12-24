@@ -2,6 +2,7 @@
 // where it stands: the wait, each change with its reason, the answer, before and after, and one undo for all of it.
 // core.js decides what may land, house.js plays it, arrange.js keeps it as one step. Nothing in here runs while nothing is asked.
 import { set, sheet } from './dock.js';
+import { can as hears, listen } from './voice.js';
 const C = window.Core, $ = (s, el = document) => el.querySelector(s), body = document.body, still = matchMedia('(prefers-reduced-motion: reduce)').matches, finger = matchMedia('(pointer: coarse)');
 const ico = (d, w = 1.7) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const HOME = ico('M3.5 9.4 10 3.8l6.5 5.6v6.1a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z'), TURN = ico('M15.5 9.5a5.5 5.5 0 1 1-1.9-4.2M15.5 3v3.4h-3.4'), MOVE = ico('M10 3v14M3 10h14M10 3 7.5 5.5M10 3l2.5 2.5M10 17l-2.5-2.5M10 17l2.5-2.5M3 10l2.5-2.5M3 10l2.5 2.5M17 10l-2.5-2.5M17 10l-2.5 2.5', 1.5), OUT = ico('M5 10h10', 1.7);
@@ -19,6 +20,7 @@ const AGAIN = 'Nothing has changed. Send it again, or let the built-in planner t
   bad_answer: ['The AI’s answer could not be used.', AGAIN], unread: ['The answer could not be read.', AGAIN],
   bad_request: ['That could not be sent.', 'Nothing has changed.'],
   load: ['A new piece did not load.', 'Check the connection and send it again. Nothing has changed.'],
+  said: ['', 'Nothing has changed.'], // the server's own sentence goes first
 }, CODES = ['timeout', 'offline', 'key', 'busy', 'ai_error', 'server', 'bad_answer', 'bad_request']; // CODES: what server.js can say went wrong
 
 // a pendant lamp, on, and its light falls on the word. A picture: it moves only by CSS, and only while it works
@@ -37,7 +39,7 @@ function mark() {
 }
 
 // draw(calm): home.js draws the page. at(): what is in view. view(), hands(): the house in view, and arrange.js for it
-export function createLamp({ start, dock, at, draw, view, hands, catalog, money, esc, count }) {
+export function createLamp({ start, dock, at, draw, view, hands, catalog, worth, live, money, esc, count }) {
   const orb = $('#orb'), dockEl = $('#dock'), line = $('#lampline'), say = $('#say'), go = $('#go'), stopEl = $('#stop'), run = $('#lrun'), onward = $('#lmore'), scope = $('#scope'), alt = $('#lalt'), box = $('#lbox'), sec = $('#lsec'), card = $('#anscard'), bodyEl = $('#ans-body'); orb.innerHTML = mark(); const ring = $('#clock');
   let state = 'rest', scoped = '', chosen = null, told = '', kept = null, req = null, waiting = null, answer = null, lit = null, kb = 0;
   // state: rest | ask | working | ready | landing | answered | fail. chosen: a room tapped under "Which room?". told: what the line says until the words change.
@@ -67,7 +69,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
     if (html !== scoped) { const first = !scoped; scoped = html; scope.classList.toggle('none', !r); scope.innerHTML = html; if (r) scope.style.setProperty('--c', w.dot(r)); scope.classList.remove('pop'); if (!first && !still) { void scope.offsetWidth; scope.classList.add('pop'); } }
     if (state !== 'ask' && state !== 'fail') return tall();
     const long = a.piece ? `Ask for a change to the ${C.inWords(a.piece.name)}` : r ? `Ask for a change in ${the(r)}` : 'Ask for a change in a room'; say.placeholder = long.length > 44 ? 'Ask for a change' : long; go.setAttribute('aria-disabled', String(!a.text || !r)); if (state === 'fail') return tall(); if (told) { set(run, told); return tall(); }
-    const eg = a.text || a.note || !known ? [] : !known.ai ? tries(w, r, a.piece) : a.piece ? TRIES.piece(C.inWords(a.piece.name)) : r ? (/living/i.test(r.name) ? TRIES.living : TRIES.room) : start.own ? start.tries() : TRIES.house, rooms = a.ask ? [...(w.floor ? w.floor.rooms : []), ...w.rooms.filter((r) => !w.floor || !w.floor.rooms.includes(r))].filter(C.furnishable) : [];
+    const eg = a.text || a.note || !known ? [] : !known.ai ? tries(w, r, a.piece) : a.piece ? TRIES.piece(C.inWords(a.piece.name)) : r ? (/living/i.test(r.name) ? TRIES.living : TRIES.room) : !start.dressed ? start.tries() : TRIES.house, rooms = a.ask ? [...(w.floor ? w.floor.rooms : []), ...w.rooms.filter((r) => !w.floor || !w.floor.rooms.includes(r))].filter(C.furnishable) : [];
     const fresh = set(run, (a.note ? `<p class="lnote${a.ask ? ' short' : ''}" role="status">${esc(a.note).replace('Which room?', '<b>Which room?</b>')}</p>` : '') + rooms.map((r, n) => `<button class="eg rm" data-eg="${n}" data-pickroom="${esc(r.id)}" tabindex="-1" style="--c:${esc(w.dot(r))}"><i class="dot"></i>${esc(r.name)}</button>`).join('') + eg.map((t, n) => `<button class="eg" data-eg="${n}" ${n ? 'tabindex="-1"' : ''}>${esc(t)}</button>`).join('')
       + (a.text && !a.note ? '<span class="lkeys" aria-hidden="true"><kbd>↵</kbd>send<kbd>⇧↵</kbd>new line<kbd>esc</kbd>close</span>' : '')); line.classList.toggle('rooms', a.ask); $('#lhow').textContent = rooms.length ? 'Press Tab to go through the rooms.' : eg.length ? 'Press the up arrow for the examples.' : ''; if (fresh) run.scrollLeft = 0; tall();
   }
@@ -89,7 +91,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   const note = (html, more = '') => { set(run, `<p class="lnote" role="status">${html}</p>${more}`); tall(); };
   function mode(next) {
     const had = line.contains(document.activeElement); state = next; const on = next !== 'rest', talk = ['ask', 'fail', 'working'].includes(next); line.hidden = !on; body.classList.toggle('lamp-on', on); dockEl.classList.toggle('lit', on); dockEl.classList.toggle('warm', !on && !!waiting); orb.setAttribute('aria-expanded', String(on)); orb.classList.toggle('working', next === 'working');
-    line.classList.remove('fail', 'ready', 'rooms', 'tall'); if (next === 'fail' || next === 'ready') line.classList.add(next); box.hidden = !talk; alt.hidden = next !== 'landing' && next !== 'answered'; say.readOnly = next === 'working'; go.hidden = next === 'working'; stopEl.hidden = next !== 'working'; sec.hidden = next !== 'working' && next !== 'landing'; if (next !== 'ask') told = '';
+    line.classList.remove('fail', 'ready', 'rooms', 'tall'); if (next === 'fail' || next === 'ready') line.classList.add(next); box.hidden = !talk; alt.hidden = next !== 'landing' && next !== 'answered'; say.readOnly = next === 'working'; go.hidden = next === 'working'; stopEl.hidden = next !== 'working'; if (next !== 'ask') deaf(); $('#mic').hidden = !speaks() || next === 'working'; sec.hidden = next !== 'working' && next !== 'landing'; if (next !== 'ask') told = '';
     if (!on) { scoped = ''; ring.setAttribute('stroke-dasharray', '0 75'); } keys(talk); label(); dock.fit(); if (had && document.activeElement === body && on) line.focus?.({ preventScroll: true });
   }
   const name = (a) => (a.piece ? `Ask for a change to the ${C.inWords(a.piece.name)}` : a.room ? `Ask for a change in ${the(a.room)}` : 'Ask for a change');
@@ -104,13 +106,13 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   for (const e of ['blur', 'keydown']) orb.addEventListener(e, () => orb.classList.remove('soft'));
 
   // A phone's keyboard lies over the page: the line and the dock ride above it. Listened to only while there are words to write.
-  const vv = window.visualViewport, lift = () => { const up = Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop), now = up > 80 ? up : 0; if (now === kb) return; kb = now; $('#os').style.setProperty('--kb', kb + 'px'); dock.fit(); };
-  let hearing = false; function keys(on) { if (!vv || on === hearing) return; hearing = on; for (const e of ['resize', 'scroll']) vv[on ? 'addEventListener' : 'removeEventListener'](e, lift); if (!on && kb) { kb = 0; $('#os').style.setProperty('--kb', '0px'); } }
+  const vv = window.visualViewport, lift = () => { const up = Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop), now = up > 80 ? up : 0; if (now === kb) return; kb = now; $('#os').style.setProperty('--kb', kb + 'px'); $('#os').classList.toggle('kb-up', kb > 0); dock.fit(); };
+  let hearing = false; function keys(on) { if (!vv || on === hearing) return; hearing = on; for (const e of ['resize', 'scroll']) vv[on ? 'addEventListener' : 'removeEventListener'](e, lift); if (!on && kb) { kb = 0; $('#os').style.setProperty('--kb', '0px'); $('#os').classList.remove('kb-up'); } }
 
   // ---------- asking ----------
-  let known = null, asked = null; const health = () => (asked ??= fetch('/api/health').then((r) => (r.ok ? r.json() : { claude: false })).then((h) => { known = { ai: !!h.claude, backup: !!h.backup }; if (state === 'ask') render(); return known; }, () => { asked = null; return { ai: true, backup: false }; })); // is there an AI on the server, and a second one behind it? No answer at all: the request will say so itself
+  let known = null, asked = null; const health = () => (asked ??= (live.status.hedra ? Promise.resolve({ claude: true, live: true }) : fetch('/api/health').then((r) => (r.ok ? r.json() : { claude: false }))).then((h) => { known = { ai: !!h.claude, backup: !!h.backup, live: !!h.live }; if (state === 'ask') render(); return known; }, () => { asked = null; return { ai: true, backup: false }; })); // is there an AI on the server, and a second one behind it? No answer at all: the request will say so itself
   async function send(plan = false) {
-    const a = aim(), r = a.room, V = view(), H = hands(); if (!a.text || !r || req || waiting || H.busy) return say.focus({ preventScroll: true }); plan ||= known?.ai === false; dismiss(); kept = null; H.hold(r.id, true);
+    const a = aim(), r = a.room, V = view(), H = hands(); if (!a.text || !r || req || waiting || H.busy) return say.focus({ preventScroll: true }); deaf(); plan ||= known?.ai === false; dismiss(); kept = null; H.hold(r.id, true);
     const me = req = { text: a.text, room: r, house: a.w.house, V, H, before: C.holds(r), selected: a.piece ? a.piece.id : null, t0: performance.now(), ctl: new AbortController(), timer: 0 }, away = V.focus.room !== r.id;
     if (!plan) {
       mode('working'); render(); grow(); clock(me); me.timer = setInterval(() => clock(me), 1000); if (finger.matches) stopEl.focus({ preventScroll: true }); else say.focus({ preventScroll: true });
@@ -122,6 +124,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   }
   async function fetchAnswer(me) {
     const { room: r, house } = me; if (!(await health()).ai) return { plan: true }; if (req !== me) return {};
+    if (known?.live) { const o = await live.ask(r, me.text, me.selected, me.ctl.signal); if (o.off) return { plan: true }; if (o.said) return { fail: 'said', why: o.said }; if (o.fail) return { fail: me.late ? 'timeout' : o.fail }; if (req !== me) return {}; me.before = C.holds(r); try { const ans = C.takeAnswer(r, o.json, [...catalog(), ...live.products()], me.text); return ans ? { ans } : { fail: 'bad_answer' }; } catch (e) { console.warn(e); return { fail: 'bad_answer' }; } } // live.ask saved the room first, and took in what others had changed
     const sent = { ...C.clone(r), items: C.clone(r.items).map(({ mine, ...i }) => i) }; delete sent.fittings; // what stands in the room now, with every move, swap and lock. The lamps on tables are ours, not the room's
     let res, raw; try {
       res = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: me.ctl.signal, body: JSON.stringify({ room: sent, request: me.text, selected: me.selected, budget: null, house: C.roomsOf(house).filter((o) => o !== r).map((o) => o.name).join(', ') }) }); raw = await res.text();
@@ -137,14 +140,14 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   function stop() { const me = req; if (!me || state !== 'working') return; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('ask'); told = '<p class="lnote" role="status"><b>Stopped.</b> Nothing has changed.</p>'; render(); grow(); say.focus({ preventScroll: true }); draw(true); }
   function fail(me, code, why) {
     const [head, words] = FAILS[code], rest = code === 'timeout' && performance.now() - me.t0 > (LIMIT - 1) * 1000 ? words.replace('in time', `in ${LIMIT} seconds`) : words; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('fail'); render(); grow();
-    set(run, `<p class="lnote" role="alert"><span class="no">${esc(head)}</span> ${code === 'bad_request' && why ? esc(String(why).replace(/\s+/g, ' ').trim().slice(0, 160).replace(/([^.!?])$/, '$1.')) + ' ' : ''}${esc(rest)}</p><button class="btn alt" data-lamp="plan">Use the built-in planner</button>`); tall(); say.focus({ preventScroll: true }); draw(true);
+    set(run, `<p class="lnote" role="alert"><span class="no">${esc(head)}</span> ${(code === 'bad_request' || code === 'said') && why ? esc(String(why).replace(/\s+/g, ' ').trim().slice(0, 160).replace(/([^.!?])$/, '$1.')) + ' ' : ''}${esc(rest)}</p><button class="btn alt" data-lamp="plan">Use the built-in planner</button>`); tall(); say.focus({ preventScroll: true }); draw(true);
   }
   function ready() { // the answer came while the visitor was somewhere else: nothing lands unseen
     const me = waiting, n = me.ans.changes.length, r = esc(low(me.room)); mode('ready'); render(); note(n ? `<b>The ${r} is ready.</b> ${n === 1 ? 'One change is' : `${NUM[n] || n} changes are`} waiting for you there.` : `<b>Nothing changed in the ${r}.</b> The answer says why.`, '<button class="btn main" data-lamp="show">Show me</button>'); draw(true);
   }
 
   // ---------- the changes land ----------
-  const price = (n) => (n > 0 ? `<span class="new">+${money(n)}</span>` : n < 0 ? `<span class="cost">−${money(-n)}</span>` : ''), pic = (c) => (c.sku ? `<span class="thumb"><img src="cards/${encodeURIComponent(c.sku.toLowerCase())}.jpg" alt=""></span>` : c.kind === 'wall' || c.kind === 'floor' ? `<span class="thumb swatch" style="--c:${esc(c.kind === 'wall' ? c.to : FLOORS[c.to] || '#888')}"></span>` : `<span class="thumb glyph">${c.kind === 'turn' ? TURN : c.kind === 'remove' ? OUT : MOVE}</span>`);
+  const price = (n) => (n > 0 ? `<span class="new">+${money(n)}</span>` : n < 0 ? `<span class="cost">−${money(-n)}</span>` : ''), pic = (c) => (c.sku ? `<span class="thumb">${worth.pic({ sku: c.sku, id: c.id })}</span>` : c.kind === 'wall' || c.kind === 'floor' ? `<span class="thumb swatch" style="--c:${esc(c.kind === 'wall' ? c.to : FLOORS[c.to] || '#888')}"></span>` : `<span class="thumb glyph">${c.kind === 'turn' ? TURN : c.kind === 'remove' ? OUT : MOVE}</span>`);
   const caption = (html) => { alt.innerHTML = `<div class="cap${still ? '' : ' in'}">${html}</div>`; }, all = (me) => me.ans.changes.length;
   function pairs(cs) { const out = []; for (const c of cs) if (c.kind === 'swap') { const p = out.find((p) => p[1] === c.from.id); if (p) p[1] = c.to.id; else out.push([c.from.id, c.to.id]); } return out; }
   function opening(me) { const n = all(me); sec.textContent = `0 of ${n}`; note('<b>Changing the room.</b> One piece at a time.'); caption(`<p><b>${count(n, 'change')}</b>${me.ans.changes.some((c) => c.kind === 'swap') ? 'The old piece goes, the new one lands, and the lamps come back up last.' : 'One at a time, and the lamps come back up last.'}</p>`); }
@@ -203,9 +206,18 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
     before() { peek(!answer.before); draw(); }, undo: () => answer.H.act('undo'), redo: () => answer.H.act('redo'),
   };
 
+  // ---------- speaking (voice.js). The words land where typed ones do, and nothing is sent until Send is pressed ----------
+  const mic = $('#mic'); let hear = null; const speaks = () => !!live.status.assemblyai && hears();
+  function speak() {
+    if (hear) return hear.stop(); const had = say.value.trim(), put = (w) => { say.value = [had, w].filter(Boolean).join(' ').slice(0, 600); render(); grow(); label(); }; if (state === 'fail') mode('ask'); told = '<p class="lnote" role="status"><b>One moment.</b> Your speech goes to AssemblyAI, which turns it into words.</p>'; mic.classList.add('on'); mic.setAttribute('aria-pressed', 'true'); mic.setAttribute('aria-label', 'Stop listening'); render();
+    const me = hear = listen({ token: () => live.voice(), ready: () => { if (hear !== me) return; told = '<p class="lnote" role="status"><b>Listening.</b> Your speech goes to AssemblyAI, which turns it into words. Press again when you are done.</p>'; mic.classList.add('hot'); render(); }, on: (w) => { if (hear === me) put(w); },
+      ended: (why, w) => { if (hear !== me && hear !== null) return; hear = null; mic.classList.remove('on', 'hot'); mic.setAttribute('aria-pressed', 'false'); mic.setAttribute('aria-label', 'Speak instead of typing. Speech goes to AssemblyAI'); if (state !== 'ask') return; told = why ? `<p class="lnote" role="status"><span class="no">${esc(why)}</span></p>` : w ? '<p class="lnote" role="status"><b>Check the words, then send.</b> You can change them first.</p>' : ''; if (w) put(w); render(); if (w || why) say.focus({ preventScroll: true }); } });
+  }
+  const deaf = () => { const h = hear; if (h) { hear = null; h.drop(); mic.classList.remove('on', 'hot'); mic.setAttribute('aria-pressed', 'false'); told = ''; } }; mic.addEventListener('click', speak); addEventListener('pagehide', deaf); document.addEventListener('visibilitychange', () => { if (document.hidden) deaf(); });
+
   // ---------- keys and presses ----------
   orb.addEventListener('click', () => { if (state === 'rest') return open(); const hid = uncover(); if (state === 'working') (stopEl.contains(document.activeElement) ? stopEl : say).focus({ preventScroll: true }); else if (!hid) close(true); });
-  say.addEventListener('input', () => { if (state === 'fail') mode('ask'); told = ''; if (!say.value.trim()) chosen = null; render(); grow(); label(); });
+  say.addEventListener('input', () => { deaf(); if (state === 'fail') mode('ask'); told = ''; if (!say.value.trim()) chosen = null; render(); grow(); label(); });
   for (const el of [line, card]) el.addEventListener('click', (e) => {
     const b = e.target.closest('button'), d = b?.dataset; if (!b) return; if (d.pickroom) { chosen = C.findRoom(at().house, d.pickroom)?.room || null; say.focus(); render(); label(); } else if (d.eg) { say.value = b.textContent; told = ''; say.focus(); render(); grow(); label(); } else if (d.ans) { if (answer && !hands().busy) does[d.ans](b); }
     else if (d.lamp === 'plan') send(true); else if (d.lamp === 'show') { const me = waiting; if (!me) return; if (view().focus.room === me.room.id) show(me); else { mode('rest'); view().focusRoom(me.room.id); } } else if (b === go) { if (go.getAttribute('aria-disabled') === 'true') say.focus(); else send(); } else if (b === stopEl) stop();
@@ -227,8 +239,10 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, money,
   // ---------- what the rest of the page asks ----------
   function reset() { const me = req || waiting; if (me) { if (state === 'landing' && me.in) finish(); else { over(me); me.V.calm(); me.V.level(me.room.id, 1); } } if (answer) { look(); answer = null; } chosen = kept = null; if (state !== 'rest') mode('rest'); else dockEl.classList.remove('warm'); }
   return {
+    relive() { asked = null; known = null; if (state === 'ask') { mode('ask'); health(); } },
     ears: { peeking: () => !!answer?.before, look, spent: () => spent, stepped(s, way) { if (answer && answer.step === s) { answer.undone = way === 'undo'; answer.before = false; answer.fresh = -1; requestAnimationFrame(() => { if (answer?.undone && document.activeElement === body) $(`[data-ans="again"]`, carded() ? card : alt)?.focus({ preventScroll: true }); }); } else dismiss(); } }, // for arrange.js
-    get card() { return carded(); }, get top() { return state === 'rest' ? 1e9 : $('#bottom').getBoundingClientRect().bottom - parseFloat(getComputedStyle(line).bottom) - line.offsetHeight; }, get lifted() { return kb > 0; }, dismiss() { dismiss(); },
+    keys: (on) => { if (state === 'rest') keys(on); }, get card() { return carded(); }, // keys: a field in a sheet has the phone's keyboard up
+    get top() { return state === 'rest' ? 1e9 : $('#bottom').getBoundingClientRect().bottom - parseFloat(getComputedStyle(line).bottom) - line.offsetHeight; }, get lifted() { return kb > 0; }, dismiss() { dismiss(); },
     // before anything is drawn: is what the lamp holds still about what is in view?
     heed() {
       const w = at(); if (w.away || (lit && lit !== w.house)) { reset(); lit = w.house; return; } lit = w.house;

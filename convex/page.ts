@@ -46,5 +46,5 @@ export function readAnswer(data: unknown, url: string, asked: Type | null): Foun
   const said = line(j.name, 120), name = (said && onPage(said, page) ? said : line(d.metadata?.title, 120)).slice(0, 60).trim(); if (!name) return null;
   const type = asked ?? typeFrom(name) ?? (isType(j.kind) ? j.kind : null), lines = (Array.isArray(j.size_lines) ? j.size_lines : []).filter((s): s is string => typeof s === 'string' && s.length < 1000 && onPage(s, page)).slice(0, 20);
   const price = typeof j.price_text === 'string' && j.price_text.length < 200 && onPage(j.price_text, page) ? readPrice(j.price_text, url, line(j.currency_code, 3)) : { price: null, currency: null };
-  return { name, type, ...readSize(lines, type), ...price, color: colourFrom(`${line(j.colour, 60)} `.trim() || name) };
+  return { name, type, ...readSize(lines, type), ...price, color: colourFrom(line(j.colour, 60) || name) };
 }
