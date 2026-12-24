@@ -30,6 +30,8 @@ partner a day, written down before the call. They go through the app's own funct
 
 After the next probe, replace that partner's state with the date and what happened, also when it failed.
 
+**Sentry, 24 December 2026:** `node tools/check-live-sentry.mjs` opened the live page and intercepted a deliberately thrown error before it could reach Sentry. The request had no IP address field and did not ask Sentry to infer one. This checks what the live page sends; it does not confirm receipt or what Sentry stores. It blocks the report and makes no paid partner call.
+
 - **Firecrawl:** compare the printed size and price with the page itself. The full test of twenty shop links is separate: `docs/links.md`. The probe's sofa is in neither of its sets.
 - **AssemblyAI:** a Mac speaks "make the walls green" and the words that came back are printed. The microphone itself still needs trying by hand, in the page.
 - **Sentry:** the error is thrown in a real page of a new house, and the probe fails if the report holds that house's link, or asks Sentry to note the visitor's internet address.
