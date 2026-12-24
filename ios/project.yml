@@ -14,8 +14,29 @@ targets:
     info:
       path: RoomMakeover/Info.plist
       properties:
-        CFBundleDisplayName: Room Makeover
+        CFBundleDisplayName: HouseOS
         UILaunchScreen: {}
-        NSCameraUsageDescription: The camera and LiDAR measure your room.
-        NSLocalNetworkUsageDescription: Connects to the Room Makeover server on your network.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSCameraUsageDescription: The camera and LiDAR measure your rooms.
+        NSMicrophoneUsageDescription: Used only while you speak a request to HouseOS.
+        NSLocalNetworkUsageDescription: Opens HouseOS from your own computer, if you enter its address.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+  RoomMakeoverTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: RoomMakeover }]
+    settings:
+      base: { GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0" }
+  RoomMakeoverUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: RoomMakeover }]
+    settings:
+      base: { GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0" }
+schemes:
+  RoomMakeover:
+    build: { targets: { RoomMakeover: all, RoomMakeoverTests: [test], RoomMakeoverUITests: [test] } }
+    test: { targets: [RoomMakeoverTests, RoomMakeoverUITests] }
