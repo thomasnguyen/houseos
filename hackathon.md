@@ -107,7 +107,7 @@ tried.
 Moved here from the private repository it was built in. Commits and dates are
 real. Private notes and reference pictures were left out of every commit, vague
 messages were rewritten, and the two largest commits were split by subject:
-those parts share one time and say so. Old versions were started again and
+those parts share one time and say so. Old versions were rerun and
 photographed (`docs/progress.md`).
 
 ### 2026-12-24 - 2583fc5

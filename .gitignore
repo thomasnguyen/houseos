@@ -7,3 +7,26 @@ ios/*.xcodeproj/
 .DS_Store
 __pycache__/
 ios/RoomMakeover/Info.plist
+
+# Keys and certificates
+*.pem
+*.key
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+credentials*.json
+.netrc
+
+# One person's tools, notes and leftovers
+.claude/
+.vscode/
+.idea/
+.design/
+docs/design/
+factory/
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.log
+*.sqlite3
