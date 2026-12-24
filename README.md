@@ -18,7 +18,7 @@ On 24 December 2026:
 
 - **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house. It has not been tried on a real phone.
 - **Firecrawl has read real shop pages.** On 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. [The test, and its limits](#the-test-of-real-links).
-- **AssemblyAI has turned one computer-spoken test phrase into words.** On 24 December 2026, one person also tried Ask with a real microphone on the live site and reported that it worked; the exact words and resulting changes were not reported.
+- **AssemblyAI has turned one computer-spoken test phrase into words.** On 24 December 2026, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed.
 - **Sentry has accepted one error report.**
 - **Ask answers with a real AI on the live site:** gpt-oss-120b on Cloudflare Workers AI. Of 11 requests on 24 December, 9 changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers. [What happened](docs/live-runs.md#ask-on-the-live-site).
 
