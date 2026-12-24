@@ -1,8 +1,18 @@
-// Saving a house and opening it again. There are no accounts: whoever has the link (a random slug) can see and change the house.
+// Saving a house and opening it again. There are no accounts: whoever has a house's link (a random slug) can see and change it. Its second,
+// view-only link can only show it.
 import { mutation, query } from './_generated/server';
 import { v } from 'convex/values';
 import { toHouse, type House } from './core';
-import { UNKNOWN_BROWSER, houseBySlug, isVisitor, refuse, roomsIn, secret, tooLong } from './utils/access';
+import {
+  UNKNOWN_BROWSER,
+  houseToEdit,
+  houseToLook,
+  isVisitor,
+  refuse,
+  roomsIn,
+  secret,
+  tooLong,
+} from './utils/access';
 import { cleanHouse } from './utils/clean';
 import { takeFreeTurn } from './utils/limits';
 import { sentHouse } from './utils/shapes.ts';
@@ -49,11 +59,24 @@ export const create = mutation({
 export const get = query({
   args: { slug: v.string() },
   handler: async (ctx, { slug }) => {
-    const house = await houseBySlug(ctx, slug);
-    if (!house) return null;
+    const found = await houseToLook(ctx, slug);
+    if (!found) return null;
+    const { house, canEdit } = found;
     const rooms = await roomsIn(ctx, house);
     const versions = Object.fromEntries(rooms.map((r) => [r.roomId, r.version]));
-    return { name: house.name, house: toHouse(house, rooms), versions };
+    return { name: house.name, house: toHouse(house, rooms), versions, canEdit };
+  },
+});
+
+// The house's view-only link. Made the first time someone asks, so a house saved before there were any gets one too.
+export const viewLink = mutation({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const { house, refusal } = await houseToEdit(ctx, slug);
+    if (!house) return refusal;
+    const viewSlug = house.viewSlug ?? secret();
+    if (!house.viewSlug) await ctx.db.patch(house._id, { viewSlug });
+    return { ok: true as const, viewSlug };
   },
 });
 

@@ -4,7 +4,7 @@ import { mutation, type MutationCtx } from './_generated/server';
 import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
 import { CATALOG, refusal, toRoom, type Piece } from './core';
-import { HOUSE_NOT_FOUND, houseBySlug, isVisitor, refuse, roomIn, tooLong } from './utils/access';
+import { houseToEdit, isVisitor, refuse, roomIn, tooLong } from './utils/access';
 import { MOST_PIECES, asKnown, cleanFittings, cleanItems, isColour } from './utils/clean';
 import { takeFreeTurn } from './utils/limits';
 import { bySku } from './utils/links';
@@ -25,8 +25,8 @@ export const save = mutation({
     visitor: v.string(),
   },
   handler: async (ctx, args) => {
-    const house = await houseBySlug(ctx, args.slug);
-    if (!house) return HOUSE_NOT_FOUND;
+    const { house, refusal: noEntry } = await houseToEdit(ctx, args.slug);
+    if (!house) return noEntry;
     const row = await roomIn(ctx, house, args.roomId);
     if (!row) return refuse('missing', 'That room isn’t in this house.');
 

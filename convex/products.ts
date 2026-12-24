@@ -6,7 +6,7 @@ import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { fitInPlaceOf, toHouse } from './core';
-import { HOUSE_NOT_FOUND, houseBySlug, isVisitor, refuse, roomsIn } from './utils/access';
+import { houseToEdit, houseToLook, isVisitor, refuse, roomsIn } from './utils/access';
 import { cleanUrl } from './utils/address.ts';
 import { asRow, isExample, isSaved, keptFor } from './utils/examples.ts';
 import { takeExampleTurn, takeFreeTurn, takePaidTurn } from './utils/limits';
@@ -25,8 +25,8 @@ export const read = mutation({
     visitor: v.string(),
   },
   handler: async (ctx, args) => {
-    const house = await houseBySlug(ctx, args.slug);
-    if (!house) return HOUSE_NOT_FOUND;
+    const { house, refusal: noEntry } = await houseToEdit(ctx, args.slug);
+    if (!house) return noEntry;
     const type = args.type ?? null;
     if (!isVisitor(args.visitor) || (type && !isType(type))) {
       return refuse('bad', 'That couldn’t be read. Reload the page.');
@@ -92,8 +92,9 @@ const giveUpLater = (ctx: MutationCtx, productId: Id<'products'>, startedAt: num
 export const get = query({
   args: { slug: v.string(), productId: v.string() },
   handler: async (ctx, args) => {
-    const house = await houseBySlug(ctx, args.slug);
-    const product = house && (await linkIn(ctx, house, args.productId));
+    const { house, refusal } = await houseToEdit(ctx, args.slug);
+    if (!house) return { status: 'failed' as const, message: refusal.message };
+    const product = await linkIn(ctx, house, args.productId);
     if (!product) return { status: 'failed' as const, message: LINK_NOT_HERE.message };
     const { status, message } = product;
     const hasFacts = status === 'ready' || status === 'needs_size';
@@ -104,8 +105,8 @@ export const get = query({
 export const list = query({
   args: { slug: v.string() },
   handler: async (ctx, { slug }) => {
-    const house = await houseBySlug(ctx, slug);
-    return house ? (await readyIn(ctx, house)).map(forPage) : [];
+    const found = await houseToLook(ctx, slug);
+    return found ? (await readyIn(ctx, found.house)).map(forPage) : [];
   },
 });
 
@@ -135,8 +136,8 @@ function forPage(p: Product) {
 export const fit = query({
   args: { slug: v.string(), productId: v.string(), roomId: v.string(), pieceId: v.string() },
   handler: async (ctx, args) => {
-    const house = await houseBySlug(ctx, args.slug);
-    if (!house) return { fits: false, reason: HOUSE_NOT_FOUND.message };
+    const { house, refusal } = await houseToEdit(ctx, args.slug);
+    if (!house) return { fits: false, reason: refusal.message };
     const product = await linkIn(ctx, house, args.productId);
     if (product?.status !== 'ready') {
       return { fits: false, reason: 'We don’t know the size of this piece yet.' };
@@ -160,8 +161,8 @@ export const setSize = mutation({
     visitor: v.string(),
   },
   handler: async (ctx, { slug, productId, type, w, d, h, visitor }) => {
-    const house = await houseBySlug(ctx, slug);
-    if (!house) return HOUSE_NOT_FOUND;
+    const { house, refusal } = await houseToEdit(ctx, slug);
+    if (!house) return refusal;
     const product = await linkIn(ctx, house, productId);
     if (!product) return LINK_NOT_HERE;
     if (!isVisitor(visitor) || !isType(type)) return refuse('bad', 'Choose what kind of piece it is.');
