@@ -6,12 +6,13 @@ import { question, readAnswer, whatIsMissing } from '../convex/page.ts';
 import { cleanUrl } from '../convex/utils/address.ts';
 import { sizeLines } from '../convex/utils/find.ts';
 import { agrees, manySizes, priceLine, spelled } from '../convex/utils/main.ts';
-import { KEPT, keptFor } from '../convex/utils/examples.ts';
+import { KEPT, asRow, isExample, isSaved, keptFor } from '../convex/utils/examples.ts';
 import { onPage, sizeQuote } from '../convex/utils/quotes.ts';
 
 // The readings we keep are for exactly the links on the first screen, dated, and end with 15 January 2027
 { const links = JSON.parse(readFileSync(new URL('../web/examples.json', import.meta.url), 'utf8')).map((l) => cleanUrl(l.url).url), day = Date.parse('2027-01-15T20:00:00-08:00'); assert.deepEqual(KEPT.map((k) => k.url).sort(), links.sort());
-  for (const k of KEPT) { assert.equal(cleanUrl(k.url).shop, k.shop); assert(k.readAt > Date.parse('2026-12-23T00:00:00-08:00') && k.readAt < Date.now() && k.w && k.d && k.h && k.price); assert.equal(keptFor(k.url, null, day), k); assert.equal(keptFor(k.url, null, day + 5 * 3600e3), null, 'after that day it is read live'); assert.equal(keptFor(k.url + '?x=1', null, day), null, 'any other link is read live'); assert.equal(keptFor(k.url, 'desk', day), null); } }
+  for (const k of KEPT) { assert.equal(cleanUrl(k.url).shop, k.shop); assert(k.readAt > Date.parse('2026-12-23T00:00:00-08:00') && k.readAt < Date.now() && k.w && k.d && k.h && k.price); assert.equal(keptFor(k.url, null, day), k); assert.equal(keptFor(k.url, null, day + 5 * 3600e3), null, 'after that day it is read live'); assert.equal(keptFor(k.url + '?x=1', null, day), null, 'any other link is read live'); assert.equal(keptFor(k.url, 'desk', day), null);
+    assert(isExample(k.url) && !isExample(k.url + '?x=1')); const row = asRow(k); assert(!('readAt' in row) && isSaved(row), 'a saved reading is known as one'); assert(!isSaved({ ...row, startedAt: k.readAt + 1 }) && !isSaved({ ...row, url: k.url + '?x=1' }), 'and a live one isn’t'); } }
 
 const URL_ = 'https://www.shop.com/sofa';
 assert.deepEqual(cleanUrl(' https://www.shop.com/sofa?color=blue&utm_source=x&gclid=1#top '), { url: 'https://www.shop.com/sofa?color=blue', shop: 'shop.com' });

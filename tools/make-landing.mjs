@@ -67,7 +67,7 @@ try {
   // ---------- "Follow one sofa": the sample living room before, with the shop's sofa in it, with one that does not fit, moved, and with green walls. The sizes and colours are the kept
   // readings', the showroom's own code puts the pieces in and core.js passes every room that is shown. mine and theirs are the same house from two sides, for the two windows ----------
   if (want('sofa')) {
-    const KEPT = JSON.parse(readFileSync(join(ROOT, 'convex/utils/examples.ts'), 'utf8').match(/KEPT: Kept\[\] = (\[[\s\S]*?\n\]);/)[1].replace(/([{,]\s*)(\w+):/g, '$1"$2":').replace(/'/g, '"').replace(/90"" Sofa/, '90 Sofa').replace(/90" Sofa/, '90 Sofa').replace(/,\s*\]/, ']')), kept = (shop) => KEPT.find((k) => k.shop === shop), WALLS = '#3f9a68'
+    const { KEPT } = await import('../convex/utils/examples.ts'), kept = (shop) => KEPT.find((k) => k.shop === shop), WALLS = '#3f9a68'
     const shot = async (file, size, { az = '', piece, moved, walls } = {}) => {
       const { page, clip } = await open(size, '/?focus=room:Living%20room&bare' + az, { ready: false, dsf: 1 }); await still(page)
       const said = await page.evaluate(async ({ piece, moved, walls }) => { const C = window.Core, V = window.__house, r = C.findRoom(V.house, V.focus.room).room; if (!piece) return 'as it is'; const it = C.asItem({ ...piece, sku: 'link-x' }), o = C.whereFits([r], it)[0]

@@ -1,7 +1,8 @@
-// The example links on the first screen (web/examples.json), as they were really read from the shops' pages through Firecrawl on the evening of 23
-// December 2026 (Pacific time). They are given again until 15 January 2027 without asking Firecrawl, on a new deployment too, and the card says when
-// each page was read. After that day, and for every other link, the page is read live. A reading goes in here only from a live answer.
-const UNTIL = Date.parse('2027-01-16T08:00:00Z'); // the end of 15 January, Pacific time
+// The example links on the first screen (web/examples.json). Pressing one reads the shop's page like any other link, but once a day at most for
+// the whole site (limits.ts). These are the readings we fall back on when that can't be done: when it fails, was tried already today, or there
+// is no key. They were really read from the shops' pages through Firecrawl on the evening of 23 December 2026 (Pacific time), and the card says
+// that it shows a saved reading and its date. A reading goes in here only from a live answer.
+const UNTIL = Date.parse('2027-01-16T08:00:00Z'); // the end of 15 January, Pacific time. Older than that, a price helps nobody
 
 type Kept = {
   url: string;
@@ -17,10 +18,21 @@ type Kept = {
   color: string;
 };
 
-// The kept reading of this page, if it is one of the examples and hasn't run out
+export const isExample = (url: string) => KEPT.some((k) => k.url === url);
+
+// The saved reading of this page, if it is one of the examples and hasn't run out
 export function keptFor(url: string, type: string | null, now: number): Kept | null {
   if (now >= UNTIL) return null;
   return KEPT.find((k) => k.url === url && (!type || k.type === type)) ?? null;
+}
+
+// Is this row such a saved reading? Its time gives it away: no live reading was made in that same millisecond.
+export const isSaved = (row: { url: string; startedAt: number }) =>
+  KEPT.some((k) => k.url === row.url && k.readAt === row.startedAt);
+
+// A saved reading, as a row of the products table
+export function asRow({ readAt, ...facts }: Kept) {
+  return { ...facts, startedAt: readAt, status: 'ready' as const, sizeFrom: 'page' as const };
 }
 
 export const KEPT: Kept[] = [

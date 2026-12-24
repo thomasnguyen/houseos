@@ -8,13 +8,14 @@ import type { Doc, Id } from './_generated/dataModel';
 import { fitInPlaceOf, toHouse } from './core';
 import { HOUSE_NOT_FOUND, houseBySlug, isVisitor, refuse, roomsIn } from './utils/access';
 import { cleanUrl } from './utils/address.ts';
-import { keptFor } from './utils/examples';
-import { takeFreeTurn, takePaidTurn } from './utils/limits';
+import { asRow, isExample, isSaved, keptFor } from './utils/examples.ts';
+import { takeExampleTurn, takeFreeTurn, takePaidTurn } from './utils/limits';
 import { MOST_LINKS, asCatalog, inUse, linkIn, linksIn, readyIn, skuOf, type Product } from './utils/links';
 import { isType, oddSize } from './utils/pieces.ts';
 
 const DAY = 86_400_000;
 const GIVE_UP = 180_000; // ms
+const READING = 90_000; // ms. A reading that started longer ago has died
 const LINK_NOT_HERE = refuse('missing', 'That link isn’t in this house.');
 
 export const read = mutation({
@@ -35,9 +36,8 @@ export const read = mutation({
     if (!link) return refuse('bad', 'Paste the full link of a shop’s page. It starts with https://');
 
     const now = Date.now();
-    const kept = keptFor(link.url, type, now);
     const before = await lastReading(ctx, house, link.url);
-    if (before && isFresh(before, now, kept?.readAt)) return { ok: true as const, productId: before._id };
+    if (before && isFresh(before, now)) return { ok: true as const, productId: before._id };
 
     // A ready one may stand in a room, so a new reading never writes over it
     const replaced = before && before.status !== 'ready' ? before._id : null;
@@ -46,32 +46,26 @@ export const read = mutation({
       return refuse('busy', `A house can hold ${MOST_LINKS} links.`);
     }
 
-    // An example from the first screen: the dated reading we keep of it. Neither a key nor a turn is needed
-    if (kept) {
-      const { readAt, ...facts } = kept;
-      const row = {
-        ...facts,
-        startedAt: readAt,
-        status: 'ready' as const,
-        sizeFrom: 'page' as const,
-      };
-      return { ok: true as const, productId: await store(ctx, house, row, replaced) };
-    }
-
-    // Another house had this page read today. Using that costs nothing, so no limit applies
+    // Another house had this page read today, or is having it read now. Using that costs nothing, so no limit applies
     const twin = await readElsewhere(ctx, link.url, type, now);
     if (twin) {
       const { _id, _creationTime, houseId, ...facts } = twin;
-      return { ok: true as const, productId: await store(ctx, house, facts, replaced) };
+      const productId = await store(ctx, house, facts, replaced);
+      if (twin.status === 'reading') await giveUpLater(ctx, productId, twin.startedAt);
+      return { ok: true as const, productId };
     }
 
-    if (!env.FIRECRAWL_API_KEY) return refuse('off', 'Reading links is off: no Firecrawl key is set.');
-    const busy = await takePaidTurn(ctx, 'link', house._id);
-    if (busy) return busy;
+    const refusal = await mayRead(ctx, house, link.url);
+    if (refusal) {
+      const kept = keptFor(link.url, type, now);
+      if (!kept) return refusal;
+      if (before && isSaved(before)) return { ok: true as const, productId: before._id };
+      return { ok: true as const, productId: await store(ctx, house, asRow(kept), replaced) };
+    }
     const unread = { ...UNREAD, url: link.url, shop: link.shop, type, startedAt: now };
     const productId = await store(ctx, house, unread, replaced);
     await ctx.scheduler.runAfter(0, internal.firecrawl.read, { productId, url: link.url, type });
-    await ctx.scheduler.runAfter(GIVE_UP, internal.firecrawl.giveUp, { productId, startedAt: now });
+    await giveUpLater(ctx, productId, now);
     return { ok: true as const, productId };
   },
 });
@@ -88,6 +82,15 @@ const UNREAD = {
   sizeFrom: null,
 };
 
+// May this page be read live now? null: yes, and the turn is taken.
+async function mayRead(ctx: MutationCtx, house: Doc<'houses'>, url: string) {
+  if (!env.FIRECRAWL_API_KEY) return refuse('off', 'Reading links is off: no Firecrawl key is set.');
+  return isExample(url) ? takeExampleTurn(ctx, url) : takePaidTurn(ctx, 'link', house._id);
+}
+
+const giveUpLater = (ctx: MutationCtx, productId: Id<'products'>, startedAt: number) =>
+  ctx.scheduler.runAfter(GIVE_UP, internal.firecrawl.giveUp, { productId, startedAt });
+
 // Newest first
 function lastReading(ctx: QueryCtx, house: Doc<'houses'>, url: string) {
   return ctx.db
@@ -97,22 +100,26 @@ function lastReading(ctx: QueryCtx, house: Doc<'houses'>, url: string) {
     .first();
 }
 
-// May this reading be given again? `keptAt`: when the reading we keep of an example was made, which is older than a day.
-function isFresh(p: Product, now: number, keptAt?: number) {
-  if (p.status === 'failed') return false;
-  return p.startedAt > now - DAY || (p.status === 'ready' && p.startedAt === keptAt);
+// May this reading be given again? A saved one never stands in for a live one, however recent it is.
+function isFresh(p: Product, now: number) {
+  if (p.status === 'failed' || isSaved(p)) return false;
+  return p.startedAt > now - (p.status === 'reading' ? READING : DAY);
 }
 
-// Today's reading of this page for another house: what the page said, never what a person there typed
+// Today's reading of this page for another house, or the one going on there now, whose answer firecrawl.finish gives to both. Only what the
+// page said, never what a person there typed.
 async function readElsewhere(ctx: QueryCtx, url: string, type: string | null, now: number) {
-  const readings = (status: 'ready' | 'needs_size', sizeFrom: 'page' | null) =>
+  const readings = (status: 'ready' | 'needs_size' | 'reading', sizeFrom: 'page' | null) =>
     ctx.db
       .query('products')
       .withIndex('by_url', (q) => q.eq('url', url).eq('status', status).eq('sizeFrom', sizeFrom))
       .order('desc')
       .take(10);
-  const all = [...(await readings('ready', 'page')), ...(await readings('needs_size', null))];
-  return all.find((p) => isFresh(p, now) && (!type || p.type === type));
+  const done = [...(await readings('ready', 'page')), ...(await readings('needs_size', null))];
+  const same = done.find((p) => isFresh(p, now) && (!type || p.type === type));
+  if (same) return same;
+  const going = await readings('reading', null);
+  return going.find((p) => isFresh(p, now) && p.type === type); // what the person says it is changes the answer
 }
 
 const isFull = (links: Product[]) => links.length >= MOST_LINKS;
@@ -158,7 +165,23 @@ export const list = query({
 
 function forPage(p: Product) {
   const { name, type, price, currency, w, d, h, color, url, shop, sizeFrom, startedAt: readAt } = p;
-  const facts = { sku: skuOf(p), name, type, price, currency, w, d, h, color, url, shop, sizeFrom, readAt };
+  const saved = isSaved(p); // an example's saved reading, not a live one
+  const facts = {
+    saved,
+    sku: skuOf(p),
+    name,
+    type,
+    price,
+    currency,
+    w,
+    d,
+    h,
+    color,
+    url,
+    shop,
+    sizeFrom,
+    readAt,
+  };
   return p.status === 'needs_size' && p.loose ? { ...facts, loose: p.loose } : facts;
 }
 

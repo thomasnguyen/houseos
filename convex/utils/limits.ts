@@ -14,6 +14,8 @@ const limiter = new RateLimiter(components.rateLimiter, {
   link: { kind: 'token bucket', rate: 12, period: HOUR },
   linkHour: { kind: 'token bucket', rate: 40, period: HOUR },
   linkSite: { kind: 'fixed window', rate: 200, period: DAY },
+  // An example link of the first screen, each on its own. It takes no turn from the visitors' links, nor they from it
+  example: { kind: 'token bucket', rate: 1, period: DAY },
   // The model behind Ask
   ask: { kind: 'token bucket', rate: 20, period: HOUR },
   askHour: { kind: 'token bucket', rate: 80, period: HOUR },
@@ -33,6 +35,16 @@ export async function takeFreeTurn(
   const turn = await limiter.limit(ctx, name, { key });
   if (turn.ok) return null;
   return refuse('busy', `That’s a lot at once. Try again ${inWords(turn.retryAfter)}.`);
+}
+
+// May this example's page be read now? Once a day for the whole site, whether or not that reading works out. null: go ahead.
+export async function takeExampleTurn(ctx: MutationCtx, url: string): Promise<Refusal | null> {
+  const turn = await limiter.limit(ctx, 'example', { key: url });
+  if (turn.ok) return null;
+  return refuse(
+    'busy',
+    'This example was read today, and that didn’t work out. Paste another link, or try tomorrow.',
+  );
 }
 
 // Takes one turn from all three limits of a paid service, or from none. null: go ahead.

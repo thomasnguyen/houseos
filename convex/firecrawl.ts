@@ -1,9 +1,11 @@
 // Firecrawl: opens a shop's page and returns its text. page.ts finds the name, price and size in that text, and writes the few questions a model
 // answers about it. products.ts starts a reading, after the rate limits; `finish` stores what came of it.
-import { env, internalAction, internalMutation } from './_generated/server';
+import { env, internalAction, internalMutation, type MutationCtx } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
+import type { Doc } from './_generated/dataModel';
 import { question, readAnswer, whatIsMissing, type Found } from './page.ts';
+import { asRow, keptFor } from './utils/examples.ts';
 import { logTrouble, post, type Trouble } from './utils/partner';
 import { isType } from './utils/pieces.ts';
 import { looseSize } from './utils/shapes.ts';
@@ -58,16 +60,36 @@ export const finish = internalMutation({
   handler: async (ctx, { productId, message, found }) => {
     const product = await ctx.db.get(productId);
     if (product?.status !== 'reading') return;
-    if (!found) {
-      await ctx.db.patch(productId, { status: 'failed', message: message ?? UNREADABLE });
-      return;
+    for (const waiting of await sameReading(ctx, product)) {
+      if (!found) {
+        await fail(ctx, waiting, message ?? UNREADABLE);
+        continue;
+      }
+      const { clash, ...facts } = found;
+      const missing = whatIsMissing(found);
+      if (missing) await ctx.db.patch(waiting._id, { ...facts, status: 'needs_size', message: missing });
+      else await ctx.db.patch(waiting._id, { ...facts, status: 'ready', sizeFrom: 'page' });
     }
-    const { clash, ...facts } = found;
-    const missing = whatIsMissing(found);
-    if (missing) await ctx.db.patch(productId, { ...facts, status: 'needs_size', message: missing });
-    else await ctx.db.patch(productId, { ...facts, status: 'ready', sizeFrom: 'page' });
   },
 });
+
+const MOST_WAITING = 500;
+
+// Every house that waits for this one reading: products.read gave them its time and kind
+async function sameReading(ctx: MutationCtx, { url, startedAt, type }: Doc<'products'>) {
+  const reading = await ctx.db
+    .query('products')
+    .withIndex('by_url', (q) => q.eq('url', url).eq('status', 'reading'))
+    .take(MOST_WAITING);
+  return reading.filter((p) => p.startedAt === startedAt && p.type === type);
+}
+
+// An example falls back on its saved reading, which says that it is one. Any other link says what went wrong.
+async function fail(ctx: MutationCtx, product: Doc<'products'>, message: string) {
+  const kept = keptFor(product.url, product.type, Date.now());
+  if (kept) await ctx.db.replace(product._id, { ...asRow(kept), houseId: product.houseId });
+  else await ctx.db.patch(product._id, { status: 'failed', message });
+}
 
 // If the reading died without a word, say so instead of waiting for ever
 export const giveUp = internalMutation({
@@ -75,6 +97,6 @@ export const giveUp = internalMutation({
   handler: async (ctx, { productId, startedAt }) => {
     const product = await ctx.db.get(productId);
     if (product?.status !== 'reading' || product.startedAt !== startedAt) return;
-    await ctx.db.patch(productId, { status: 'failed', message: TOO_SLOW });
+    await fail(ctx, product, TOO_SLOW);
   },
 });
