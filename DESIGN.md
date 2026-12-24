@@ -602,9 +602,26 @@ The full spec is `docs/design/06-generate.md`, with pictures `docs/design/pictur
 
 The product is called **HouseOS** (one string, `Core.NAME`). There is no rail. The interface is five floating
 things, specified in `docs/design/14-ui.md` with pictures `docs/design/pictures/14-b-*` and the variant
-`.design/variants/14-b/`: the mark (top left), the dock (bottom centre: floor stack and path | the lamp | undo, redo and
+`.design/variants/14-b/`: the mark (top left), the dock (bottom centre: floor stack and path | the lamp, then "Try a sofa" | undo, redo and
 the list), the room chips (one row per floor above the dock), the slot (top right, one card at a time; a sheet
 over the dock under 1024 px) and the bar on a picked piece. Where that file and sections 3, 5 and 8 above disagree
 about where a control lives, it wins. The bar follows the piece only in frames the house is already drawing, so
 the house still draws nothing at rest. Floor tags are no longer drawn in the scene; room tags at floor level stay.
 The lamp and its line: `docs/design/07-ask.md`.
+
+**Ask never waits for a room.** A request that names none goes to the room in view; from the whole house to the living room; with
+one floor in view to the living room if it is there, else that floor's largest room; in a house with no living room to the
+largest. Only rooms a makeover can change count. The line says so before it is sent ("In the living room"), and "Another room"
+beside it opens the list. A room named in the words always wins.
+
+**A shop's link lives in the dock, beside the lamp.** Nothing stands over the house but the mark, the sound button and Share,
+at any level and any width; the camera keeps 50 px free for them, with a server or without.
+
+- **The button:** link icon, "Try a sofa", and under it "Paste a link from any shop" where there is room (from 1101 px in one
+  row, and in the two-row dock over 720 px). In the two-row dock it is at the right of the second row, across from undo and
+  redo, and the list is on the first row with the path. On a phone on its side only the icon shows.
+- **The line** opens where the rooms are, as wide and as low as Ask's, without its lamplight: what the link will be tried
+  against, the examples, the field. One of the two lines is open at a time. Its button, Escape or a press elsewhere closes it.
+- **A first visit** is told once, in the quiet line over the rooms: "Drag to turn. Paste a sofa link to see if it fits." The
+  second sentence stays on the house until the line has been opened. The button's edge lights twice as it arrives. No headline.
+- **The answer** is a card in the slot, as before.

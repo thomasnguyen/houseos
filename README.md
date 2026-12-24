@@ -24,8 +24,8 @@ On 24 December 2026:
 
 ## One minute with it
 
-1. **Look.** A sample house is there, lit, with one box at the top. No sign-up.
-2. **Paste a link** to a sofa, a table or a bed from a shop. The app looks for its name, price and size. Three examples from real shops are under the box: two that fit and one that doesn't.
+1. **Look.** A sample house is there, lit, with one bar along the bottom. No sign-up.
+2. **Press “Try a sofa”**, beside the round lamp, and paste a link to a sofa, a table or a bed from a shop. Pasting it anywhere on the page works too. The app looks for its name, price and size. Three examples from real shops are over the box: two that fit and one that doesn't.
 3. **Get an answer.** "Fits", and the piece stands in the room. Or "Doesn't fit", with the reason: "The paper shade floor lamp is in the way." If there is another spot for it in the room, one press tries it there.
 4. **Share the house.** One button copies a link. Whoever opens it is in the same house, and a move in one window shows in the other.
 5. **Ask for a change:** "Swap the sofa for a smaller one." Most answers take 4 to 25 seconds; the slowest of 11 took 58. With no AI set up, a simple built-in planner answers.
@@ -100,7 +100,7 @@ You need Node 22.9 or later.
 2. `npm run convex` starts a local Convex, with no account. Leave it running.
 3. In a second terminal: `npm start`, then open http://localhost:8787/?showroom
 
-Step 2 is optional. Without it there are no links, sharing or live sync, and the house works as before. On the bare address, a first visit shows the landing page.
+Step 2 is optional. Without it there are no links, sharing or live sync, and the house works as before. On the bare address, a first visit shows the landing page: a box for a sofa's link, the scan film, then one real sofa followed through the app, step by step, with the partner that does each step.
 
 **Partner keys** live in Convex, never in this repo or a browser. With step 2 running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `ASSEMBLYAI_API_KEY` and `SENTRY_DSN`. Ask uses `AI_PROXY_URL` and `AI_PROXY_TOKEN`: any address that speaks the OpenAI chat format. [model.ts](convex/model.ts) can also use Hedra, if `HEDRA_API_KEY` is set; that has never been run.
 

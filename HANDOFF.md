@@ -47,14 +47,14 @@ Hackathon app. Scan a whole house with LiDAR, view it as floor plans and stacked
 Spec: `docs/design/14-ui.md`; rules: `DESIGN.md` sections 1 to 9. The name is `Core.NAME`; only the two pages' `<title>` repeat it.
 
 **What is there.** No side rail. The house fills the window. Over it: the name (goes to the whole house); the dock (floor stack, path, which
-house, the lamp, undo and redo, the list); every room as a chip, one row a floor; one card at the right (new pieces, things that fit, or the start step),
+house, the lamp, "Try a sofa" for a shop's link, undo and redo, the list); every room as a chip, one row a floor; one card at the right (new pieces, things that fit, or the start step),
 a sheet under 1024 px; and a bar on the picked piece with Turn, Lock, Swap.
 
 - `web/dock.js` draws the dock, chips, new-pieces list and menu, and places the bar. `home.js` calls `paint()` (words) and `lay()` (measuring) from `draw()`;
   `arrange.js` fills the bar and the catalog; `start.js` the start card and the menu.
 - The bar follows in the house's own frames: `api.onDraw?.()` at the end of `placeLabels()`, the only line added to `house.js`. No loop, timer or observer of our own runs at rest.
 - `Core.barSpot` places the bar, `Core.rowsShown` picks the rows of chips. Both have tests.
-- The camera keeps clear what `inset()` in `dock.js` says: `B` (chips and dock) below, the card at the right. `B` is held through the start step and the build.
+- The camera keeps clear what `inset()` in `dock.js` says: 50 px at the top, `B` (chips and dock) below, the card at the right. `B` is held through the start step and the build.
 
 **Measured on 22 December, this Mac, 2880x1800, Chrome:**
 
@@ -119,7 +119,7 @@ its lamps drop and breathe, Stop, the changes land one at a time with their reas
 no longer sends anyone to the workbench with a request.
 
 - `web/lamp.js` (new): the lamp, the line and every state of a request (rest, ask, working, ready, landing, answered, fail).
-- `web/core.js`: `mentions` (which room a sentence is about), `limitIn`, `takeAnswer` (reads the server's answer and trusts none of it), `landChanges`, `sums`, `planAnswer` and `planTries` (the built-in
+- `web/core.js`: `mentions` (which room a sentence is about), `defaultRoom` (the one for a sentence that names none), `limitIn`, `takeAnswer` (reads the server's answer and trusts none of it), `landChanges`, `sums`, `planAnswer` and `planTries` (the built-in
   planner and the examples it can do). `holds()` also remembers wall and floor, so one undo restores them.
 - `web/arrange.js`: a room is held still while its request is out; one request is one step of undo.
 - **Every step passes `check()` before anything is drawn, in two places.** `ask.js` tries each change on the room as the ones before it left it, and turns down a change that does not fit, in words, while the
@@ -187,7 +187,7 @@ the answers, the times, which model spoke, and whether one undo put the room bac
 - **Landing, or "nothing changed", lets go of the piece you had picked.** Stop and a failure give it back.
 - **No ✕ on the answer card while changes land.** Leaving the room then finishes them at once; if the models are not loaded yet, the answer waits and the line says the room is ready.
 - **More than five changes:** each step gets between 760 and 1,000 ms, not a flat 1,000.
-- **Under 1024 px** "Before. Nothing is undone." is in the line, because the sheet covers the hint. "Which room?" puts the rooms on rows of their own under 720 px, and on a phone "Working on the living room…" has
+- **Under 1024 px** "Before. Nothing is undone." is in the line, because the sheet covers the hint. "Another room" puts the rooms on rows of their own under 720 px, and on a phone "Working on the living room…" has
   its own row: in the drawn place it was three lines and stuck out.
 - **A phone on its side:** the sums scroll with the list. With them fixed under it there was no height left for the changes.
 - **One sentence more:** "A new piece did not load. Check the connection and send it again. Nothing has changed."
@@ -199,7 +199,10 @@ the answers, the times, which model spoke, and whether one undo put the room bac
 - **The planner is not the one in section 7.14**, which laid the whole room out again. Its by-line stands above the request, not under the changes.
 - **The page gives up at 75 s, not 80:** the number the line says and the server's own limit. A quick "timeout" says "did not answer in time". Each failure names its own cause: the server had a problem, the answer could not be read, the
   server can't be reached (only this one speaks of the internet connection), the server got no answer from the AI.
-- **The line holds more than it shows:** it fades where there is more and an arrow goes there. Wheel, drag and the arrow keys do too; from "Which room?" ↑ goes to the rooms, and Tab goes through them to Send. The field's description says so to a screen reader.
+- **The line holds more than it shows:** it fades where there is more and an arrow goes there. Wheel, drag and the arrow keys do too; from the list of rooms ↑ goes to the rooms, and Tab goes through them to Send. The field's description says so to a screen reader.
+- **A request that names no room is sent, not asked about.** `defaultRoom(house, floor)` in `core.js` chooses: the living room, else the largest room a makeover can change; of the floor in view if it has one. The line says "In the living room" and has
+  "Another room", which opens "Which room?" with the rooms; Send works all the while. The choice lasts until the words are cleared or the line is closed. Several rooms named: the first is changed, and the line says to ask again for the next, as before.
+  A room makeovers skip, or one the house lacks, still stops the request and says so.
 - **✕ or Escape on the answer card** puts the answer on the line by the lamp, with What changed, Show before and Undo all, at every width. The next Escape closes the line, the one after leaves the room.
 - **Under 1024 px** the hint over the chips names the lamp from the first visit until it is used, at every level.
 - **"Not keeping changes"** shows only where the browser blocks storage. Arrangements are lost on a reload in every browser, as before (`docs/FAKED.md`).
@@ -217,7 +220,7 @@ fault), a 140-character reason (two lines on a desktop, five on a phone, nothing
 
 **Not verified:** a real answer in the showroom; a real phone; a real phone keyboard (the line and dock rise above it when `visualViewport` is made to shrink, which is all headless Chrome can show); Safari, Firefox, a screen reader.
 
-**Tools.** `tools/play-ask.mjs` (57 runs with briefs 15 and 16, about 2 minutes, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
+**Tools.** `tools/play-ask.mjs` (60 runs, about 2 minutes, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
 44 px to a finger, money by level, nothing running at rest.
 `tools/ask-stub.mjs` answers a page's requests from `test/ask-replies.json` through today's `ask.js`; everything shown from it is a saved reply. `tools/film.mjs` films the frames the browser itself shows: screenshots taken while
 things move lost half of the line on a phone's page, which no frame on the screen did. `shoot.mjs` knows `ask`, `send`, `answered`, `touch`, `blocked`. `five-runs.mjs` asks in the room now and undoes it; with AI off it asks what the planner can do, and once what it can't.
@@ -435,6 +438,35 @@ Pictures: `docs/design/pictures/19-moonlight-before-after.jpg`. At rest the hous
 
 **Checks changed.** `npm test` and `play-landing` asked for the line under the film. They now ask that it is gone, and that "The iPhone scanner is written and has not been released." is in the window, whole and uncovered, at the first paint at 360, 390, 768 and 1440, with the LiDAR line on one row, the new sentence and the button.
 `npm test` also refuses "scanned with an iPhone", a centimetre and "in the dark". The Tab key makes 13 stops, not 12, and "Sound" must be the third. Nothing else changed.
+
+## The landing page, fourth pass: a sofa's link, and who does the work (24 December)
+
+**From top to bottom.** The first screen has the headline "Paste a sofa link. See if it fits your house.", the box, the three examples and the partners' names; the film still plays beside them. Then the scan the scroll bar runs, "Follow one sofa", the three recordings, what a scan is, the way in, and "Built with".
+
+- **Why the story comes after the film.** The idea and the way in are on the first screen, so nobody has to scroll for them. The film ends on the lit house, and the story puts a sofa in it. "How a scan works" moved down to stand beside "Yours starts with a scan". The partners' names on the first screen jump past the film.
+- **The link goes in the address:** `./?showroom&link=<the address, encoded>`. The box is a plain form and the examples are plain links, so both work without a script (the form then writes `?showroom=&link=...`). With one, `page.js` checks the address by the same rule as `link.js`, and `leave()` brings the lit house along.
+- **The showroom's side** is `link` in `home.js` and `link.js`: see "A shop's link in the dock" below.
+- **The pictures** are `web/landing/img/sofa-*.jpg`, made by `node tools/make-landing.mjs sofa` (10 s) from the readings kept in `convex/utils/examples.ts`. Make them again when the showroom's look, the sample house or those readings change.
+- **Partners** are plain names in our own type, not logos. `npm test` holds their links, the reading, the two answers and the examples to the real files, and refuses a partner we do not use.
+- **Tools.** `play-landing.mjs` has two new parts, `--only link` and `--only follow`. `shots.json` has `landing-sofa-1` to `-5`, `landing-sofa-no` and `landing-built`.
+
+## A shop's link in the dock
+
+It was a headline, a field and three examples over the top of the house. Now `web/link.js` has a button beside the lamp (`#linkbtn`) and a line (`#linkline`) that opens in the place of the rooms, with Ask's own CSS (`.lampline`).
+`DESIGN.md` section 9 has the rules.
+
+- **One line at a time.** `link.js` closes the lamp's line through `other()`, and `lamp.js` closes the link's the same way, also when an answer that waited comes up. While a request is out the link's line does not open: it says to wait.
+- **Both lines take a press on empty ground for themselves** (`spent()`): it closes the line and does not leave the room.
+- **Pasted anywhere:** a whole `http(s)` address, pasted while no field is in use, opens the line and is sent. Words, an address inside a sentence and a link to this app itself are left alone.
+- **`?showroom&link=<address>`** opens the line with that address in it once the house is drawn and the server has answered. It is read by itself only when the page before was one of ours (`document.referrer`): each new read costs money. From anywhere else, and
+  with a browser that tells no referrer, it waits in the field for a press. `home.js` takes `link` out of the address first, so a reload reads nothing. A bad address is ignored.
+- **`localStorage['showroom-linked']`** is set the first time the line opens. Until then the quiet line over the rooms, at house level, says what a link is for.
+- **The two-row dock** (under 1024 px) has the list on the first row, because the link's button took its place. The lamp is centred by itself there, not by its neighbours. On a phone "Sample prices" may take two lines, and while a piece is picked the floor stack goes, so the path keeps its room.
+- **The lamp's hover label is gone:** the button stands there. The key, `/`, is in the lamp's `title`.
+- **The camera's frame is the same with a server and without**, so the house no longer moves after the landing page hands over.
+- `docs/demo.mp4`, `docs/shot.jpg` and the words in `docs/demo-script.md` still show the field at the top.
+
+`tools/play-share.mjs` plays it: a first visit, the two lines taking turns, a press outside, pasting anywhere, the keyboard. **Not checked:** a real phone and its keyboard, Safari, Firefox, a screen reader.
 
 ## The mark in the dock: a pendant over the word "Ask" (brief 16)
 

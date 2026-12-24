@@ -24,7 +24,7 @@ export function createShare({ live, at, view, dock, esc, C }) {
   // one that waits for an answer (ms: 0) comes back after one that passes. tell(''): away with it. tell(null): away with one that passes
   let stays = null; function tell(words, more = {}) {
     const { ms = 5000, label = '', act: does = null } = more; if (words === null) return void (timer && again()); clearTimeout(timer); timer = 0; act = does; told.hidden = !words; if (!words) { stays = null; return; } if (!ms) stays = [words, more];
-    const r = $('#paste').getBoundingClientRect(); told.style.setProperty('--at', r.width && innerWidth > 720 ? Math.round(r.left + r.width / 2) + 'px' : '50%'); $('span', told).textContent = words; const b = $('.btn', told); b.hidden = !label; b.textContent = label; $('.x', told).hidden = ms > 0; if (!still) told.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }); if (ms) timer = setTimeout(again, ms);
+    $('span', told).textContent = words; const b = $('.btn', told); b.hidden = !label; b.textContent = label; $('.x', told).hidden = ms > 0; if (!still) told.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }); if (ms) timer = setTimeout(again, ms);
   }
   const again = () => (stays ? tell(...stays) : tell(''));
   $('.btn', told).addEventListener('click', () => { const f = act; tell(''); f?.(); }); $('.x', told).addEventListener('click', () => tell(''));

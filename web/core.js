@@ -413,11 +413,17 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     const t = String(text).toLowerCase(), have = [...roomsOf(house), ...house.floors].map(o => o.name.toLowerCase()).join('|');
     return PLACES.find(p => new RegExp(/room$/.test(p) ? `\\b${p}\\b` : `\\b(?:the|my|our)\\s+(?:\\w+\\s+)?${p}\\b(?! (?:chair|table|lamp|sofa|desk|rug|shel|cabinet))`).test(t) && !have.includes(p)) || null;
   }
-  // The room a request talks about: the first room name in the sentence that a makeover can take on, else the living room.
+  // The room a request is for when nobody names one: the living room, else the largest a makeover can take on. With one floor in
+  // view it is a room of that floor, unless that floor has none. Null: this house has no such room.
+  function defaultRoom(house, floor = null) {
+    const of = rs => { const l = rs.filter(furnishable); return l.find(r => /living/i.test(r.name)) || l.sort((a, b) => Math.abs(area(b.poly)) - Math.abs(area(a.poly)))[0] || null; };
+    return (floor && of(floor.rooms)) || of(roomsOf(house));
+  }
+  // The room a request talks about: the first room name in the sentence that a makeover can take on, else the one above.
   function roomInText(house, text) {
     const t = ' ' + String(text).toLowerCase().replace(/[’']/g, '') + ' ', rooms = roomsOf(house).filter(furnishable); let best = null;
     rooms.forEach(r => { const n = r.name.toLowerCase().replace(/[’']/g, ''); [n, ...(/kid/.test(n) ? ['kid'] : /^main bed/.test(n) ? ['bedroom'] : [])].forEach(k => { const at = t.search(new RegExp('\\b' + k.replace(/[^a-z0-9 ]/g, '.'))); if (at >= 0 && (!best || at < best.at)) best = { at, r }; }); });
-    return best ? best.r : rooms.find(r => /living/i.test(r.name)) || rooms[0] || null;
+    return best ? best.r : defaultRoom(house);
   }
   // What a request is about, so the page can say so before it is sent: { room } a makeover can take on, `named` when the
   // sentence said which, and `skipped`: a room it named that makeovers leave alone, when it named no other.
@@ -976,5 +982,5 @@ Reply with JSON only, in this shape:
     const mid = Math.max(left + w / 2, Math.min(right - w / 2, x)), above = Math.min(y, y0 + 26) - 16 - h, under = above < top;
     return { x: mid - w / 2, y: Math.max(top, Math.min(bottom - h, under ? y1 + 14 : above)), under, tip: Math.min(w - 22, Math.max(22, x - (mid - w / 2))) };
   }
-  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, tryHere, placeNew, whyNowhere, whereFits, doorIn, merge, sameRoom, openHouse, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, newIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, mentions, limitIn, landChanges, takeAnswer, twin, planAnswer, planTries, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
+  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, tryHere, placeNew, whyNowhere, whereFits, doorIn, merge, sameRoom, openHouse, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, newIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, defaultRoom, roomInText, requestRoom, mentions, limitIn, landChanges, takeAnswer, twin, planAnswer, planTries, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
 });

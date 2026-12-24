@@ -9,6 +9,9 @@ import { createLink, price } from './link.js';
 import { createShare } from './share.js';
 import { begin, hush } from './errors.js';
 const C = window.Core, $ = (s) => document.querySelector(s), body = document.body, q = new URLSearchParams(location.search);
+// ?showroom&link=<a shop's address>, from the landing page. It is taken out of the address at once, so a reload does not read it again. ours: it came from our own page
+const sent = q.get('link'), ours = (() => { try { return new URL(document.referrer).origin === location.origin; } catch { return false; } })();
+if (sent !== null) { const u = new URL(location.href); u.searchParams.delete('link'); if (!u.search) u.search = '?showroom'; history.replaceState(history.state, '', u.href.replace(/([?&]showroom)=(?=&|#|$)/, '$1')); }
 const bare = q.has('bare'); if (bare) body.classList.add('bare');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US'), area = (r) => Math.abs(C.area(r.poly)), count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, once = (store, key) => { try { const s = window[store], had = s.getItem(key); s.setItem(key, '1'); return !had; } catch { return true; } }; // `store` by name: with storage blocked, even naming window.localStorage throws
@@ -29,8 +32,8 @@ const linked = (i) => /^link-/.test(i.sku || ''), worth = Object.assign((i) => (
 const shots = () => { for (const img of document.querySelectorAll('img[data-shot]')) { if (img.dataset.done) continue; img.dataset.done = '1'; const i = house && C.roomsOf(house).flatMap((r) => r.items).find((i) => i.id === img.dataset.shot); if (i && view) hands().shot(i).then((s) => { img.src = s; img.hidden = false; }, (e) => console.warn(e)); } }; // a linked piece has no picture of its own we may use: its shape is drawn
 const start = createStart({ link: () => live.slug, draw: (calm) => house && draw(calm), show: (h, v) => { hands()?.leave(); house = h; view = v; }, house: () => house, view: () => view });
 const dock = createDock({ start, view: () => view, draw: () => draw(), quiet: () => house && quiet(), lamp: () => lamp, link: () => link, worth, money, esc, count, area, listed, tally });
-const lamp = createLamp({ cue, hush: hushed, start, dock, at: () => at(), draw: (calm) => house && draw(calm), view: () => view, hands, catalog: () => catalog, worth, live, money, esc, count });
-const link = createLink({ cue, live, dock, at: () => at(), draw: (calm) => house && draw(calm), view: () => view, hands, esc, tell, clear: () => lamp.dismiss(), keys: (on) => lamp.keys(on) });
+const lamp = createLamp({ cue, hush: hushed, start, dock, at: () => at(), draw: (calm) => house && draw(calm), view: () => view, hands, catalog: () => catalog, worth, live, money, esc, count, other: () => link.shut(false, true) });
+const link = createLink({ cue, live, dock, at: () => at(), draw: (calm) => house && draw(calm), view: () => view, hands, esc, tell, clear: () => lamp.dismiss(), keys: (on) => lamp.keys(on), other: () => lamp.shut() });
 const share = createShare({ live, at: () => at(), view: () => view, dock, esc, C });
 // what is in view, once, for everything that draws it
 function at() {
@@ -48,7 +51,7 @@ function draw(calm) { // calm: the camera is about to travel, or to be placed, a
 // the one line over the chips: what a scan had to say, or how to begin
 function quiet() {
   const { level, room, piece } = at(), told = lamp.hint(level);
-  dock.say(start.mode || piece || link.card || lamp.open || dock.menuOpen || (dock.sheetOpen && dock.kind !== 'answer') ? '' : (level === 'house' && start.told()) || (lamp.ears.peeking() ? told : level === 'house' && turn ? (told && 'Drag to turn. Tap Ask to change a room.') || 'Drag to turn. Tap a floor to open it.' : room && !picked && room.items.some(C.movable) ? (told && !matchMedia('(min-width: 1024px)').matches ? `Tap a piece, or tap Ask to change ${C.furnishable(room) ? 'the' : 'a'} room` : 'Tap a piece to move or swap it') : told));
+  dock.say(start.mode || piece || link.card || link.line || lamp.open || dock.menuOpen || (dock.sheetOpen && dock.kind !== 'answer') ? '' : (level === 'house' && start.told()) || (lamp.ears.peeking() ? told : level === 'house' && link.hint ? `${turn ? 'Drag to turn. ' : ''}Paste a sofa link to see if it fits.` : level === 'house' && turn ? (told && 'Drag to turn. Tap Ask to change a room.') || 'Drag to turn. Tap a floor to open it.' : room && !picked && room.items.some(C.movable) ? (told && !matchMedia('(min-width: 1024px)').matches ? `Tap a piece, or tap Ask to change ${C.furnishable(room) ? 'the' : 'a'} room` : 'Tap a piece to move or swap it') : told));
 }
 
 // ---------- what the controls do ----------
@@ -82,20 +85,20 @@ try {
   const slug = slugIn(location.search), shared = slug ? live.open(slug).then((h) => ({ h }), (e) => ({ e })) : null; if (slug) $('#wait').textContent = 'Opening the shared house';
   const found = Promise.race([live.locate(), new Promise((ok) => setTimeout(ok, 1500))]), offers = json('examples.json').then(link.examples, () => {});
   const [scan, sold, show, shapes, look, kit, arrange] = await Promise.all([json('sample-scan.json'), json('catalog.json'), json('showroom.json'), json('models/fixtures.json'), import('./theme.js'), import('./house.js'), import('./arrange.js')]);
-  catalog = C.loadCatalog(sold); const got = shared ? await shared : null; await found; if (!handed) link.open(); house = start.first(C.furnish(C.load(scan), show, catalog, q.get('floors') === 'all'), got?.h); start.counts(scan); theme = look.theme; draw(); // out of sight until the house is ready: the camera's first frame needs its sizes
+  catalog = C.loadCatalog(sold); const got = shared ? await shared : null; await found; if (!handed) link.begin(); house = start.first(C.furnish(C.load(scan), show, catalog, q.get('floors') === 'all'), got?.h); start.counts(scan); theme = look.theme; draw(); // out of sight until the house is ready: the camera's first frame needs its sizes
   try {
     const inset = () => (bare ? { left: 0, right: 0, top: 0, bottom: 0 } : dock.inset());
     const make = (house, canvas, labelLayer) => { // one house, one view, one canvas: start.js makes a second for an opened scan
     const v = kit.createHouseView({ canvas, labelLayer, theme, house, catalog, shapes, inset });
     v.onFocus = (f, starting) => { view = v; if (starting) { lamp.travel(f, true); v.arranger.leave(); draw(true); } else lamp.travel(f, false); }; v.onDraw = () => { if (v === view) { dock.place(); share.place(); link.place(); } }; v.onPick = (room, k) => (start.busy ? null : v.focus.level === 'house' ? v.focusFloor(k) : v.focusRoom(room.id));
-    v.arranger = arrange.createArranger({ view: v, house, catalog, look: theme.piece, draw, dock, set, money, esc, cue, worth, extra: () => live.products(), changed: (what, words) => { if (what === 'paste') return link.focus(); if (words) tell(words); if (what) link.changed(what); } }); Object.assign(v.arranger.ask, lamp.ears); return v; }, v = make(house, $('#c'), $('#tags'));
+    v.arranger = arrange.createArranger({ view: v, house, catalog, look: theme.piece, draw, dock, set, money, esc, cue, worth, extra: () => live.products(), changed: (what, words) => { if (what === 'paste') return link.open(); if (words) tell(words); if (what) link.changed(what); } }); Object.assign(v.arranger.ask, lamp.ears, { spent: () => lamp.ears.spent() || link.spent() }); return v; }, v = make(house, $('#c'), $('#tags'));
     // the opening plays on the first look only; ?open=1500 plays it anyway, that many milliseconds late, so a film can catch the dark house
     const first = once('sessionStorage', 'showroom-opened') || start.at !== 'sample';
     await v.start({ open: (first && !handed) || q.has('open'), wait: 200 + (Number(q.get('open')) || 0) }); view = v; clearTimeout(late); $('#wait').hidden = true; draw(); dock.arrive(); let landed; const down = handed ? new Promise((ok) => { landed = ok; }) : null; // the landing page's last frame has to lie exactly over our house: nothing may move it until that is gone
     if (handed) { const lift = () => { if (!v.resting()) return requestAnimationFrame(lift); handed.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in-out', fill: 'forwards' }).finished.finally(() => { handed.remove(); landed(); }); }; requestAnimationFrame(() => requestAnimationFrame(lift)); } // our own house is under it, in the same place
     start.stage(v, make); if (got && !got.h) tell(got.e ? 'The shared house can’t be reached right now. This is the sample house.' : 'No house was found behind this link. Part of it may be missing, so ask for it again. This is the sample house.', { ms: 0, ...(got.e ? { label: 'Try again', act: () => location.reload() } : {}) });
     if (brokenIn(location.search)) tell('This link is incomplete, so it opens no house. Ask for it again. This is the sample house.', { ms: 0 });
-    (window.requestIdleCallback || setTimeout)(async () => { await down; await offers; link.open(); if (live.there) draw(); if (await live.start()) draw(); }); // after the first picture: the house never waits for the server
+    (window.requestIdleCallback || setTimeout)(async () => { await down; await offers; link.begin(); if (live.there) draw(); if (await live.start()) { draw(); if (sent) link.arrive(sent, ours); } }); // after the first picture: the house never waits for the server
     if (view.focus.level === 'house' && !start.busy && once('localStorage', 'showroom-turned')) { turn = true; quiet(); $('#c').addEventListener('pointerdown', () => { turn = false; quiet(); }, { once: true }); }
   } catch (e) { console.warn(e); clearTimeout(late); view = null; start.failed(); plain('<p>This browser can’t draw the 3D house. The plan view still works.</p><a class="btn main" href="workbench.html">Open the plan view</a>'); }
 } catch (e) { console.warn(e); clearTimeout(late); start.failed(); plain('<p>The showroom didn’t load. Check the connection and reload.</p><button class="btn main" id="again">Reload</button>'); }
