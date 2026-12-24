@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "start": "node --env-file-if-exists=.env.local server.js",
-    "test": "node test/core.test.js && node test/models.test.mjs && node test/ask.test.js && node test/landing.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/sizes.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/page.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/links/score.test.mjs",
+    "test": "node test/core.test.js && node test/models.test.mjs && node test/ask.test.js && node test/landing.test.mjs && node test/public.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/sizes.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/page.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/links/score.test.mjs",
     "shots": "node tools/shoot.mjs --out /tmp/house-shots",
     "models": "node tools/make-models.mjs",
     "test:convex": "tsc -p convex/tsconfig.json && node tools/play-convex.mjs",

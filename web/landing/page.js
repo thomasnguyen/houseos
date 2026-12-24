@@ -57,8 +57,9 @@ let got = null; const fetchPack = async () => { // how much of it is in is drawn
 async function begin(force) {
   try {
     stage.classList.remove('plain', 'rest'); stage.classList.add('loading'); strip.classList.add('on'); pp.hidden = false; strip.classList.remove('flat'); say('Loading the house');
-    for (const f of ['house.js', 'landing/film.js', 'landing/light.js', 'theme.js', '/vendor/three/build/three.module.min.js', '/vendor/three/examples/jsm/loaders/GLTFLoader.js', '/vendor/three/examples/jsm/utils/BufferGeometryUtils.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.append(l); } // asked for together, not one after the other finds it
-    got = fetchPack(); loadTex(); await script('core.js'); const C = window.Core, json = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r.json(); };
+    const ours = (f) => import.meta.resolve(f[0] === '/' ? f : '../' + f); // the address the import map gives it, so that nothing is fetched twice or left from an older version
+    for (const f of ['house.js', 'landing/film.js', 'landing/light.js', 'theme.js', '/vendor/three/build/three.module.min.js', '/vendor/three/examples/jsm/loaders/GLTFLoader.js', '/vendor/three/examples/jsm/utils/BufferGeometryUtils.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = ours(f); document.head.append(l); } // asked for together, not one after the other finds it
+    got = fetchPack(); loadTex(); await script(ours('core.js')); const C = window.Core, json = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r.json(); };
     const [scan, sold, show, shapes, look, house, reel] = await Promise.all([json('sample-scan.json'), json('catalog.json'), json('showroom.json'), json('models/fixtures.json'), import('../theme.js'), import('../house.js'), import('./film.js')]);
     kit = reel; THREE = house.THREE; const catalog = C.loadCatalog(sold), home = C.furnish(C.load(scan), show, catalog, false), names = await pack(THREE).catch(() => false); got = null;
     try { await make(home, catalog, shapes, look.theme, house, force); } finally { THREE.Cache.enabled = false; THREE.Cache.clear(); }
