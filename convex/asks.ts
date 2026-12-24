@@ -1,8 +1,9 @@
 // "Ask": say what you'd like, and get changes that are already checked. The model only proposes; ask.js and core.js, the same code the rest of
-// the app runs, throw out what doesn't fit, costs too much or isn't in the catalog. The model call itself is in hedra.ts.
-import { env, internalMutation, internalQuery, mutation, query } from './_generated/server';
+// the app runs, throw out what doesn't fit, costs too much or isn't in the catalog. The model call itself is in model.ts.
+import { internalMutation, internalQuery, mutation, query } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
+import { hasModel } from './model';
 import { CATALOG, Core, toRoom } from './core';
 import { GONE, houseBySlug, isVisitor, no, roomIn, roomsIn } from './utils/access';
 import { spend } from './utils/limits';
@@ -18,10 +19,10 @@ export const start = mutation({
     if (!isVisitor(args.visitor) || !request) return no('bad', 'Type what you would like to change.');
     if (request.length > 600) return no('bad', 'That’s a long one. Keep it under 600 characters.');
     if (!(await roomIn(ctx, house, args.roomId))) return no('missing', 'That room isn’t in this house.');
-    if (!env.HEDRA_API_KEY) return no('off', 'Ask is off: no Hedra key is set.');
+    if (!hasModel()) return no('off', 'Ask is off: no AI is set up.');
     const full = await spend(ctx, 'ask', house._id); if (full) return full;
     const askId = await ctx.db.insert('asks', { houseId: house._id, roomId: args.roomId, request, selected: args.selected?.slice(0, 80) ?? null, startedAt: Date.now(), status: 'thinking' });
-    await ctx.scheduler.runAfter(0, internal.hedra.think, { askId });
+    await ctx.scheduler.runAfter(0, internal.model.think, { askId });
     await ctx.scheduler.runAfter(GIVE_UP, internal.asks.finish, { askId, message: 'The AI took too long to answer. Try again.' }); // does nothing if an answer came
     return { ok: true as const, askId };
   },
@@ -36,7 +37,7 @@ export const get = query({
   },
 });
 
-// What hedra.ts needs to know. The house's own linked pieces come first in the catalog. One with no price in US dollars can't be held to a
+// What model.ts needs to know. The house's own linked pieces come first in the catalog. One with no price in US dollars can't be held to a
 // limit, so when the request names an amount it stays out; otherwise it is marked, and costs next to nothing only because core.js wants a price.
 export const material = internalQuery({
   args: { askId: v.id('asks') },

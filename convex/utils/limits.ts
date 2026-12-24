@@ -10,7 +10,7 @@ const limiter = new RateLimiter(components.rateLimiter, {
   save: { kind: 'token bucket', rate: 120, period: MINUTE }, beat: { kind: 'token bucket', rate: 600, period: MINUTE },
   linkHour: { kind: 'token bucket', rate: 40, period: HOUR }, askHour: { kind: 'token bucket', rate: 80, period: HOUR }, voiceHour: { kind: 'token bucket', rate: 40, period: HOUR }, // whole site
   link: { kind: 'token bucket', rate: 12, period: HOUR }, linkSite: { kind: 'fixed window', rate: 200, period: DAY }, // Firecrawl
-  ask: { kind: 'token bucket', rate: 20, period: HOUR }, askSite: { kind: 'fixed window', rate: 400, period: DAY }, // Hedra
+  ask: { kind: 'token bucket', rate: 20, period: HOUR }, askSite: { kind: 'fixed window', rate: 400, period: DAY }, // the model behind Ask
   voice: { kind: 'token bucket', rate: 20, period: HOUR }, voiceSite: { kind: 'fixed window', rate: 200, period: DAY }, // AssemblyAI
 });
 const wait = (ms = 0) => (ms > 90 * MINUTE ? 'tomorrow' : ms > 90_000 ? `in ${Math.ceil(ms / MINUTE)} minutes` : 'in a minute');
