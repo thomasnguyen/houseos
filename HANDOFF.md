@@ -202,7 +202,9 @@ the answers, the times, which model spoke, and whether one undo put the room bac
 - **The line holds more than it shows:** it fades where there is more and an arrow goes there. Wheel, drag and the arrow keys do too; from the list of rooms ↑ goes to the rooms, and Tab goes through them to Send. The field's description says so to a screen reader.
 - **A request that names no room is sent, not asked about.** `defaultRoom(house, floor)` in `core.js` chooses: the living room, else the largest room a makeover can change; of the floor in view if it has one. The line says "In the living room" and has
   "Another room", which opens "Which room?" with the rooms; Send works all the while. The choice lasts until the words are cleared or the line is closed. Several rooms named: the first is changed, and the line says to ask again for the next, as before.
-  A room makeovers skip, or one the house lacks, still stops the request and says so.
+  A room makeovers skip, or one the house lacks, still stops the request when the words name it, and the line says so. Standing in one is no obstacle: the request goes to the living room, or the largest. The room's name on the line is a button too: it opens the other rooms, also from inside a room.
+- **Spoken words are sent by themselves** 1.2 s after AssemblyAI says the sentence is over, 3.5 s when it ends in a comma or a word like "and". New words start the wait again. Hold, typing, Escape, the microphone or leaving the page stop it; pressing the microphone while it still listens sends at once. An um, silence, the minute's end and a lost connection send nothing.
+- **While it waits** one hand from the lamp rests on each piece that went with the request, then in the middle of the room (`scout` in `web/hands.js`). It shows what was sent, not how far the answer is.
 - **✕ or Escape on the answer card** puts the answer on the line by the lamp, with What changed, Show before and Undo all, at every width. The next Escape closes the line, the one after leaves the room.
 - **Under 1024 px** the hint over the chips names the lamp from the first visit until it is used, at every level.
 - **"Not keeping changes"** shows only where the browser blocks storage. Arrangements are lost on a reload in every browser, as before (`docs/FAKED.md`).
@@ -504,7 +506,7 @@ behind the line, its rows out of reach (seen at 1024, 844, 768 and 390 wide); no
 
 Send `{room, request, selected, budget, house, catalog}`. `room` is a room from the house file, `selected` an item id or null, `budget` the most the
 room's new pieces may cost (or null). `house` (other rooms' names, as text) and `catalog` (only if the person opened their own) are optional. An amount in the sentence,
-like "under $1,500", also caps what that request buys. The server stops at 75 seconds; most answers take 2 to 30.
+like "under $1,500", also caps what that request buys. The server stops at 75 seconds; five live answers on 24 December took 6 to 37.
 
 ```
 { status: 'done' | 'partly' | 'none',      // partly: something was refused. none: the room is as it was
@@ -530,7 +532,7 @@ like "under $1,500", also caps what that request buys. The server stops at 75 se
 
 **What a page that asks must handle** (the showroom does)
 
-- **Waits of up to 75 seconds.** Most answers in the trial took 2 to 30. After 37.5 seconds, or when gpt-oss-120b is busy or answers with an error, Llama 4 Scout takes over; not when the proxy
+- **Waits of up to 75 seconds.** Most answers in the trial took 2 to 30, and one of five on 24 December took 36.7. After 37.5 seconds, or when gpt-oss-120b is busy or answers with an error, Llama 4 Scout takes over; not when the proxy
   can't be reached or refuses the key. It follows requests less well, and the response doesn't say which one answered.
 - **Show `refused` as well as `reply`.** `reply` gives at most the first reason. Everything turned down is only in `refused`, even when `status` is `partly` and the room did change.
 - **Say "the AI", not "Claude".** The proxy's model isn't Claude, and the page's words were changed on 22 December. `/api/health` says who answers, in `ai`.
