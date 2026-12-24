@@ -5,7 +5,7 @@ Paste a shop's link: how often does the app read the right size? Twenty links, c
 Link set `test/links/links.json`, SHA-256 `3b7fe6607a7b33213900c638d309ac8410da0b028a92b863c8c3f5129e106f68`, written 23 December 2026, 17:06:19 PST.
 No link has been swapped since. The test refuses to run if the file changes. The time is this computer's clock; nothing outside vouches for it.
 
-A second set of eight links, other shops and other kinds of furniture, was read on 24 December 2026: 5 right, 1 wrong, 1 failed, 1 unchecked. It has its own page, `docs/fresh-links.md`, and is not mixed into the figures below.
+A second set of eight links, other shops and other kinds of furniture, was read on 24 December 2026: 5 right, 1 wrong, 1 failed, 1 unchecked. An agent checked the pages before the run, and the builder compared six of the answers with them after it. It has its own page, `docs/fresh-links.md`, and is not mixed into the figures below.
 
 ## Results
 **Held-out links, checked by hand: of 8, 5 read right, 2 asked for the size, 0 failed, 1 wrong.** An agent made this check on 23 December 2026, not a person: it compared the app's answers with each page's text. How, and what was wrong, is below the tables.

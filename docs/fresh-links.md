@@ -4,7 +4,7 @@
 
 Run once, live through Firecrawl, on a local Convex with the code of commit `1659fb9`. Eight links chosen beforehand, eight page reads, 67 on the project's ledger in all. The full answers are in `test/links/fresh-results/fresh-1.json`.
 
-**By our rule: 5 right, 1 wrong, 1 failed, 1 answered but unchecked.** An agent checked the pages, not a person.
+**By our rule: 5 right, 1 wrong, 1 failed, 1 answered but unchecked.** An agent checked the pages before the run. The builder compared the answers with them after it.
 
 | Link | Shop | By our rule | Size | Price |
 |---|---|---|---|---|
@@ -18,6 +18,7 @@ Run once, live through Firecrawl, on a local Convex with the code of commit `165
 | `fresh-cb2-sofa` | CB2 | unchecked | not checked | not checked: the app read it, but the shop blocked our own check |
 
 - **Sizes:** right on all 6 pages we could check independently. **Prices:** of those 6, 4 right, 1 not read, 1 wrong.
+- **A person's check, 24 December 2026, after the run.** The builder of the app, not an independent tester, compared the six products we could check with the shops' own pages or dated screenshots of them, with the app's answers in view. They reported that every size and every price the app gave matched the page. That doesn't change the count: Burrow's price was left blank by the app, and West Elm's $1,998 is on the page, but for a set of two. Target and CB2 stay unchecked by a person.
 - **The tool's own output says "6 read right".** It compares numbers and can't tell a set from one chair. Before the run we had written down that this answer counts as a fault (below), so it does. Don't quote the tool's line alone.
 - This is a small set, separate from the older one, where 5 of 8 were right (`docs/links.md`). The two don't add up to one figure.
 
