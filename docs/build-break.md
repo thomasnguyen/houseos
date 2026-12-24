@@ -51,7 +51,7 @@ A house's link is `/?house=<slug>`. The slug is random (128 bits or more). Whoev
 | `asks.get` | query | `{ slug, askId }` → `{ status: 'thinking' or 'ready' or 'failed', message?, answer? }`; `answer` has the shape `/api/ask` returns today |
 | `voice.token` | action | `{ slug, visitor }` → `{ ok, token, url, sampleRate, expiresIn, seconds }`: open `url + '&token=' + encodeURIComponent(token)` as a WebSocket within `expiresIn` seconds, send 16-bit mono PCM; the session ends by itself after `seconds`. Send `{"type":"Terminate"}` to stop |
 
-A product: `{ sku: 'link-<id>', name, type, price or null, currency, w, d, h, color, url, shop, sizeFrom: 'page' or 'you', readAt }` (`readAt`: when the page was read, in milliseconds). `type` is one of the catalog's types.
+A product: `{ sku: 'link-<id>', name, type, price or null, currency, w, d, h, color, url, shop, sizeFrom: 'page' or 'you', readAt, saved }` (`readAt`: when the page was read, in milliseconds; `saved: true` marks the saved reading of an example link). `type` is one of the catalog's types.
 Only US dollars count towards a budget; other currencies are shown and not summed.
 
 Details settled while building `convex/`:

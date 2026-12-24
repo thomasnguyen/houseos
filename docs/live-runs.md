@@ -54,8 +54,9 @@ Each house has its own limit, and the whole site has two, one for the hour and o
 - New houses: 20 at once, then 2 a minute, for the whole site.
 - **A determined abuser can still use up an hour's allowance**, with four new houses, and the day's in about five hours. Links, Ask or speaking are then off for everyone until it fills up. Nobody signs in, so we can't tell
   one person from another. The money is capped; being open to all isn't guaranteed.
-- A page read in the last 24 hours is given again without a new read. That costs nothing and still works when a limit is reached. The three example links never need a read until 15 January 2027, not even on a new
-  deployment without a key: their dated readings are in `convex/utils/examples.ts`.
+- A page read in the last 24 hours is given again without a new read. That costs nothing and still works when a limit is reached. The three example links are read
+  once a day at most for the whole site, outside the visitors' limits, so they cost three reads a day at the most. Without a key, or when that reading fails, they show
+  a saved one, marked as saved (`convex/utils/examples.ts`). **This way of reading them has not run on the live site yet:** it is tested on a local Convex with a stand-in for Firecrawl.
 - **What a page read costs: 5 Firecrawl credits**, 1 for the page and 4 because a model also answers questions about it (is this one piece of furniture, what kind, what colour) (https://docs.firecrawl.dev/billing, read on 23 December 2026). Firecrawl's own count on our reads also said 5,
   also when it answered from its own copy. A page the shop blocks costs nothing. So 57 reads came to at most 285 credits.
 
