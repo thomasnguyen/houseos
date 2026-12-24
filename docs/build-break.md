@@ -1,0 +1,66 @@
+# HouseOS for Build Break: what we are building
+
+Entry for https://buildbreak.sh, Week 2, closes Sunday 27 December 2026, 11:59 PM PT.
+Pitch: **Paste a sofa link. See if it fits your house.**
+
+Stack, chosen by the owner on 23 December: Convex, Firecrawl, Hedra, Sentry, AssemblyAI. Nothing else.
+
+| Partner | Job in the app |
+|---|---|
+| Convex | Saves a house, syncs it live between people on the same link, runs every server job, checks fit on the server |
+| Firecrawl | Reads name, price and size from a furniture shop's page |
+| Hedra | The language model behind "Ask" (`https://api.hedra.com/v3/chat/completions`, OpenAI format, default model `glm-5.3`) |
+| AssemblyAI | Speaking to "Ask": streaming speech to text. The words land in the same box you can type in |
+| Sentry | Errors from browsers, cleaned first |
+
+Priority if time runs short: Convex, Firecrawl, Hedra, Sentry, AssemblyAI.
+
+## Rules
+- `web/core.js` decides what fits, in the browser and in Convex (import it, never copy it). AI and scraped data are untrusted.
+- Honest: never invent a size, a price or a result. A size we could not read is asked for. A real shop's piece is drawn as our nearest model
+  stretched to its real size, and the page says so. Update `docs/FAKED.md`.
+- No key: that feature says it is off and the rest works. No partner keys exist on this Mac yet. Tests use a local stand-in server, chosen
+  by a base-URL environment variable, and nothing may call that a live result.
+- Without Convex, the app works as it does today. `npm test` keeps passing.
+- Keys live only in Convex environment variables. Never in the repo, a log, a reply or a browser.
+- Plain JavaScript in `web/`, no framework. `tools/vendor.mjs` bundles the Convex browser client and Sentry into `web/vendor/live.js`
+  (esbuild, which convex brings). TypeScript in `convex/`.
+- Files in `convex/` stay small and start with a comment on what they do.
+- Local only: a local/anonymous Convex deployment. No cloud project, no deploy, push, publish, purchase or commit.
+
+## The contract between `convex/` and `web/`
+A house's link is `/?house=<slug>`. The slug is random (128 bits or more). Whoever has the link can edit; the page says so. No accounts.
+`visitor` is a random id kept in the browser. Expected failures are returned as `{ ok: false, kind, message }`, not thrown.
+
+| Function | Type | Arguments → result |
+|---|---|---|
+| `status.get` | query | `{}` → `{ firecrawl, hedra, assemblyai: booleans, sentryDsn: string or null }` |
+| `houses.create` | mutation | `{ house, visitor }` (a Core house) → `{ ok, slug }` |
+| `houses.get` | query | `{ slug }` → `null` or `{ name, house, versions: { [roomId]: number } }`, `house` put together from its rooms |
+| `rooms.save` | mutation | `{ slug, roomId, items, fittings, wall?, floor?, baseVersion, visitor }` → `{ ok, version }`; or `kind: 'stale'` (someone else changed it), `kind: 'fit'` (core.js refused it) |
+| `presence.beat` | mutation | `{ slug, visitor, roomId?, pieceId? }`, about every 10 s and when either changes → `{ ok, visitor: your own public id }`, so the page can leave itself out of the list |
+| `presence.list` | query | `{ slug }` → `[{ visitor: public id that is not the secret one, name, colour, roomId, pieceId }]`; stale people are removed by a scheduled job |
+| `products.read` | mutation | `{ slug, url, type?, visitor }` → `{ ok, productId }`; schedules the Firecrawl action; the same link is reused for a day |
+| `products.get` | query | `{ slug, productId }` → `{ status: 'reading' or 'ready' or 'needs_size' or 'failed', message?, product? }` |
+| `products.setSize` | mutation | `{ slug, productId, type, w, d, h, visitor }` metres, typed by the person and marked as such |
+| `products.list` | query | `{ slug }` → this house's ready products |
+| `products.fit` | query | `{ slug, productId, roomId, pieceId }` → `{ fits, reason }` from core.js, for the piece it would replace |
+| `asks.start` | mutation | `{ slug, roomId, request, selected?, visitor }` → `{ ok, askId }`; schedules the Hedra action, which reuses `ask.js` |
+| `asks.get` | query | `{ slug, askId }` → `{ status: 'thinking' or 'ready' or 'failed', message?, answer? }`; `answer` has the shape `/api/ask` returns today |
+| `voice.token` | action | `{ slug, visitor }` → `{ ok, token, url, sampleRate, expiresIn, seconds }`: open `url + '&token=' + encodeURIComponent(token)` as a WebSocket within `expiresIn` seconds, send 16-bit mono PCM; the session ends by itself after `seconds`. Send `{"type":"Terminate"}` to stop |
+
+A product: `{ sku: 'link-<id>', name, type, price or null, currency, w, d, h, color, url, shop, sizeFrom: 'page' or 'you' }`. `type` is one of the catalog's types.
+Only US dollars count towards a budget; other currencies are shown and not summed.
+
+Details settled while building `convex/`:
+- `rooms.save` takes `wall` and `floor` too, because an answer from Ask can change them. Left out means unchanged.
+- `rooms.save` accepts a layout that core.js passes against the stored room, or against the room as the house was first saved. The second lets undo
+  bring back a scan whose pieces overlapped from the start.
+- `rooms.save` sets the type, size and price of a piece with a `sku` from the catalog or the linked product. An unknown sku is refused (`kind: 'bad'`).
+  A linked piece not priced in US dollars has `price: 0` in a room, so no sum counts it.
+- `products.get` with `needs_size` returns `product` too, with `null` for what the page did not say (`type`, `w`, `d`, `h`), to fill the form in.
+- `products.setSize` also corrects a ready product, as long as it stands in no room.
+- Other values of `kind`: `off` (no key), `busy` (rate limit), `missing` (no such house, room or product), `bad` (input refused). `message` can be shown as it is.
+- `/api/health` on the Convex site answers `{ claude: false, ai: null, backup: false, convex: <deployment url> }`, for a page served from there.
+
+Rate limits per house and for the whole site guard everything that costs money. Inputs have size limits.

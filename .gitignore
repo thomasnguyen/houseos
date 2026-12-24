@@ -1,5 +1,7 @@
 .env
 .env.*
+!.env.example
+.convex/
 node_modules/
 ios/*.xcodeproj/
 .DS_Store

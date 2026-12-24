@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "strict": true, "noEmit": true, "allowJs": false, "skipLibCheck": true, "isolatedModules": true, "resolveJsonModule": true, "allowSyntheticDefaultImports": true, "forceConsistentCasingInFileNames": true,
+    "target": "ESNext", "lib": ["ES2023", "dom"], "module": "ESNext", "moduleResolution": "Bundler", "types": ["node"], "allowImportingTsExtensions": true
+  },
+  "include": ["./**/*"],
+  "exclude": ["./_generated"]
+}
