@@ -226,7 +226,9 @@ export function readPrice(text: string, url: string, code?: string | null): { pr
   }
   if (!currency) currency = s.includes('£') ? 'GBP' : s.includes('€') ? 'EUR' : s.includes('₹') ? 'INR' : /\bkr\b/i.test(s) && given && /SEK|NOK|DKK/.test(given) ? given : s.includes('¥') && (given === 'JPY' || /^https?:\/\/[^/]+\.jp(\/|$)/i.test(url)) ? 'JPY' : null;
   if (!currency || (given && !said && !currency.endsWith('D') && currency !== given)) return none;
-  const amounts = [...s.matchAll(/(?<![\d.,])(\d{1,3}(?:[ ,.']\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d]|\s?%)/g)].map((m) => ({ v: toNumber(m[1], true), at: m.index }));
+  const amounts = [...s.matchAll(/(?<![\d.,])(\d{1,3}(?:[ ,.']\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d]|\s?%)/g)].map((m) => ({ v: toNumber(m[1], true), at: m.index, end: m.index + m[0].length }));
+  // A sale or current price can itself be a range. Do not pick its first endpoint as the price of this piece.
+  if (amounts.some((a, i) => i > 0 && /^\s*(?:-|–|—|to)\s*(?:(?:US|CA|AU|NZ|HK|MX|S)?\s?[$£€¥₹]|(?:USD|CAD|AUD|NZD|GBP|EUR)\s*)?\s*$/i.test(s.slice(amounts[i - 1].end, a.at)))) return none;
   const now = /\b(?:now|sale(?: price)?|current(?: price)?)\b\D{0,12}(?=\d)/i.exec(s), pick = now && amounts.find((a) => a.at === now.index + now[0].length);
   const price = pick ? pick.v : new Set(amounts.map((a) => a.v)).size === 1 ? amounts[0].v : null;
   return price != null && price > 0 && price < 1e6 ? { price: Math.round(price * 100) / 100, currency } : none;

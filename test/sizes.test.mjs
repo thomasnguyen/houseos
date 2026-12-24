@@ -63,6 +63,7 @@ const price = (text, want, currency, url = 'https://shop.com/p', code) => assert
 price('$1,299.00', 1299, 'USD'); price('USD 1299.5', 1299.5, 'USD'); price('Sale $999 Regular $1,299', 999, 'USD'); price('Now $649.99 Was $799.99', 649.99, 'USD'); price('$999 (20% off)', 999, 'USD'); price('US$ 1,299', 1299, 'USD', 'https://shop.ca/p');
 price('1.299,00 €', 1299, 'EUR'); price('€1 299', 1299, 'EUR'); price('£899', 899, 'GBP'); price('CA$1,299', 1299, 'CAD'); price('$899', 899, 'CAD', 'https://www.shop.com/ca/en/p/1'); price('$899', 899, 'AUD', 'https://shop.com.au/p'); price('$899', 899, 'CAD', 'https://shop.com/p', 'CAD'); price('1 299 kr', 1299, 'SEK', 'https://shop.se/p', 'SEK');
 for (const t of ['$1,299.00 $1,599.00', 'from $899', '$49/mo', '899', '$0', 'Call us', '', '$999 - $1,499', '99999999 USD']) price(t, null, null);
+for (const t of ['Sale $999 - $1,499', 'Now $999–$1,499', 'Sale $999 to $1,499', 'Current price USD 999 — USD 1499', 'Sale $999-1499']) price(t, null, null);
 
 // "$" and "¥" are many countries' money. When the page or its address points to one we don't know, there is no price
 price('$899', 899, 'USD', 'https://shop.co/p'); price('$899', 899, 'MXN', 'https://shop.com/es-mx/a'); price('¥9,900', 9900, 'JPY', 'https://shop.co.jp/a'); price('CA$899', 899, 'CAD', 'https://shop.com/p', 'USD');
