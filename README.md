@@ -8,15 +8,15 @@
 
 Shops tell you a sofa is 228 cm wide. They can't tell you it blocks your kitchen door. HouseOS puts the piece in a 3D house at its real size, says yes or no, and shows you what is in the way.
 
-**Live app:** not deployed yet · [The film, 59 seconds, no sound needed](docs/demo.mp4) · [Build log](hackathon.md) · [What is faked](docs/FAKED.md) · [The link test](docs/links.md)
+**Live app:** [determined-okapi-225.convex.site](https://determined-okapi-225.convex.site/?showroom) · [The film, 59 seconds, no sound needed](docs/demo.mp4) · [Build log](hackathon.md) · [What is faked](docs/FAKED.md) · [The link test](docs/links.md)
 
 Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://www.convex.dev), [Firecrawl](https://firecrawl.dev), [AssemblyAI](https://www.assemblyai.com), [Sentry](https://sentry.io) and [Hedra](https://www.hedra.com).
 
 ## Where it stands
 
-On 23 December 2026:
+On 24 December 2026:
 
-- The app runs on one computer, against a local Convex. It is not deployed yet.
+- **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house. It has not been tried on a real phone.
 - **Firecrawl has read real shop pages.** On 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. [The test, and its limits](#the-test-of-real-links).
 - **AssemblyAI has turned one spoken test phrase into words.** A Mac's voice said it, not a person at a microphone.
 - **Sentry has accepted one error report.**
@@ -38,7 +38,7 @@ Your own house works too. Open a scan file from "Your own scan". The house build
 
 | Partner | Its job here | State | Where to look |
 | --- | --- | --- | --- |
-| Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Two components: the rate limiter, and static hosting to serve the site | Runs on a local Convex. Not deployed | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
+| Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Two components: the rate limiter, and static hosting to serve the site | Live, 24 December 2026 | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
 | Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
 | AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one phrase: "Make the walls green." | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
 | Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house link, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is now switched off, and no report has been sent since | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |

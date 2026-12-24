@@ -1,6 +1,6 @@
 # Three summaries for the submit form
 
-Each is at most 280 characters, spaces included. The count is in brackets. What they say has been seen working on one computer, with real shop pages and a local Convex. **The app is not deployed yet: check the same things on the live site before you use one.**
+Each is at most 280 characters, spaces included. The count is in brackets. What they say has been seen working on the live site, with real shop pages, on 24 December 2026.
 
 **1. The plain one**
 

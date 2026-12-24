@@ -15,14 +15,14 @@ npx convex env set FIRECRAWL_API_KEY     # or HEDRA_API_KEY, ASSEMBLYAI_API_KEY,
 ```
 
 ## The partners
-As of 23 December 2026. The tests use stand-ins on this computer, and a stand-in's answer is never a result.
+As of 24 December 2026. The tests use stand-ins on this computer, and a stand-in's answer is never a result.
 
 | Partner | State | The one command that proves it | What it costs |
 |---|---|---|---|
-| Convex | runs, on this computer only. Not yet in the cloud | `npm run test:convex` | nothing |
+| Convex | **live, 24 December 2026,** at https://determined-okapi-225.convex.site. A script in Chrome used the three examples, one fresh IKEA link (right: 224.2 × 92.1 × 92.1 cm, $899) and two windows in one house | `npm run test:convex` | nothing |
 | Firecrawl | **live, 23 December 2026.** The probe's IKEA sofa came back as on its page: 207 × 85.1 × 94 cm, $799. Twenty shop links after that, one of them with a wrong size: `docs/links.md` | `node tools/probe-partners.mjs firecrawl` | 1 page read: 5 credits |
 | Hedra | wired, not yet run against the live service: no key | `node tools/probe-partners.mjs hedra` | 1 question, 1 to 3 model calls |
-| AssemblyAI | **live, 23 December 2026.** A Mac's voice said "make the walls green", and "Make the walls green." came back. No real microphone or person yet | `node tools/probe-partners.mjs assemblyai` | 1 session of a few seconds |
+| AssemblyAI | **live, 23 December 2026.** A Mac's voice said "make the walls green", and "Make the walls green." came back; the same again through the live site's backend on 24 December. No real microphone or person yet | `node tools/probe-partners.mjs assemblyai` | 1 session of a few seconds |
 | Sentry | **live, 23 December 2026, with one fault, since fixed in the code.** It accepted one report, without the house's link in it. But that report asked Sentry to note the visitor's internet address. The repair has not been sent live: see below | `node tools/probe-partners.mjs sentry` (needs `npm start` too) | 1 event |
 
 **The four probes spend money.** Each says what it will do and waits for you to type `spend`. Without a key it stops before asking anybody. The cap is 5 probes per
@@ -58,3 +58,10 @@ Each house has its own limit, and the whole site has two, one for the hour and o
   also when it answered from its own copy. A page the shop blocks costs nothing. So 57 reads came to at most 285 credits.
 
 `npm run test:convex` uses the house's and the hour's limits up and checks that the refused calls send no request to a partner. It does not run into the day's limits.
+
+## Putting a new version online
+The live project is `houseos` on Convex. `.env.local` here points at the local one, so publish from a separate copy that is linked to the cloud project:
+
+    npx convex deploy
+    node tools/make-public.mjs <new folder> https://determined-okapi-225.convex.site --convex https://determined-okapi-225.convex.cloud
+    npx @convex-dev/static-hosting upload --dist <new folder> --prod --no-spa
