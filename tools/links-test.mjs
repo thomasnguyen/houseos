@@ -19,7 +19,7 @@ import { createInterface } from 'node:readline/promises';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))), at = (...p) => path.join(ROOT, ...p), json = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const LINKS = at('test/links/links.json'), TRUTH = at('test/links/truth.json'), RESULTS = at('test/links/results'), DOC = at('docs/links.md');
 const FRESH_LINKS = at('test/links/fresh.json'), FRESH_TRUTH = at('test/links/fresh-truth.json'), FRESH_RESULTS = at('test/links/fresh-results'), FRESH_DOC = at('docs/fresh-links.md');
-export const CAP = 60, FRESH_CAP = 10, FRESH_TOTAL_CAP = 69, SETS = ['development', 'held-out'], LEDGER = '/tmp/bb-night/spend.json';
+export const CAP = 60, FRESH_CAP = 10, FRESH_TOTAL_CAP = 69, FRESH_MIN_CHECKED = 6, SETS = ['development', 'held-out'], LEDGER = '/tmp/bb-night/spend.json';
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // ---------- the score ----------
@@ -46,6 +46,7 @@ export function score(got, truth) {
 }
 // Evidence is filled in by a person or agent independently of the app's result.
 export const validFreshTruth = (t) => t && ((t.truth === 'unknown' && typeof t.reason === 'string' && !!t.reason.trim()) || (t.truth === 'read' && typeof t.source === 'string' && !!t.source.trim() && typeof t.checkedAt === 'string' && Number.isFinite(Date.parse(t.checkedAt)) && Array.isArray(t.nameMust) && t.nameMust.length > 0 && t.nameMust.every((n) => typeof n === 'string' && n.length > 0 && n === n.toLowerCase()) && ['width', 'depth', 'height', 'price'].every((k) => t[k] === null || (typeof t[k] === 'number' && Number.isFinite(t[k]) && t[k] > 0)) && (t.price === null || typeof t.currency === 'string')));
+export const freshTruthReady = (links, file) => file?.reviewed === true && links.every((l) => validFreshTruth(file.links?.[l.id])) && links.filter((l) => file.links[l.id].truth === 'read').length >= FRESH_MIN_CHECKED;
 export const tally = (rows) => Object.fromEntries(['right', 'asked', 'failed', 'wrong', 'unchecked'].map((s) => [s, rows.filter((r) => r.score === s).length]));
 export const headline = (rows) => { const t = tally(rows); return `Of ${rows.length} links chosen beforehand, ${t.right} read right, ${t.asked} asked for the size, ${t.failed} failed, ${t.wrong} wrong${t.unchecked ? `, ${t.unchecked} answered but could not be checked` : ''}.`; };
 
@@ -139,7 +140,7 @@ async function live(set, url) {
 async function liveFresh(url, totalCap) {
   const { links } = json(FRESH_LINKS), truthFile = json(FRESH_TRUTH), truth = truthFile.links, hash = hashOf(FRESH_LINKS);
   if (!readFileSync(FRESH_DOC, 'utf8').includes(hash) || links.length !== 8 || links.some((l) => l.set !== 'fresh')) throw new Error('The fresh list is not the frozen list. Nothing was asked for.');
-  if (truthFile.reviewed !== true || links.some((l) => !validFreshTruth(truth?.[l.id]))) throw new Error('Check the pages independently and complete the fresh truth file before marking it reviewed.');
+  if (!freshTruthReady(links, truthFile)) throw new Error(`Check at least ${FRESH_MIN_CHECKED} pages independently and complete the fresh truth file before a live run.`);
   if (!existsSync(LEDGER)) throw new Error('The original ledger is missing. Nothing was asked for.');
   const f = json(LEDGER).firecrawl;
   if (!f || !Number.isInteger(f.reads) || f.reads < 0 || !Array.isArray(f.log) || (f.freshReads != null && (!Number.isInteger(f.freshReads) || f.freshReads < 0))) throw new Error('The original ledger is invalid. Nothing was asked for.');

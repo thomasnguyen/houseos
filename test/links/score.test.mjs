@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { CAP, FRESH_CAP, FRESH_TOTAL_CAP, hashOf, headline, intoDoc, nextRun, report, score, table, takeRead, tally, validFreshTruth } from '../../tools/links-test.mjs';
+import { CAP, FRESH_CAP, FRESH_TOTAL_CAP, freshTruthReady, hashOf, headline, intoDoc, nextRun, report, score, table, takeRead, tally, validFreshTruth } from '../../tools/links-test.mjs';
 
 const T = { truth: 'read', nameMust: ['kivik'], price: 1299, currency: 'USD', width: 2.27, depth: 0.95, height: 0.83 }, P = { name: 'KIVIK sofa', w: 2.27, d: 0.95, h: 0.83, price: 1299, currency: 'USD' };
 const ready = (o) => ({ status: 'ready', product: { ...P, ...o } }), ask = (o) => ({ status: 'needs_size', message: 'How deep?', product: { ...P, d: null, ...o } }), is = (got, truth, s) => assert.equal(score(got, truth).score, s, JSON.stringify(got));
@@ -13,6 +13,7 @@ is(ready({}), { ...T, height: null }, 'wrong'); is(ask({}), T, 'asked'); is(ask(
 is({ status: 'failed', message: 'No.' }, T, 'failed'); is({ status: 'reading' }, T, 'failed'); is(null, T, 'failed');
 const U = { truth: 'unknown' }; is(ready({}), U, 'unchecked'); is(ask({}), U, 'asked'); is({ status: 'failed' }, U, 'failed');
 { const known = { ...T, source: 'Product page', checkedAt: '2026-12-24T18:00:00Z' }; assert(validFreshTruth(known)); assert(!validFreshTruth({ ...known, source: '' })); assert(!validFreshTruth({ ...known, checkedAt: 'no' })); assert(!validFreshTruth({ ...known, nameMust: ['KIVIK'] })); assert(validFreshTruth({ truth: 'unknown', reason: 'Page blocked' })); assert(!validFreshTruth({ truth: 'unknown' })); }
+{ const links = Array.from({ length: 8 }, (_, i) => ({ id: String(i) })), known = { ...T, source: 'Product page', checkedAt: '2026-12-24T18:00:00Z' }, file = { reviewed: true, links: Object.fromEntries(links.map((l, i) => [l.id, i < 4 ? known : { truth: 'unknown', reason: 'Not checked' }])) }; assert(!freshTruthReady(links, file)); file.links['4'] = known; file.links['5'] = known; assert(freshTruthReady(links, file)); file.reviewed = false; assert(!freshTruthReady(links, file)); }
 
 const rows = ['right', 'asked', 'failed', 'unchecked'].map((s, i) => ({ id: 'l' + i, shop: 'S|x', url: 'https://s.com/', score: s, why: '', got: s === 'failed' ? null : ready({}) }));
 assert.deepEqual(tally(rows), { right: 1, asked: 1, failed: 1, wrong: 0, unchecked: 1 }); assert.equal(headline(rows), 'Of 4 links chosen beforehand, 1 read right, 1 asked for the size, 1 failed, 0 wrong, 1 answered but could not be checked.');
