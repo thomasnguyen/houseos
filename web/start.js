@@ -4,7 +4,7 @@
 const C = window.Core, $ = (s) => document.querySelector(s), body = document.body;
 const SAVED = 'room-makeover-v2', SEEN = 'house-in-view'; // the workbench's own saved state holds the opened scan, so both pages have one house
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).has('still'), short = (s) => (s.length > 16 ? s.slice(0, 16).trimEnd() + '…' : s), tick = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const GLIDE = 'cubic-bezier(0.16, 1, 0.3, 1)', store = (f) => { try { return f(); } catch { return undefined; } }, NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const GLIDE = 'cubic-bezier(0.16, 1, 0.3, 1)', store = (f) => { try { return f(); } catch { return undefined; } }, KEYS = { 'sample-house': 'sample', mine: 'mine', shared: 'live' }, NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 // Someone's own scan, as the workbench last left it. The plain sample the workbench opens by itself is not one.
 function kept() {
   return store(() => { const s = JSON.parse(localStorage.getItem(SAVED)); if (!s || !s.house || !(s.own ?? !/^sample house$/i.test(s.house.name))) return null; const h = C.normaliseHouse(s.house); h.floors = h.floors.filter((f) => f.rooms.length); if (!C.roomsOf(h).length) return null; h.name = C.houseTitle(h); return C.lightUp(h, true); }) || null;
@@ -12,22 +12,24 @@ function kept() {
 
 // show(house, view): make this the house the page is about. draw(still): draw the page; still: the camera is about to be placed anyway.
 // house(), view(): what is in view now.
-export function createStart({ draw, show, house, view }) {
-  const sets = { sample: null, mine: null }; let at = 'sample', mode = '', saved = true, notes = [], caption = '', refused = null, staged = false, going = '', coming = null, build = null, wantSkip = false, making = '', tools = null, open3d; const ready = new Promise((ok) => { open3d = ok; });
+// link(): the slug of the shared house, or ''.
+export function createStart({ draw, show, house, view, link = () => '' }) {
+  const sets = { sample: null, mine: null, live: null }; let at = 'sample', mode = '', saved = true, notes = [], caption = '', refused = null, staged = false, going = '', coming = null, build = null, wantSkip = false, making = '', tools = null, open3d; const ready = new Promise((ok) => { open3d = ok; });
   const say = (t) => { if (t !== caption) { caption = t; const c = $('#caption'); if (c) c.textContent = t; } };
   const cls = () => { body.classList.toggle('step', mode === 'step'); body.classList.toggle('building', mode === 'load' || mode === 'build'); body.classList.toggle('away', !!mode); };
 
   // ---------- what home.js draws, plus this ----------
   function paint() {
-    const mine = sets.mine, cur = going || at; for (const b of document.querySelectorAll('#menu [role="menuitemradio"]')) b.setAttribute('aria-checked', String(cur === (b.dataset.start === 'mine' ? 'mine' : 'sample')));
+    const mine = sets.mine, cur = going || at; for (const b of document.querySelectorAll('#menu [role="menuitemradio"]')) b.setAttribute('aria-checked', String(cur === KEYS[b.dataset.start]));
     $('#mine-name').textContent = mine ? short(C.houseTitle(mine.house)) : 'Your own scan'; $('#mine-name').title = mine ? C.houseTitle(mine.house) : ''; $('#mine-line').textContent = mine ? 'The scan you opened: ' + many(mine.house) : 'Start from a scan of your home'; $('#sample-line').textContent = 'The dressed showroom: ' + many(sets.sample.house);
+    { const l = sets.live; $('#shared').hidden = !l; if (l) { $('#shared-name').textContent = short(title(l.house)); $('#shared-line').textContent = 'Shared by link: ' + many(l.house); } }
     $('#menu [data-start="mine"] > svg:last-child').style.display = mine ? 'none' : ''; $('#another').hidden = !mine;
     $('#start-title').textContent = body.classList.contains('dropping') ? 'Drop it' : 'Your house'; $('#start-sub').textContent = refused ? 'Nothing was opened' : 'Start from a scan of your home';
-    { const x = $('#start-x'), back = at === 'mine' ? 'Back to ' + name() : 'Back to the sample house'; x.dataset.start = at === 'mine' ? 'mine' : 'sample-house'; x.title = back + '  Esc'; x.setAttribute('aria-label', back); }
+    { const x = $('#start-x'), back = at !== 'sample' ? 'Back to ' + name() : 'Back to the sample house'; x.dataset.start = key(); x.title = back + '  Esc'; x.setAttribute('aria-label', back); }
     $('#ways').hidden = !!refused; $('#oops').hidden = !refused; cls();
   }
   const some = (n, w) => `${NUM[n] || n} ${w}${n === 1 ? '' : 's'}`, many = (h) => `${some(h.floors.length, 'floor')}, ${some(C.roomsOf(h).length, 'room')}`;
-  const name = () => (at === 'mine' ? C.houseTitle(house()) : 'Sample house');
+  const title = (h) => (sample(h) ? 'Sample house' : C.houseTitle(h)), sample = (h) => /^sample house$/i.test(h.name), name = () => (at === 'sample' ? 'Sample house' : at === 'mine' ? C.houseTitle(house()) : title(house())), key = () => Object.keys(KEYS).find((k) => KEYS[k] === at);
 
   // The chips come back under a mouse that is only resting there. Until it moves, that is not pointing at a room.
   let resting = false, spot = null; const rest = () => { resting = true; spot = null; };
@@ -37,14 +39,14 @@ export function createStart({ draw, show, house, view }) {
   // The lamps go where they were last asked to go, once the camera is home.
   let aim = 1; async function dim(to) { aim = to; const v = view(); if (!v) return; while (v.moving()) await tick(30); if (aim === to && v === view()) v.lamps(to, 220); }
   const dark = (v) => { aim = 0; return v.lamps(0, 300, 40); }; // a dim still waiting for the camera must not cut in: this one has to finish
-  const clean = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+  const clean = () => { const u = new URL(location.href); u.hash = ''; if (at === 'live' && link()) u.searchParams.set('house', link()); else if (sets.live) u.searchParams.delete('house'); if (u.href !== location.href) history.replaceState(null, '', u); }; // the address names the shared house while it is in view
   function step(why = null) {
     clean(); mode = 'step'; staged = false; refused = why; notes = []; const v = view(); if (v && v.focus.level !== 'house') v.focusHouse(); else draw(); dim(.4);
     import('./build.js').catch(() => {}); (why ? $('#other') : $('#ways button')).focus({ preventScroll: true }); // the card has the keyboard
   }
   function leave() { const had = $('#startcard').contains(document.activeElement); mode = ''; rest(); refused = null; draw(); dim(1); if (had) $('#which')?.focus({ preventScroll: true }); }
   function refuse(why, file) { coming = null;
-    const o = $('#oops'), size = file ? (file.size < 1e6 ? `${Math.max(1, Math.round(file.size / 1e3))} KB` : `${Math.round(file.size / 1e6)} MB`) : '', safe = at === 'mine' ? 'your house is untouched' : 'the sample house is untouched';
+    const o = $('#oops'), size = file ? (file.size < 1e6 ? `${Math.max(1, Math.round(file.size / 1e3))} KB` : `${Math.round(file.size / 1e6)} MB`) : '', safe = at !== 'sample' ? 'your house is untouched' : 'the sample house is untouched';
     o.querySelector('b').textContent = why.head; o.querySelector('span').textContent = why.body; o.querySelector('small').textContent = [file && file.name, size, safe].filter(Boolean).join(' · '); step(why);
   }
   async function take(file) {
@@ -60,14 +62,14 @@ export function createStart({ draw, show, house, view }) {
   // ---------- opening a scan ----------
   const busy = () => mode === 'load' || mode === 'build' || !!going;
   function keep(h) { const old = store(() => JSON.parse(localStorage.getItem(SAVED))) || {}; saved = store(() => { localStorage.setItem(SAVED, JSON.stringify({ ...old, house: h, scanned: h, room: null, original: null, opts: [], pick: -1, sel: null, tab: 'makeover', own: true })); return true; }) || false; }
-  const seen = () => store(() => localStorage.setItem(SEEN, at));
+  const seen = () => { if (at !== 'live') store(() => localStorage.setItem(SEEN, at)); };
   // A view for a house, made and ready but out of sight: every model in, every shader built.
   async function raise(h) {
     const c = document.createElement('canvas'), tags = document.createElement('div'); c.style.visibility = 'hidden'; tags.className = 'tags'; tags.style.display = 'none'; c.setAttribute('aria-label', `${C.houseTitle(h)} in 3D, lit from inside`); $('#c').after(c); $('#tags').after(tags);
     let v; const was = window.__house; try { v = tools.make(h, c, tags); window.__house = was; await v.start({ asleep: true }); await v.shaders; return v; } catch (e) { window.__house = was; if (v) v.destroy(); else { c.remove(); tags.remove(); } throw e; }
   }
   // Put one view in the other's place. Called in the dark, or under a fade.
-  function swap(to, h, v) { const old = view(); if (old && old !== v) old.sleep(); at = to; sets[to] = { house: h, view: v }; show(h, v); clean(); seen(); aim = 1; return old; }
+  function swap(to, h, v) { const old = view(); if (old && old !== v) old.sleep(); at = to; sets[to] = { fresh: sets[to]?.fresh, house: h, view: v }; show(h, v); clean(); seen(); aim = 1; return old; }
   async function fade(v) { const c = v.renderer.domElement; await Promise.race([v.settled(), tick(4000)]); await c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }).finished.catch(() => {}); }
   async function appear(to, h, v) { // no motion: the finished, lit house fades in over the one that was there
     const old = view(), c = v.renderer.domElement; v.wake(); c.style.opacity = '0'; await Promise.race([v.settled(), tick(4000)]); c.style.opacity = ''; if (old) old.renderer.domElement.after(c); await fade(v); swap(to, h, v);
@@ -90,12 +92,14 @@ export function createStart({ draw, show, house, view }) {
       }
     } catch (e) { console.warn(e); build = null; veil?.remove(); oldC.getAnimations().forEach((a) => a.cancel()); if (v && v !== view()) v.destroy(); if (view() === v) location.reload(); return refuse(C.refusal('draw'), file); }
     build = null; if (former && former !== v) former.destroy(); keep(h); notes = saved ? said : [...said, "This browser couldn't keep this scan. It lasts until you close the page."];
-    mode = ''; coming = null; staged = false; rest(); draw(); // the chips and the card come in. The camera has kept their room free since the first frame of the build
+    sets.mine.fresh = JSON.stringify(h); mode = ''; coming = null; staged = false; rest(); draw(); // the chips and the card come in. The camera has kept their room free since the first frame of the build
     if (notes.length) addEventListener('click', () => { notes = []; draw(); }, { once: true }); // on click, not on press: nothing may move under a finger
   }
   function skip() { wantSkip = true; build?.skip(); }
 
   // ---------- there and back ----------
+  // The house in view now has a link of its own, and is the shared house from here on. The sample house or the scan it came from goes back to how it was opened.
+  function share() { if (at === 'live') return clean(); const s = sets[at], old = sets.live; sets.live = { house: s.house, view: s.view }; sets[at] = s.fresh ? { fresh: s.fresh, house: JSON.parse(s.fresh), view: null } : null; at = 'live'; if (old?.view && old.view !== s.view) old.view.destroy(); clean(); draw(); }
   async function visit(to) {
     if (busy() || to === at || !sets[to]) return; going = to; mode = ''; refused = null; notes = []; draw(); let s = sets[to]; const old = view();
     try {
@@ -109,8 +113,9 @@ export function createStart({ draw, show, house, view }) {
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset.start; if (!d) return;
     if (d === 'skip') return skip(); if (busy()) return;
-    if (d === 'sample-house') { if (at === 'mine') visit('sample'); else if (mode === 'step') leave(); }
+    if (d === 'sample-house') { if (at !== 'sample') visit('sample'); else if (mode === 'step') leave(); }
     else if (d === 'mine') { if (at === 'mine') { if (mode === 'step') leave(); } else if (sets.mine) visit('mine'); else if (mode !== 'step') step(); }
+    else if (d === 'shared') { if (at === 'live') { if (mode === 'step') leave(); } else visit('live'); }
     else if (d === 'another') step(); else if (d === 'file') $('#file').click(); else if (d === 'scan') sample(false); else if (d === 'phone') sample(true);
   });
   $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; take(f); });
@@ -125,17 +130,17 @@ export function createStart({ draw, show, house, view }) {
 
   return {
     paint, leave, get mode() { return mode; }, get making() { return making; }, get caption() { return caption; }, get staged() { return staged; }, short: () => short(name()),
-    get at() { return at; }, get busy() { return !!mode || !!going; }, get resting() { return resting; }, get own() { return at === 'mine'; }, name, get coming() { return coming; }, // coming: the house a build is on its way to
+    get at() { return at; }, get busy() { return !!mode || !!going; }, get resting() { return resting; }, get own() { return at === 'mine'; }, get dressed() { return at === 'sample' || (at === 'live' && sample(house())); }, get key() { return key(); }, name, share, live: () => sets.live, say(t) { notes = [t]; draw(); }, get coming() { return coming; }, // coming: the house a build is on its way to
     // which house the page opens on: the one the address names (coming back from the workbench), else the one that was in view
-    first(sample) {
-      const want = new URLSearchParams(location.hash.slice(1)).get('house') || store(() => localStorage.getItem(SEEN)), mine = kept(); sets.sample = { house: sample, view: null }; if (mine) sets.mine = { house: mine, view: null };
-      if (mine && want === 'mine') at = 'mine'; seen(); return sets[at].house;
+    first(sample, shared) {
+      const want = new URLSearchParams(location.hash.slice(1)).get('house') || store(() => localStorage.getItem(SEEN)), mine = kept(); sets.sample = { fresh: JSON.stringify(sample), house: sample, view: null }; if (mine) sets.mine = { fresh: JSON.stringify(mine), house: mine, view: null };
+      if (shared) { sets.live = { house: shared, view: null }; at = 'live'; } else if (mine && want === 'mine') at = 'mine'; seen(); return sets[at].house;
     },
     counts(scan) { $('#scan-line').textContent = `The sample house as it was measured: ${many(C.load(scan))}, nothing added.`; $('#file-line').textContent = `A .json file from the ${C.NAME} scanner or Apple RoomPlan.`; },
     told: () => (mode || going ? '' : notes.join(' ')), // what a scan had to say, until the next click
     stage(v, make) { tools = { make }; sets[at].view = v; open3d(tools); if (mode === 'step' || mode === 'load') dim(.4); },
     failed() { open3d(null); }, // no 3D here
-    dot: (theme, r) => (at !== 'mine' && Object.hasOwn(theme.dots, r.name) ? theme.dots[r.name] : theme.dot),
+    dot: (theme, r) => ((at === 'sample' || (at === 'live' && sample(house()))) && Object.hasOwn(theme.dots, r.name) ? theme.dots[r.name] : theme.dot),
     tries() { const rs = C.roomsOf(house()).filter(C.furnishable), a = C.roomInText(house(), ''); if (!a) return []; const low = (r) => r.name.toLowerCase(), b = rs.find((r) => r !== a) || a; return [`Make the ${low(a)} cosier, under $1,500`, a.items.some((i) => i.type !== 'fixture') ? `Swap one piece in the ${low(a)} for something smaller` : `Furnish the ${low(a)} for two`, `Calmer colours in the ${low(b)}`]; },
   };
 }
