@@ -92,7 +92,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. On 24 December 2026 each of the three was pressed once on the live site: all three were read from the shop's page, in 2 to 4 seconds. The fallback has only been tried locally, against a stand-in.
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
-- There are no accounts. A house has two links: anyone with the first can change the house, anyone with the view-only one can only look. Neither can be taken back once it is given out. **The view-only link has not run on the live site yet:** it is tested on a local Convex.
+- There are no accounts. A house has two links: anyone with the first can change the house, anyone with the view-only one can only look. Neither can be taken back once it is given out. The view-only link is tested on a local Convex, and was tried on the live site with two browsers on 24 December (sample house and a scanned one).
 - Not yet tried: this version on a real phone.
 
 ## Run it yourself

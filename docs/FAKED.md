@@ -21,7 +21,7 @@
   piece is drawn as its nearest lookalike.
 - **Arranging lasts for the visit, unless the house is shared:** moves, turns, locks and swaps are kept in memory, in the sample house and in an opened scan alike.
   A reload brings the showroom back as it was and your scan back as it was opened, and the workbench doesn't know about them.
-  A shared house is different: every kept change is saved on Convex and is there for whoever opens the link. There are no accounts, so whoever has the link can change it. Its second, view-only link can't; that one has been tested on a local Convex and not on the live site.
+  A shared house is different: every kept change is saved on Convex and is there for whoever opens the link. There are no accounts, so whoever has the link can change it. Its second, view-only link can't; that one is tested on a local Convex and was tried on the live site with two browsers.
 - **The showroom is a dressed copy:** the 16 catalog pieces, wall colours and lamps are added for show, and the basement is left out. The
   sample scan is the measurement itself: three floors, 13 rooms, nothing added but the ceiling lights below. Whichever house you are looking at is the
   one the numbers and the lamp are about.

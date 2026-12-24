@@ -11,10 +11,10 @@
 - **Partner stack:** convex, firecrawl, assemblyai, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions, crons, scheduled functions, realtime queries, registered components
 - **Auth:** none
-- **Sharing:** a house has two links. Anyone holding the first can edit the house, so share it only with people you trust. The view-only link shows changes live, and the server refuses the rest (`convex/utils/access.ts`, `test/access.test.mjs`). It has been tested on a local Convex, not on the live site.
+- **Sharing:** a house has two links. Anyone holding the first can edit the house, so share it only with people you trust. The view-only link shows changes live, and the server refuses the rest (`convex/utils/access.ts`, `test/access.test.mjs`). Tested on a local Convex and tried live with two browsers.
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-24T22:05:17Z
+- **Last updated:** 2026-12-24T22:46:36Z
 
 ## Partner evidence
 
@@ -150,5 +150,5 @@ Share now offers two links: "Can edit" and "Can only look". A viewer's page puts
 away what would change the house, and the server refuses it too, whatever the
 page sends (`convex/utils/access.ts`, `web/share.js`). One test lists every
 function a browser can call and fails when a new one isn't marked as looking or
-editing (`test/access.test.mjs`). Tested with two windows on a local Convex; it
-has not run on the live site yet.
+editing (`test/access.test.mjs`). Tested with two windows on a local Convex, then
+live: five forged calls were refused, and an edit showed up for the viewer.
