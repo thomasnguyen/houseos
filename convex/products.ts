@@ -41,7 +41,8 @@ export const read = mutation({
 
     // A ready one may stand in a room, so a new reading never writes over it
     const replaced = before && before.status !== 'ready' ? before._id : null;
-    if (!replaced && (await linksIn(ctx, house)).length === MOST_LINKS) {
+    const links = await linksIn(ctx, house);
+    if (!replaced && isFull(links) && !links.some(hasFailed)) {
       return refuse('busy', `A house can hold ${MOST_LINKS} links.`);
     }
 
@@ -50,26 +51,25 @@ export const read = mutation({
       const { readAt, ...facts } = kept;
       const row = {
         ...facts,
-        houseId: house._id,
         startedAt: readAt,
         status: 'ready' as const,
         sizeFrom: 'page' as const,
       };
-      return { ok: true as const, productId: await store(ctx, row, replaced) };
+      return { ok: true as const, productId: await store(ctx, house, row, replaced) };
     }
 
     // Another house had this page read today. Using that costs nothing, so no limit applies
     const twin = await readElsewhere(ctx, link.url, type, now);
     if (twin) {
-      const { _id, _creationTime, ...facts } = twin;
-      return { ok: true as const, productId: await store(ctx, { ...facts, houseId: house._id }, replaced) };
+      const { _id, _creationTime, houseId, ...facts } = twin;
+      return { ok: true as const, productId: await store(ctx, house, facts, replaced) };
     }
 
     if (!env.FIRECRAWL_API_KEY) return refuse('off', 'Reading links is off: no Firecrawl key is set.');
     const busy = await takePaidTurn(ctx, 'link', house._id);
     if (busy) return busy;
-    const unread = { ...UNREAD, houseId: house._id, url: link.url, shop: link.shop, type, startedAt: now };
-    const productId = await store(ctx, unread, replaced);
+    const unread = { ...UNREAD, url: link.url, shop: link.shop, type, startedAt: now };
+    const productId = await store(ctx, house, unread, replaced);
     await ctx.scheduler.runAfter(0, internal.firecrawl.read, { productId, url: link.url, type });
     await ctx.scheduler.runAfter(GIVE_UP, internal.firecrawl.giveUp, { productId, startedAt: now });
     return { ok: true as const, productId };
@@ -115,15 +115,25 @@ async function readElsewhere(ctx: QueryCtx, url: string, type: string | null, no
   return all.find((p) => isFresh(p, now) && (!type || p.type === type));
 }
 
-// A new row, or the new contents of the one it replaces
+const isFull = (links: Product[]) => links.length >= MOST_LINKS;
+const hasFailed = (p: Product) => p.status === 'failed';
+
+// A new row, or the new contents of the one it replaces. In a full house a page that couldn't be read makes room for a new row.
 async function store(
   ctx: MutationCtx,
-  row: Omit<Product, '_id' | '_creationTime'>,
+  house: Doc<'houses'>,
+  facts: Omit<Product, '_id' | '_creationTime' | 'houseId'>,
   replaced: Id<'products'> | null,
 ) {
-  if (!replaced) return ctx.db.insert('products', row);
-  await ctx.db.replace(replaced, row);
-  return replaced;
+  const row = { ...facts, houseId: house._id };
+  if (replaced) {
+    await ctx.db.replace(replaced, row);
+    return replaced;
+  }
+  const links = await linksIn(ctx, house);
+  const failed = isFull(links) && links.find(hasFailed);
+  if (failed) await ctx.db.delete(failed._id);
+  return ctx.db.insert('products', row);
 }
 
 export const get = query({
