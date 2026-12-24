@@ -1,6 +1,7 @@
 // Who else is in this house right now, and which piece they have picked. Every browser sends a beat; a scheduled job (crons.ts) removes
 // the ones that stopped. `visitor` is that browser's secret and is never sent to anyone.
 import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
+import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
 import { HOUSE_NOT_FOUND, UNKNOWN_BROWSER, houseBySlug, isVisitor, refuse, secret } from './utils/access';
@@ -86,5 +87,6 @@ export const sweep = internalMutation({
       .withIndex('by_seenAt', (q) => q.lt('seenAt', Date.now() - AWAY))
       .take(SWEEP);
     for (const person of gone) await ctx.db.delete(person._id);
+    if (gone.length === SWEEP) await ctx.scheduler.runAfter(0, internal.presence.sweep, {});
   },
 });
