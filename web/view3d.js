@@ -104,7 +104,7 @@ export async function makeView(canvas, { onPick, onDrag, onDrop }) {
   }
   function place(s, room) {
     room.items.forEach(i => { const g = s.userData.items.get(i.id); if (!g) return; let y = 0;
-      if (i.type === 'tv') { const u = room.items.find(o => (o.type === 'sideboard' || o.type === 'shelf') && C.overlap(C.corners(i), C.corners(o)) > .02); y = u ? u.h + .01 : .55; }
+      if (i.type === 'tv') { const u = room.items.find(o => (o.type === 'sideboard' || o.type === 'shelf') && C.overlap(C.corners(i), C.corners(o)) > .02); y = u ? u.h + .01 : i.lift || .55; } else if (i.lift) y = i.lift;
       g.position.set(i.x, y, i.z); g.rotation.y = i.rot; });
   }
   const free = s => s && s.traverse(o => { if (o.userData.shared) return; if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });

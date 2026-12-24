@@ -85,6 +85,11 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(floors[0].rooms[0].openings.count, 3)
     }
 
+    /// RoomPlan's floor gives the outline. Without one, the walls are joined end to end.
+    func testWithoutFloor() throws {
+        for plan in [Plan.living, .odd] { compare([plan], try open(RoomExport.json([plan.captured(floor: false)])).floors[0].rooms) }
+    }
+
     func testNoFurniture() throws {
         var bare = Plan.living
         bare.things = []

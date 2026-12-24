@@ -128,7 +128,8 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
         Task { @MainActor in
             // If merging fails, the separate rooms still share coordinates, so send those.
             let merged = scanned.count > 1 ? try? await StructureBuilder(options: [.beautifyObjects]).capturedStructure(from: scanned) : nil
-            finish(.success(HouseScan(rooms: merged?.rooms ?? scanned, photos: shots)))
+            let whole = merged?.rooms.count == scanned.count ? merged?.rooms : nil // it can also succeed with rooms missing, or none
+            finish(.success(HouseScan(rooms: whole ?? scanned, photos: shots)))
         }
     }
 

@@ -11,7 +11,8 @@ struct HouseScan {
 /// Turns a scan into the JSON that web/core.js reads (fromStructure). Units are metres; transforms are column-major.
 enum RoomExport {
     struct Part: Encodable { let id: String; let category: String; let dimensions: [Float]; let transform: [Float] }
-    struct Room: Encodable { let identifier: String; let story: Int; let sections: [String]; let walls, doors, windows, openings, objects: [Part] }
+    struct Floor: Encodable { let polygonCorners: [[Float]]; let transform: [Float] } // the room's outline, in the floor's own plane
+    struct Room: Encodable { let identifier: String; let story: Int; let sections: [String]; let walls, doors, windows, openings, objects: [Part]; let floors: [Floor] }
     struct House: Encodable { let name: String; let rooms: [Room]; let photos: [String] }
 
     static func json(_ rooms: [CapturedRoom], photos: [String] = []) throws -> String {
@@ -20,7 +21,8 @@ enum RoomExport {
                  sections: room.sections.map(\.label.rawValue),
                  walls: parts(room.walls, "wall"), doors: parts(room.doors, "door"),
                  windows: parts(room.windows, "window"), openings: parts(room.openings, "opening"),
-                 objects: usable(room.objects.map { Part(id: $0.identifier.uuidString, category: String(describing: $0.category), dimensions: list($0.dimensions), transform: list($0.transform)) }))
+                 objects: usable(room.objects.map { Part(id: $0.identifier.uuidString, category: String(describing: $0.category), dimensions: list($0.dimensions), transform: list($0.transform)) }),
+                 floors: room.floors.map { Floor(polygonCorners: $0.polygonCorners.map(list), transform: list($0.transform)) }.filter { ($0.polygonCorners.joined() + $0.transform).allSatisfy(\.isFinite) })
         }, photos: photos)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys

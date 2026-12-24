@@ -17,7 +17,7 @@ struct Plan {
     }
     func middle(_ h: Hole) -> (Double, Double) { let w = wall(h.edge); return (w.a.0 + w.u.0 * h.at, w.a.1 + w.u.1 * h.at) }
 
-    func captured(_ room: Int = 1) throws -> CapturedRoom {
+    func captured(_ room: Int = 1, floor: Bool = true) throws -> CapturedRoom {
         var n = 0
         func id() -> String { n += 1; return String(format: "%08X-0000-4000-8000-%012X", room, n) }
         func place(_ x: Double, _ y: Double, _ z: Double, _ r: Double) -> [Double] {
@@ -31,10 +31,15 @@ struct Plan {
         }
         func holes(_ list: [Hole], _ category: [String: Any]) -> [[String: Any]] { list.map { surface(category, $0.edge, at: $0.at, y: $0.sill + $0.h / 2, w: $0.w, h: $0.h) } }
         let empty = [String: Any](), walls = poly.indices.map { surface(["wall": empty], $0, at: wall($0).len / 2, y: Self.height / 2, w: wall($0).len - 0.04, h: Self.height) }
+        // The floor lies in its own x and y, from its middle: Apple writes the corners there.
+        let xs = poly.map(\.0), zs = poly.map(\.1), mx = (xs.min()! + xs.max()!) / 2, mz = (zs.min()! + zs.max()!) / 2, p = place(mx, 0, mz, 0)
+        var ground = surface(["floor": empty], 0, at: 0, y: 0, w: xs.max()! - xs.min()!, h: zs.max()! - zs.min()!)
+        ground["transform"] = Array(p[0..<4]) + [p[8], 0, p[10], 0, 0, -1, 0, 0] + p[12...]
+        ground["polygonCorners"] = poly.map { [$0.0 - mx, $0.1 - mz, 0] }
         let json: [String: Any] = [
             "identifier": id(), "version": 2, "story": story,
             "walls": walls.enumerated().sorted { ($0.offset * 7 % 5, $0.offset) < ($1.offset * 7 % 5, $1.offset) }.map(\.element),
-            "doors": holes(doors, ["door": ["isOpen": true]]), "windows": holes(windows, ["window": empty]), "openings": holes(openings, ["opening": empty]), "floors": [],
+            "doors": holes(doors, ["door": ["isOpen": true]]), "windows": holes(windows, ["window": empty]), "openings": holes(openings, ["opening": empty]), "floors": floor ? [ground] : [],
             "objects": things.map { ["category": [$0.kind: empty], "confidence": ["medium": empty], "attributes": empty, "dimensions": [$0.w, $0.h, $0.d], "identifier": id(), "parentIdentifier": NSNull(), "story": story, "transform": place($0.x, $0.h / 2, $0.z, $0.deg * .pi / 180)] as [String: Any] },
             "sections": [["label": label, "center": [0, 0, 0], "story": story] as [String: Any]],
         ]
