@@ -21,7 +21,7 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
   // ---------- what home.js draws, plus this ----------
   function paint() {
     const mine = sets.mine, cur = going || at; for (const b of document.querySelectorAll('#menu [role="menuitemradio"]')) b.setAttribute('aria-checked', String(cur === KEYS[b.dataset.start]));
-    $('#mine-name').textContent = mine ? short(C.houseTitle(mine.house)) : 'Your own house'; $('#mine-name').title = mine ? C.houseTitle(mine.house) : ''; $('#mine-line').textContent = mine ? (C.roomsOf(mine.house).some(r => r.source === 'measured') ? 'Your measured room: ' : 'The scan you opened: ') + many(mine.house) : 'Start from measurements or a scan'; $('#sample-line').textContent = 'The dressed showroom: ' + many(sets.sample.house);
+    $('#mine-name').textContent = mine ? short(C.houseTitle(mine.house)) : 'Your own house'; $('#mine-name').title = mine ? C.houseTitle(mine.house) : ''; $('#mine-line').textContent = mine ? (C.roomsOf(mine.house).some(r => r.source === 'measured' || r.source === 'measured-ceiling') ? 'Your measured room: ' : 'The scan you opened: ') + many(mine.house) : 'Start from measurements or a scan'; $('#sample-line').textContent = 'The dressed showroom: ' + many(sets.sample.house);
     { const l = sets.live; $('#shared').hidden = !l; if (l) { $('#shared-name').textContent = short(title(l.house)); $('#shared-line').textContent = 'Shared by link: ' + many(l.house); } }
     $('#menu [data-start="mine"] > svg:last-child').style.display = mine ? 'none' : ''; $('#another').hidden = !mine;
     $('#start-title').textContent = body.classList.contains('dropping') ? 'Drop it' : 'Your house'; $('#start-sub').textContent = refused ? 'Nothing was opened' : 'Start from measurements or a scan';
@@ -124,10 +124,11 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
   window.receiveScan = async (text) => { await ready; while (busy()) { skip(); await tick(100); } if (mode !== 'step') step(); const r = C.readScan(text); if (r.refused) { refuse(r.refused); return false; } open(r); return true; };
   $('#room-form').addEventListener('submit', (e) => {
     e.preventDefault(); if (busy()) return; const f = e.currentTarget, k = f.elements.unit.value === 'ft' ? .3048 : 1;
-    const w = Number(f.elements.width.value) * k, d = Number(f.elements.namedItem('length').value) * k, bad = f.querySelector('.bad');
+    const w = Number(f.elements.width.value) * k, d = Number(f.elements.namedItem('length').value) * k, height = Number(f.elements.height.value) * k, bad = f.querySelector('.bad');
     if (!Number.isFinite(w) || !Number.isFinite(d) || w < 1 || d < 1 || w > 20 || d > 20 || w * d <= 5) { bad.textContent = 'Use lengths from 1 to 20 metres, with a floor area over 5 m².'; bad.hidden = false; return; }
-    bad.hidden = true; const h = C.normaliseHouse({ name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'measured', poly: [[0, 0], [w, 0], [w, d], [0, d]], height: 2.5, openings: [], items: [] }] }] });
-    measuring = false; open({ house: C.lightUp(h, true), notes: ['This room has no doors, windows or existing furniture. Check those yourself; height is not checked.'] });
+    if (!Number.isFinite(height) || height < 1.8 || height > 6) { bad.textContent = 'Use a ceiling height from 1.8 to 6 metres.'; bad.hidden = false; return; }
+    bad.hidden = true; const h = C.normaliseHouse({ name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'measured-ceiling', poly: [[0, 0], [w, 0], [w, d], [0, d]], height, openings: [], items: [] }] }] });
+    measuring = false; open({ house: C.lightUp(h, true), notes: ['This room starts without doors, windows or existing furniture. Check those yourself.'] });
   });
   $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; take(f); });
   addEventListener('keydown', (e) => {

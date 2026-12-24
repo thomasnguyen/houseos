@@ -1,6 +1,12 @@
 const C = require('../web/core.js'), fs = require('fs'), path = require('path'), assert = require('assert');
 const read = f => JSON.parse(fs.readFileSync(path.join(__dirname, f === 'one-room.json' ? '.' : '../web', f)));
 const house = C.load(read('sample-scan.json')), room = C.roomsOf(C.load(read('one-room.json')))[0], cat = C.loadCatalog(read('catalog.json')), near = (a, b, t = .03) => assert(Math.abs(a - b) < t, `${a} vs ${b}`);
+// A typed ceiling is used for new pieces, including an item raised above the floor. Older rooms did not supply one.
+{ const r = C.normalise({ name: 'Living room', source: 'measured-ceiling', height: 2.4, poly: [[0,0],[4,0],[4,4],[0,4]], items: [] }), item = { id: 'tall', name: 'Tall shelf', type: 'shelf', x: 2, z: 2, rot: 0, w: .5, d: .5, h: 2.41 }, kinds = (room, i) => C.itemIssues(room, i).map(x => x.kind);
+  assert.deepEqual(kinds(r, item), ['ceiling']); assert.equal(C.placeNew(r, item), null); assert.equal(C.whyNowhere(r, item).kind, 'ceiling'); assert.match(C.reason([r], r, {kind:'ceiling'}, item), /ceiling/);
+  assert.deepEqual(kinds(r, {...item, h:2.4}), []); assert.deepEqual(kinds(r, {...item, h:1.4, lift:1.01}), ['ceiling']); assert.deepEqual(kinds({...r, source:'measured'}, item), []);
+  const original = {...r, items:[{...item, h:2.4}]}, next = {...r, items:[item]}; assert.equal(C.check(next, {baseline:original})[0].kind, 'ceiling');
+}
 // Scan conversion
 near(Math.abs(C.area(room.poly)), 5.6 * 4.4 - 2.2 * 1.1); assert.equal(room.poly.length, 6); assert.equal(room.openings.length, 3); assert.equal(room.items.length, 9);
 near(room.openings.find(o => o.type === 'window').y, .85); near(room.openings.find(o => o.type === 'door').width, .86);

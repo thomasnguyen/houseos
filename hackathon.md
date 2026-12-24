@@ -16,7 +16,7 @@
 - **Started:** 2026-12-22T09:48:47Z
 - **Last updated:** 2026-12-24T23:15:34Z
 
-A rectangular room can also be made from typed width and length. It starts empty, without doors or windows; height is not checked. Tested locally in desktop and phone-sized browsers.
+A typed rectangular room has width, length and ceiling height. It starts empty, with no doors or windows. Pieces taller than that ceiling are refused; earlier rooms without a measured ceiling do not check height. Tested locally.
 
 ## Partner evidence
 

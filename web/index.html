@@ -391,8 +391,8 @@
             <p>Or drop a file anywhere on this page.</p>
           </div>
           <form id="room-form" class="room-form" hidden novalidate>
-            <p>Measure the inside of a rectangular room. Doors, windows and existing furniture are not included; check those yourself. The ceiling is drawn at 2.5 m and height is not checked.</p>
-            <div class="room-fields"><label>Width <input name="width" type="number" inputmode="decimal" min="0" step="any" required></label><label>Length <input name="length" type="number" inputmode="decimal" min="0" step="any" required></label></div>
+            <p>Measure the inside of a rectangular room. Doors, windows and existing furniture are not included; check those yourself. Include the ceiling height so tall pieces can be checked.</p>
+            <div class="room-fields"><label>Width <input name="width" type="number" inputmode="decimal" min="0" step="any" required></label><label>Length <input name="length" type="number" inputmode="decimal" min="0" step="any" required></label><label>Ceiling height <input name="height" type="number" inputmode="decimal" min="0" step="any" required></label></div>
             <label>Unit <select name="unit"><option value="m">metres</option><option value="ft">feet</option></select></label>
             <p id="room-replace" hidden>Making this room replaces the own house saved in this browser.</p>
             <p class="bad" role="alert" hidden></p><div class="room-actions"><button class="btn main" type="submit">Make the room</button><button class="btn" type="button" data-start="ways">Back</button></div>
