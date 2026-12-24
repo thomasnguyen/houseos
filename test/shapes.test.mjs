@@ -128,6 +128,48 @@ fails(
   /power is not a number/,
 );
 
+// ---------- a new house, as the server cleans it (convex/utils/clean.ts) ----------
+{
+  const { build } = await import('esbuild');
+  const entryPoints = [new URL('../convex/utils/clean.ts', import.meta.url).pathname];
+  const { outputFiles } = await build({ entryPoints, bundle: true, format: 'esm', write: false });
+  const { cleanHouse } = await import('data:text/javascript,' + encodeURIComponent(outputFiles[0].text));
+  assert.equal(C.roomsOf(cleanHouse(furnished)).length, allRooms.length);
+
+  const wide = (metres) => ({
+    floors: [
+      {
+        rooms: [
+          {
+            poly: [
+              [0, 0],
+              [metres, 0],
+              [metres, 4],
+              [0, 4],
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  passes('sentHouse', wide(5000), 'its shape is fine');
+  assert.doesNotThrow(() => cleanHouse(wide(99)));
+  assert.throws(() => cleanHouse(wide(101)), /too big to share/, 'one room 101 m long');
+  const [near, far] = [0, 5000].map((x) => ({
+    poly: [
+      [x, 0],
+      [x + 4, 0],
+      [x + 4, 4],
+      [x, 4],
+    ],
+  }));
+  assert.throws(
+    () => cleanHouse({ floors: [{ rooms: [near, far] }] }),
+    /too big to share/,
+    'two rooms far apart',
+  );
+}
+
 // ---------- one piece ----------
 const waiting = { ...sofa, mine: { item: sofa, at: null } };
 passes('sentPiece', waiting, 'with the person’s own piece kept behind it');

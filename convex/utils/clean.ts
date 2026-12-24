@@ -23,9 +23,11 @@ export function cleanHouse(sent: SentHouse): House {
 
   const house = Core.normaliseHouse(sent);
   if (house.left) throw new Error(`${house.left[0]} has no usable walls.`);
+  const rooms = Core.roomsOf(house);
+  checkExtent(rooms);
 
   const sentById = new Map(sentRooms.map((r) => [String(r.id), r]));
-  for (const room of Core.roomsOf(house)) {
+  for (const room of rooms) {
     const original = sentById.get(room.id);
     room.source = shortId(room.source);
     room.openings = room.openings.map((o) => ({ ...o, id: shortId(o.id), edge: Number(o.edge) }));
@@ -46,6 +48,13 @@ function checkCounts(rooms: SentHouse['floors'][number]['rooms']) {
   if (rooms.length > most.rooms || pieces > most.pieces || crowded) {
     throw new Error('This house is too big to share.');
   }
+}
+
+// core.js looks for a way through a room on a grid of 10 cm, so a room kilometres wide would use up the server's memory at every save
+function checkExtent(rooms: Room[]) {
+  const { x0, x1, z0, z1 } = Core.bounds(rooms);
+  const across = Core.SCAN_MOST.across;
+  if (!(x1 - x0 <= across && z1 - z0 <= across)) throw new Error('This house is too big to share.');
 }
 
 // Pieces as core.js would load them. It drops `mine` (your own piece, kept while a new one stands in its place), so that is cleaned the same way.
