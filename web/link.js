@@ -17,38 +17,44 @@ export function three(t) {
 }
 
 export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear, keys }) {
-  const bar = $('#paste'), field = $('#url'), body = $('#link-body'), card = $('#linkcard'), title = $('#link-title'); let job = null, unit = 'cm'; try { unit = localStorage.getItem('unit') === 'in' ? 'in' : 'cm'; } catch {}
+  const bar = $('#paste'), field = $('#url'), body = $('#link-body'), card = $('#linkcard'), title = $('#link-title'), line = $('#tagline'), tries = $('#tries'), marks = $('#marks'), still = matchMedia('(prefers-reduced-motion: reduce)').matches; let shown = false, front = false, some = [], tagged = ''; let job = null, unit = 'cm'; try { unit = localStorage.getItem('unit') === 'in' ? 'in' : 'cm'; } catch {}
   // job: { url, id, stop, state: reading | size | which | fits | no | failed | locked, p: the product, room, old: the piece it would replace, v: core.js's verdict, step: the one step to undo }
   const now = (j) => job === j, busy = () => at().away || !view() || !!hands()?.held || !!view()?.held;
 
   async function ask(e) {
-    e.preventDefault(); const url = address(field.value), w = at(); if (!field.value.trim()) return field.focus(); if (busy()) return tell('Wait until the room is finished, then try the link.', { ms: 4000 });
+    e.preventDefault(); if (off()) return typeIt(); const url = address(field.value), w = at(); if (!field.value.trim()) return field.focus(); if (busy()) return tell('Wait until the room is finished, then try the link.', { ms: 4000 });
     close(true); clear(); tell(null); const j = job = { url, state: 'reading', want: w.piece && C.movable(w.piece) ? w.piece.id : null, from: w.room?.id || null, t0: Date.now() }; field.blur();
-    if (!url) return fail(j, 'That isn’t a link.', 'Copy the address of the piece’s own page in the shop, and paste all of it.'); draw(); j.late = setTimeout(() => { if (now(j) && j.state === 'reading') { j.stop?.(); fail(j, 'The page took too long.', 'Try the link again, or type the size yourself.', !!j.id); } }, LIMIT * 1000);
-    try { const r = await live.read(url, (g) => { if (now(j)) heard(j, g); }); if (!now(j)) return r.stop(); j.id = r.id; j.stop = r.stop; if (j.early) heard(j, j.early); } catch (e) { if (now(j)) fail(j, 'That page can’t be read right now.', e.said || 'The server can’t be reached. Check the connection and try again.'); }
+    if (!url) return fail(j, 'That isn’t a link.', 'Copy the address of the piece’s own page in the shop, and paste all of it.'); draw(); j.late = setTimeout(() => { if (now(j) && j.state === 'reading') { j.stop?.(); fail(j, 'The page took too long.', 'Try the link again, or type the size yourself.', true); } }, LIMIT * 1000);
+    try { const r = await live.read(url, (g) => { if (now(j)) heard(j, g); }); if (!now(j)) return r.stop(); j.id = r.id; j.stop = r.stop; if (j.early) heard(j, j.early); } catch (e) { if (now(j)) fail(j, 'That page can’t be read right now.', e.said || 'The server can’t be reached. You can still type the size.', true); }
   }
   function heard(j, g) {
-    if (!j.id) { j.early = g; return; } if (g.product) j.p = g.product; if (j.state !== 'reading' && !(j.state === 'size' && j.sent)) return;
-    if (g.status === 'reading') return; clearTimeout(j.late); if (g.status === 'ready') { j.got = j.sent; j.sent = j.fixing = false; return judge(j); } if (g.status === 'needs_size') { if (j.sent) return; j.note = String(g.message || '').slice(0, 160); return state(j, 'size'); }
+    if (!j.id) { j.early = g; return; } if (g.product) j.p = g.product; if (j.state !== 'reading' && !(['size', 'sides'].includes(j.state) && j.sent)) return;
+    if (g.status === 'reading') return; clearTimeout(j.late); if (g.status === 'ready') { j.got = j.sent; j.sent = j.fixing = false; return judge(j); } if (g.status === 'needs_size') { if (j.sent) return; j.note = String(g.message || '').slice(0, 160); return state(j, g.product?.loose ? 'sides' : 'size'); }
     fail(j, 'That page couldn’t be read.', g.message || 'Some shops don’t let their pages be read.', true);
   }
+  // no page to read, or none we could: the size is typed, and core.js answers here. Such a piece has no record on the server; it is saved like one of your own, without a price
+  function typeIt(from) {
+    const w = at(), k = w.piece && C.movable(w.piece) ? w.piece.type : 'sofa'; if (busy()) return tell('Wait until the room is finished, then try again.', { ms: 4000 });
+    close(true); clear(); tell(null); const j = job = { url: from?.url || null, typed: true, asks: true, want: from ? from.want : w.piece && C.movable(w.piece) ? w.piece.id : null, p: { type: k }, from: w.room?.id || null }; state(j, 'size'); $('.dims input', body)?.focus({ preventScroll: true });
+  }
+  const off = () => live.on && !live.status.firecrawl;
   const state = (j, s) => { j.state = s; draw(); card.closest('#slot').scrollTop = 0; if (document.activeElement === document.body || document.activeElement === field) $(s === 'size' ? 'input' : 'button.main', body)?.focus({ preventScroll: true }); };
-  const fail = (j, head, why, type = false) => { clearTimeout(j.late); Object.assign(j, { head, why, type: type && !!j.id }); state(j, 'failed'); };
+  const fail = (j, head, why, type = false) => { clearTimeout(j.late); Object.assign(j, { head, why, type }); state(j, 'failed'); };
 
   // ---------- which room, which piece, and does it fit ----------
   const like = (r, t) => r.items.filter((i) => i.type === t && C.movable(i));
   async function judge(j, where) { // where: { room } chosen by the visitor
     const w = at(), t = j.p.type, rooms = w.rooms; let r = where?.room || w.room; if (!r) { r = rooms.filter((r) => like(r, t).length).sort((a, b) => Math.abs(C.area(b.poly)) - Math.abs(C.area(a.poly)))[0]; if (!r) { j.rooms = rooms.filter(C.furnishable); return state(j, 'which'); } }
     j.room = r; j.going = true; if (view().focus.room !== r.id) view().focusRoom(r.id); const V = view(); while (V === view() && !V.resting()) await tick(30); if (!now(j) || V !== view() || V.focus.room !== r.id) { if (now(j)) close(true); return; } j.going = false;
-    const all = like(r, t), free = all.filter((i) => !i.locked && !C.group(r, i.id).items.some((o) => o.locked)), it = j.it = C.asItem({ ...j.p, price: j.p.currency === 'USD' ? j.p.price || 0 : 0 }), one = free.find((i) => i.id === j.want); j.old = null; j.v = null;
+    const all = like(r, t), free = all.filter((i) => !i.locked && !C.group(r, i.id).items.some((o) => o.locked)), it = j.it = C.asItem({ ...j.p, ...(j.typed ? { sku: undefined } : {}), price: j.p.currency === 'USD' ? j.p.price || 0 : 0 }, j.typed ? { id: 'typed-' + C.uid('p') } : undefined), one = free.find((i) => i.id === j.want); j.old = null; j.v = null;
     if (!all.length) { j.other = rooms.find((o) => o !== r && like(o, t).length) || null; j.spot = C.placeNew(r, it); return state(j, 'none'); } if (!free.length) { j.old = all[0]; return state(j, 'locked'); }
     const tried = (one ? [one] : free).map((i) => ({ old: i, v: C.tryHere(r, i.id, it) })), best = tried.find((o) => o.v.fits) || tried[0]; j.old = C.clone(best.old); j.v = best.v;
-    if (best.v.fits) { const s = await live.fit(j.id, r.id, best.old.id); if (!now(j)) return; if (s && s.fits === false) { j.v = { ...best.v, fits: false, said: String(s.reason || '').slice(0, 160) }; } } // the server runs the same check on the room it holds. When they differ, no is no
+    if (best.v.fits && j.id) { const s = await live.fit(j.id, r.id, best.old.id); if (!now(j)) return; if (s && s.fits === false) { j.v = { ...best.v, fits: false, said: String(s.reason || '').slice(0, 160) }; } } // the server runs the same check on the room it holds. When they differ, no is no
     if (j.v.fits) return put(j, best.v.room, [[best.old.id, it.id]]); j.spot = C.placeNew(r, it, best.old.id); wrong(j);
   }
   const plain = (j) => { if (j.v.said) return j.v.said; const { room: r, v } = j, s = C.reason(C.findRoom(at().house, r.id).floor.rooms, r, v.why, v.at); return v.why.kind === 'wall' ? 'It would go through the wall.' : s.replace(/^That would/, 'It would').replace(/^That /, 'It '); };
   async function wrong(j) { // the thing itself where it would stand, and what it is in the way of
-    j.reason = plain(j); hands().drop(); state(j, 'no'); const { v, room: r } = j; try { await view().wrong(r.id, { at: v.at, old: j.old.id, door: v.why?.kind === 'door' ? C.doorIn(r, v.at) : null, other: v.why?.kind === 'overlap' ? v.why.other : null }); } catch (e) { console.warn(e); } if (!now(j) || j.state !== 'no') view()?.right();
+    j.reason = plain(j); hands().drop(); state(j, 'no'); const { v, room: r } = j; try { await view().wrong(r.id, { at: v.at, old: j.old.id, door: v.why?.kind === 'door' ? C.doorIn(r, v.at) : null, other: v.why?.kind === 'overlap' ? v.why.other : null }); } catch (e) { console.warn(e); } if (!now(j) || j.state !== 'no') view()?.right(); else label();
   }
   async function put(j, room, pairs) { // tried in the room at once, as one step to undo
     view().right(); const step = await hands().attempt(j.room, room, pairs, j.it.id); if (!now(j)) { return; } if (!step) return fail(j, 'The 3D shape didn’t load.', 'Nothing has changed. Check the connection and try again.'); j.step = step; state(j, 'fits');
@@ -56,20 +62,28 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
 
   // ---------- the card ----------
   const size = (o) => (unit === 'in' ? [o.w, o.d, o.h].map((v) => Math.round(v / .0254 * 10) / 10 + '″') : [o.w, o.d, o.h].map((v) => Math.round(v * 1000) / 10)), row = (o) => { const [w, d, h] = size(o); return `${w} × ${d}${unit === 'cm' ? ' cm' : ''}, ${h}${unit === 'cm' ? ' cm' : ''} high`; };
-  const thing = (j) => { const p = j.p, m = price(p); return `<div class="thing"><b>${esc(p.name)}</b><p>${row(p)}</p><div class="buy">${m ? `<span class="new">${esc(m)}</span>` : '<span class="none">No price on the page</span>'}${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(p.shop || 'The shop')}${OUT}</a>` : ''}</div></div>`; };
-  const fine = (j) => `<p class="fine">The shape is our nearest 3D model, stretched to the real size. ${j.p.sizeFrom === 'you' ? 'You typed the size.' : 'The size is from the shop’s page.'}${j.p.price != null && j.p.currency !== 'USD' ? ' The price is not in dollars, so it is not in any sum here.' : ''} <button class="inline" data-link="fix">Correct the size</button></p>`;
+  const thing = (j) => { const p = j.p, m = price(p); return `<div class="thing"><b>${esc(p.name)}</b><p>${row(p)}</p>${j.typed && !p.url ? '</div>' : `<div class="buy">${m ? `<span class="new">${esc(m)}</span>` : `<span class="none">${j.typed ? 'Price not read' : 'No price on the page'}</span>`}${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(p.shop || 'The shop')}${OUT}</a>` : ''}</div></div>`}`; };
+  const fine = (j) => `<p class="fine">The shape is our nearest 3D model, stretched to the real size. ${j.p.sizeFrom === 'you' ? 'You gave the size.' : 'The size is from the shop’s page.'}${j.p.price != null && j.p.currency !== 'USD' ? ' The price is not in dollars, so it is not in any sum here.' : ''} <button class="inline" data-link="fix">Correct the size</button></p>`;
   const btn = (does, t, main) => `<button class="btn${main ? ' main' : ''}" data-link="${does}">${t}</button>`, two = (h) => `<div class="two">${h}</div>`, yours = (j) => (j.old.sku ? 'the' : 'your');
   function form(j) {
     const p = j.p || {}, v = (n) => (p[n] ? String(unit === 'in' ? Math.round(p[n] / .0254 * 10) / 10 : Math.round(p[n] * 1000) / 10) : ''), missing = ['w', 'd', 'h'].filter((n) => !p[n]).length;
-    return `<form id="sizes" novalidate>${p.name ? `<p class="named">${esc(p.name)}</p>` : ''}<p class="lead">${j.fixing ? 'Measure it, or look for “dimensions” on the shop’s page.' : !missing && j.p ? 'We read its size, but not what kind of piece it is.' : `${esc(j.note || 'The page didn’t give a size we can trust.')} Type it here, or paste all three, like 228 x 95 x 83.`}</p>
+    return `<form id="sizes" novalidate>${p.name ? `<p class="named">${esc(p.name)}</p>` : ''}<p class="lead">${j.asks ? 'You find it on the shop’s page, under “dimensions”. You can paste all three at once, like 228 x 95 x 83.' : j.fixing ? 'Measure it, or look for “dimensions” on the shop’s page.' : !missing && j.p ? 'We read its size, but not what kind of piece it is.' : `${esc(j.note || 'The page didn’t give a size we can trust.')} Type it here, or paste all three, like 228 x 95 x 83.`}</p>
       <div class="dims">${[['w', 'Width', 'side to side'], ['d', 'Depth', 'front to back'], ['h', 'Height', 'floor to top']].map(([n, t, s]) => `<label><span>${t}</span><input name="${n}" inputmode="decimal" autocomplete="off" value="${v(n)}" aria-label="${t}, ${s}"><small>${s}</small></label>`).join('')}</div>
       <div class="pair"><div class="unit" role="group" aria-label="Unit">${['cm', 'in'].map((u) => `<button type="button" data-unit="${u}" aria-pressed="${unit === u}">${u === 'in' ? 'inches' : 'cm'}</button>`).join('')}</div><label class="what"><span>It is</span><select name="type"><option value="">Choose</option>${KINDS.map((t) => `<option value="${t}"${p.type === t ? ' selected' : ''}>${a(t)}</option>`).join('')}</select></label></div>
       <p class="bad" role="alert" hidden></p><button class="btn main wide" type="submit">See if it fits</button></form>`;
   }
+  // The page gave three numbers and not which is which: they are shown as they stand there, and the person says. Two taps, and the third is what is left
+  const SIDES = [['w', 'width', 'side to side'], ['d', 'depth', 'front to back'], ['h', 'height', 'floor to top']], METRES = { mm: .001, cm: .01, m: 1, in: .0254, ft: .3048 }, IN = { in: 'in', ft: 'ft' };
+  function sides(j) {
+    const l = j.p.loose, u = l.unit || j.unit, got = j.got3 ||= [], [, side, how] = SIDES[got.length] || SIDES[2], said = (n) => `${l.n[n]}${u ? ' ' + (IN[u] || u) : ''}`;
+    if (!u) return ['Which unit is it?', `<p class="named">${esc(j.p.name)}</p><p class="lead">The page says “${esc(l.text)}”, with no unit.</p><div class="picks two-up">${[['cm', 'cm'], ['in', 'inches']].map(([k, t]) => `<button class="btn" data-link="unit3" data-k="${k}">${t}</button>`).join('')}</div>${two(btn('byhand', 'Type them instead'))}`];
+    return [`Which is the ${side}?`, `<p class="named">${esc(j.p.name)}</p><p class="lead">The page says “${esc(l.text)}”, but not which is which. ${side[0].toUpperCase()}${side.slice(1)} is ${how}.</p><div class="picks">${l.n.map((_, n) => { const at = got.indexOf(n); return `<button class="btn" data-link="side" data-n="${n}"${at < 0 ? '' : ' disabled'}><b>${said(n)}</b>${at < 0 ? '' : `<small>${SIDES[at][1]}</small>`}</button>`; }).join('')}</div>${two((got.length ? btn('unside', 'Start again') : '') + btn('byhand', 'Type them instead'))}`];
+  }
   function words(j) { // → [the card's title, its body]
     const t = j.p?.type && word(j.p.type), r = j.room && esc(low(j.room));
     if (j.state === 'reading') return ['Reading the page', `<div class="read"><p>${esc(new URL(j.url).hostname.replace(/^www\./, ''))}</p><i class="run" aria-hidden="true"></i><small>Looking for its name, price and size. It works on a private link we just made for this house.</small></div>`];
-    if (j.state === 'size') return [j.fixing ? 'Correct the size' : j.p && j.p.w && j.p.d && j.p.h ? 'What is it?' : 'How big is it?', form(j)];
+    if (j.state === 'size') return [j.fixing ? 'Correct the size' : !j.typed && j.p && j.p.w && j.p.d && j.p.h ? 'What is it?' : 'How big is it?', form(j)];
+    if (j.state === 'sides') return sides(j);
     if (j.state === 'which') return [`Where should ${esc(a(j.p.type))} go?`, `${thing(j)}<p class="lead">There is none in this house yet. Choose a room.</p><div class="rooms">${j.rooms.map((o) => `<button class="btn" data-link="room" data-id="${esc(o.id)}">${esc(o.name)}</button>`).join('')}</div>`];
     if (j.state === 'none') return [`No ${esc(t)} in the ${r} yet`, `${thing(j)}<p class="lead">${j.spot ? 'There is nothing to swap it with, but there is room for it.' : `There is no free spot in the ${r} that is big enough.`}</p>${two((j.spot ? btn('spot', 'Find a place for it', true) : '') + (j.other ? btn('other', `Try it in the ${esc(low(j.other))}`, !j.spot) : ''))}${fine(j)}`];
     if (j.state === 'locked') return [`The ${esc(t)} is locked`, `${thing(j)}<p class="lead">You asked for it to stay where it is. Unlock it to try this one in its place.</p>${two(btn('unlock', 'Unlock and try', true) + btn('close', 'Leave it'))}`];
@@ -78,8 +92,10 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
     return [esc(j.head), `<p class="lead">${esc(j.why)}</p>${two((j.type ? btn('type', 'Type the size', true) : '') + btn('another', 'Try another link', !j.type))}`];
   }
   function paint() {
-    const w = at(), on = live.on && !w.away, can = !!live.status.firecrawl, k = w.piece && C.movable(w.piece) ? w.piece.type : 'sofa'; $('#top').hidden = !on; bar.hidden = !on; document.body.classList.toggle('live', on); if (!on) return;
-    field.disabled = !can; field.placeholder = can ? (innerWidth <= 420 ? `Paste a ${word(k)} link. See if it fits.` : `Paste a ${word(k)} link. See if it fits your ${w.room ? 'room' : 'house'}.`).replace(/a (?=[aeiou])/, 'an ') : 'Reading shop links is off on this server'; bar.classList.toggle('off', !can); bar.classList.toggle('ready', !!field.value.trim());
+    const w = at(), on = shown && (live.on || live.there) && !w.away, can = !off(), k = w.piece && C.movable(w.piece) ? w.piece.type : 'sofa'; $('#top').hidden = !on; bar.hidden = !on; const was = on && document.body.classList.contains('live') && front !== (w.level === 'house' && innerHeight > 560) ? bar.getBoundingClientRect().top : null; /* the field moves when the line over it comes or goes */ front = on && w.level === 'house' && innerHeight > 560; document.body.classList.toggle('live', on); document.body.classList.toggle('front', front); if (!on) return;
+    line.hidden = !front; line.textContent = can ? 'Paste a sofa link. See if it fits your house.' : 'See if a sofa fits your house.'; tries.hidden = !front || !can || !some.length; $('#offnote').hidden = can; field.hidden = !can; $('.go-fit', bar).setAttribute('aria-label', can ? 'See if it fits' : 'Type a size');
+    if (was !== null && !still) { const d = was - bar.getBoundingClientRect().top; if (Math.abs(d) > 2) bar.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }); }
+    field.disabled = !can; field.placeholder = front ? 'A link from any furniture shop' : (innerWidth <= 420 ? `Paste a ${word(k)} link. See if it fits.` : `Paste a ${word(k)} link. See if it fits your ${w.room ? 'room' : 'house'}.`).replace(/a (?=[aeiou])/, 'an '); bar.classList.toggle('off', !can); bar.classList.toggle('ready', !!field.value.trim()); label();
     if (job) { const [head, html] = words(job); title.textContent = ''; title.innerHTML = head; card.classList.toggle('bare-head', !head); set(body, html); }
   }
   const back = { // the buttons
@@ -88,20 +104,34 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
     async spot() { const j = job, s = j.spot; if (!s || j.moving) return; j.moving = true; j.moved = !!j.old; j.it = s.at; await put(j, s.room, j.old ? [[j.old.id, s.at.id]] : []); j.moving = false; },
     other() { const j = job; j.want = null; judge(j, { room: j.other }); }, room(b) { const j = job, r = C.findRoom(at().house, b.dataset.id)?.room; if (r) judge(j, { room: r }); },
     unlock() { const j = job; for (const i of C.group(j.room, j.old.id).items) i.locked = false; judge(j); },
-    another() { close(); field.value = ''; paint(); field.focus({ preventScroll: true }); }, type() { state(job, 'size'); $('input', body)?.focus({ preventScroll: true }); },
+    another() { close(); field.value = ''; paint(); field.focus({ preventScroll: true }); }, type() { typeIt(job); },
+    byhand() { state(job, 'size'); $('.dims input', body)?.focus({ preventScroll: true }); }, unside() { job.got3 = []; draw(); }, unit3(b) { job.unit = b.dataset.k; draw(); $('.picks .btn', body)?.focus({ preventScroll: true }); },
+    side(b) { const j = job, l = j.p.loose, m = METRES[l.unit || j.unit]; j.got3.push(Number(b.dataset.n)); if (j.got3.length < 2) { draw(); return $('.picks .btn:not([disabled])', body)?.focus({ preventScroll: true }); } j.got3.push([0, 1, 2].find((n) => !j.got3.includes(n))); const o = Object.fromEntries(['w', 'd', 'h'].map((k, n) => [k, Math.round(l.n[j.got3[n]] * m * 1e4) / 1e4])); draw(); j.got3 = []; if (!j.p.type) { Object.assign(j.p, o); return state(j, 'size'); } settle(j, j.p.type, o, (why) => { Object.assign(j.p, o); state(j, 'size'); say(why); }); },
     async fix() { const j = job; view().right(); if (j.step) { j.step = null; await hands().takeBack(); if (!now(j)) return; } j.fixing = true; j.was = j.old?.id || j.want; state(j, 'size'); $('input', body)?.focus({ preventScroll: true }); }, close() { close(); },
   };
   async function sizes(f) {
-    const j = job, say = (t) => { const e = $('.bad', f); e.textContent = t; e.hidden = false; }, k = unit === 'in' ? .0254 : .01, o = {}, type = f.type.value; for (const n of ['w', 'd', 'h']) { o[n] = Math.round(parseFloat(f[n].value.replace(',', '.')) * k * 1e4) / 1e4; if (!(o[n] > 0)) { say('Give all three as numbers.'); return f[n].focus(); } if (o[n] > 6) { say(`That is over 6 metres. Is it in ${unit === 'in' ? 'cm' : 'inches'}?`); return f[n].focus(); } }
-    if (!type) { say('Say what it is, so we know what it would replace.'); return f.type.focus(); } const go = $('[type=submit]', f); go.textContent = 'Checking'; go.disabled = true; j.sent = true; j.got = false; j.want ??= j.was;
-    try { const r = await live.size(j.id, { type, ...o }); if (!now(j)) return; if (!r?.ok) throw Object.assign(new Error('refused'), { said: r?.message }); j.p = { ...(j.p || { sku: 'link-' + j.id, name: `${word(type)[0].toUpperCase()}${word(type).slice(1)} from a shop`, price: null, currency: 'USD', color: '#b9aea4', url: j.url, shop: new URL(j.url).hostname.replace(/^www\./, '') }), type, ...o, sizeFrom: 'you' }; if (!j.got) { j.sent = j.fixing = false; judge(j); } }
-    catch (e) { if (!now(j)) return; j.sent = false; go.disabled = false; go.textContent = 'See if it fits'; say(e.said || 'The server can’t be reached. Try again.'); }
+    const j = job, k = unit === 'in' ? .0254 : .01, o = {}, type = f.type.value; for (const n of ['w', 'd', 'h']) { o[n] = Math.round(parseFloat(f[n].value.replace(',', '.')) * k * 1e4) / 1e4; if (!(o[n] > 0)) { say('Give all three as numbers.'); return f[n].focus(); } if (o[n] > 6) { say(`That is over 6 metres. Is it in ${unit === 'in' ? 'cm' : 'inches'}?`); return f[n].focus(); } }
+    if (o.w < .15 && o.d < .15) { say(`That is very small. Is it in ${unit === 'in' ? 'metres' : 'inches'}?`); return f.w.focus(); }
+    if (!type) { say('Say what it is, so we know what it would replace.'); return f.type.focus(); } const go = $('[type=submit]', f); go.textContent = 'Checking'; go.disabled = true; settle(j, type, o, (why) => { go.disabled = false; go.textContent = 'See if it fits'; say(why); });
+  }
+  const say = (t) => { const e = $('.bad', body); if (e) { e.textContent = t; e.hidden = false; } };
+  async function settle(j, type, o, no) { // the size is known: to the server's record of the piece, if there is one, and then the answer
+    const named = (shop) => `${word(type)[0].toUpperCase()}${word(type).slice(1)}${shop ? ' from ' + shop : ', size you typed'}`, shop = j.url && new URL(j.url).hostname.replace(/^www\./, ''); j.want ??= j.was;
+    if (j.typed) { j.p = { name: named(shop), price: null, currency: 'USD', color: '#b9aea4', url: j.url || '', shop, type, ...o, sizeFrom: 'you' }; j.fixing = j.asks = false; return judge(j); } j.sent = true; j.got = false;
+    try { const r = await live.size(j.id, { type, ...o }); if (!now(j)) return; if (!r?.ok) throw Object.assign(new Error('refused'), { said: r?.message }); j.p = { ...(j.p || { sku: 'link-' + j.id, name: named(shop), price: null, currency: 'USD', color: '#b9aea4', url: j.url, shop }), type, ...o, sizeFrom: 'you' }; if (!j.got) { j.sent = j.fixing = false; judge(j); } }
+    catch (e) { if (!now(j)) return; j.sent = false; no(e.said || 'The server can’t be reached. Try again.'); }
+  }
+  // "Doesn't fit", said in the room as well: the name on the piece, and one word on the spot
+  function label() {
+    const j = job, p = j?.state === 'no' && view()?.wrongAt?.(); if (!p) { if (tagged) { tagged = ''; marks.innerHTML = ''; } return; } const why = j.v.why || {}, spot = !p.spot ? '' : why.kind === 'door' ? 'Doorway' : why.kind === 'overlap' ? C.inWords(j.room.items.find((i) => i.id === why.other)?.name || '').replace(/^./, (c) => c.toUpperCase()) : '', html = `<span class="mk">${esc(j.p.name.split(',')[0])}</span>${spot ? `<span class="mk no">${esc(spot)}</span>` : ''}`;
+    if (tagged !== html) { tagged = html; marks.innerHTML = html; } const [a, b] = marks.children, put = (e, [x, y]) => { e.style.transform = `translate(${Math.round(Math.max(e.offsetWidth / 2 + 8, Math.min(innerWidth - e.offsetWidth / 2 - 8, x)))}px, ${Math.round(y)}px) translate(-50%, -50%)`; }; let [x, y] = p.piece; y -= 26; if (b) { const [u, v] = p.spot, near = Math.abs(u - x) < (a.offsetWidth + b.offsetWidth) / 2 + 8 && Math.abs(v - y) < 32; put(b, p.spot); if (near) y = v - 34; } put(a, [x, y]);
   }
   function close(quiet) { const j = job; if (!j) return; job = null; clearTimeout(j.late); j.stop?.(); view()?.right?.(); if (j.step) hands()?.settleTrial(); if (!quiet) draw(); } // a piece that is being tried stays, as everywhere else
 
   // ---------- presses and keys ----------
-  bar.addEventListener('submit', ask); field.addEventListener('input', () => bar.classList.toggle('ready', !!field.value.trim())); field.addEventListener('focus', () => field.select());
+  bar.addEventListener('submit', ask); $('#offnote').addEventListener('click', () => typeIt()); field.addEventListener('input', () => bar.classList.toggle('ready', !!field.value.trim())); field.addEventListener('focus', () => field.select());
   field.addEventListener('paste', () => setTimeout(() => { if (address(field.value) && !busy()) bar.requestSubmit(); })); // a whole link was pasted: that is the question
+  tries.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { field.value = some[b.dataset.n].url; bar.requestSubmit(); } });
   card.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !job) return; if (b.dataset.link) return void back[b.dataset.link](b); if (b.dataset.unit && b.dataset.unit !== unit) { const f = $('#sizes'), k = b.dataset.unit === 'in' ? 1 / 2.54 : 2.54; unit = b.dataset.unit; try { localStorage.setItem('unit', unit); } catch {} for (const n of ['w', 'd', 'h']) { const v = parseFloat(f[n].value.replace(',', '.')); if (v) f[n].value = Math.round(v * k * 10) / 10; } for (const o of f.querySelectorAll('[data-unit]')) o.setAttribute('aria-pressed', String(o.dataset.unit === unit)); } });
   card.addEventListener('focusin', (e) => keys(e.target.matches('.dims input'))); card.addEventListener('focusout', (e) => { if (!e.relatedTarget?.matches?.('.dims input')) setTimeout(() => { if (!card.contains(document.activeElement) || !document.activeElement.matches('.dims input')) keys(false); }); });
   card.addEventListener('paste', (e) => { const f = e.target.closest('#sizes'), t = f && e.target.matches('.dims input') && three(e.clipboardData.getData('text')); if (!t) return; e.preventDefault(); if (t.unit && t.unit !== unit) $(`[data-unit="${t.unit}"]`, f).click(); ['w', 'd', 'h'].forEach((n, k) => { f[n].value = Math.round(t.v[k] * 10) / 10; }); $('[type=submit]', f).focus({ preventScroll: true }); });
@@ -109,6 +139,9 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
   addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (e.target === field) { e.stopImmediatePropagation(); field.blur(); } else if (job && !dock.menuOpen && !view()?.held && $('#sharecard').hidden && $('#lampline').hidden) { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);
 
   return {
+    // may the field be seen? Not while the landing page's last frame still lies over our house
+    open() { shown = true; }, examples(l) { some = (Array.isArray(l) ? l : []).map((o) => { const url = address(typeof o === 'string' ? o : o?.url || ''); return url && { url, name: String((typeof o === 'object' && o.name) || new URL(url).hostname.replace(/^www\./, '')).slice(0, 34) }; }).filter(Boolean).slice(0, 3); tries.innerHTML = some.length ? '<span>Try one</span>' + some.map((o, n) => `<button class="chip" type="button" data-n="${n}">${esc(o.name)}</button>`).join('') : ''; },
+    get head() { const small = innerWidth <= 720 && !(innerWidth > 599 && innerHeight <= 560); return front ? (small ? 134 : 108) + (some.length && !off() ? 40 : 0) : small ? 104 : 62; }, place: label, // what the top of the page takes from the house
     get card() { return !!job; }, get stage() { return job?.state || ''; }, paint, close,
     // before anything is drawn: the visitor went somewhere else, or the step was undone
     heed() { const w = at(), j = job; if (!j) return; if (w.away || (j.room && !j.going && ['fits', 'no', 'none', 'locked', 'size'].includes(j.state) && (w.room?.id !== j.room.id || !C.findRoom(w.house, j.room.id)))) return close(true); if (j.step && hands()?.trial !== j.step && ['fits'].includes(j.state)) { j.step = null; close(true); } },

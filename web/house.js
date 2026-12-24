@@ -634,16 +634,17 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   // The light: a flat sheet just above the floor. Its colour is added to the picture; `no` turns it into the opposite, a footprint of night with a red rim.
   const lights = [0, 1, 2, 3].map(() => { // under what is picked, under another piece, and for wrong(): a footprint and a doorway
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, toneMapped: false,
-      uniforms: { hf: { value: new THREE.Vector2(1, 1) }, col: { value: new THREE.Color(PC.light) }, red: { value: new THREE.Color(...PC.no) }, gain: { value: PC.gain }, no: { value: 0 }, on: { value: 0 }, up: { value: 0 } },
+      uniforms: { hf: { value: new THREE.Vector2(1, 1) }, col: { value: new THREE.Color(PC.light) }, red: { value: new THREE.Color(...PC.no) }, gain: { value: PC.gain }, no: { value: 0 }, on: { value: 0 }, up: { value: 0 }, fill: { value: -1 } },
       vertexShader: 'uniform vec2 hf; varying vec2 vP; void main(){ vP = position.xz * 2. * (hf + .35); gl_Position = projectionMatrix * modelViewMatrix * vec4(vP.x, 0., vP.y, 1.); }',
-      fragmentShader: `uniform vec2 hf; uniform vec3 col, red; uniform float gain, no, on, up; varying vec2 vP;
+      fragmentShader: `uniform vec2 hf; uniform vec3 col, red; uniform float gain, no, on, up, fill; varying vec2 vP;
         float sd(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
         void main(){ float d = sd(vP, hf + .02, .08), out1 = 1. - clamp(d / .22, 0., 1.);
           float wide = .017 + .014 * clamp(col.r - col.b, 0., 1.), rim1 = exp(-d * d / (wide * wide)); // one rim, soft on both sides; amber is wider, or it is lost on a lamp-lit floor
           float a = mix(d > 0. ? .3 * pow(out1, 3.) : mix(.14, .3, exp(d * 22.)), d > 0. ? .16 * pow(out1, 3.) : .04, up) + rim1 * .8;
           float under = up * .72 * (1. - smoothstep(-.12, .13, d)) * (1. - rim1 * .7); // what a lifted piece keeps the lamps from: drawn here, over the floor, or the light would wash it out
           float rim = smoothstep(${PC.rim.toFixed(3)}, ${(PC.rim * .5).toFixed(3)}, abs(d - .03)), o = max(d > 0. ? pow(out1, 1.3) * .93 : .93, rim);
-          gl_FragColor = mix(vec4(col * gain * a, under), vec4(mix(vec3(.004, .005, .012), red, rim) * o, o), no) * on; }` });
+          gl_FragColor = mix(vec4(col * gain * a, under), vec4(mix(vec3(.004, .005, .012), red, rim) * o, o), no) * on;
+          if (fill >= 0.) { float r = smoothstep(.075, .04, abs(d - .03)), a = max(r, d < 0. ? fill * (.7 + .3 * step(.5, fract((vP.x + vP.y) * 3.2))) : 0.); gl_FragColor = vec4(red * a, a) * on; } }` /* fill: only the outline, and this much of the inside in stripes. For wrong(), where it is drawn over everything */ });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.visible = false; root.add(mesh); return { mesh, u: m.uniforms, id: null };
   });
   function seatLight(l) { const at = l.id && find(l.id); if (!at) return; const g = C.group(at.r.room, l.id), p = g ? find(g.base.id).p : at.p, i = p.userData.item; if (l.mesh.parent !== at.f.group) at.f.group.add(l.mesh); l.mesh.position.set(p.position.x, .03, p.position.z); l.mesh.rotation.y = p.rotation.y; l.u.hf.value.set(i.w / 2, i.d / 2); if (l.was) l.u.hf.value.lerp(l.was, l.left); }
@@ -758,13 +759,16 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     // replace out of sight. at: the piece with its place. old: that piece's id. door: four corners of a doorway's floor. other: the id of what is in the way. The room's data is not touched.
     async wrong(roomId, { at, old, door, other }) {
       const me = PIECE.right(), { f, r } = roomOf(roomId), p = buildPiece(at, 0, await shop(at, r.room, true), mats, theme); await compileFor(p); if (shown !== me || !roomOf(roomId)) return false;
-      p.traverse((o) => { o.castShadow = false; }); const gs = ghosts(p); gs.forEach((g) => { g.o.material = g.ghost; g.ghost.opacity = 0; g.ghost.depthWrite = true; }); f.group.add(p); me.p = p; me.f = f;
+      p.traverse((o) => { o.castShadow = false; }); const gs = ghosts(p); gs.forEach((g) => { g.o.material = g.ghost; g.ghost.opacity = 0; g.ghost.depthWrite = true; g.ghost.emissive?.setRGB(.3, .022, .014); }); for (const m of new Set(gs.map((g) => g.ghost))) if (m.color) { m.color.r *= .7; m.color.g *= .2; m.color.b *= .17; } /* solid, and red under any lamp: it is the thing that can't be there */ f.group.add(p); me.p = p; me.f = f;
       const g = old && C.group(r.room, old, true); me.hid = g ? [g.base, ...g.fittings].map((i) => find(i.id)?.p).filter(Boolean) : []; me.hid.forEach((q) => { q.visible = false; });
-      const flat = (l, x, z, rot, w, d) => { if (l.mesh.parent !== f.group) f.group.add(l.mesh); l.mesh.position.set(x, .032, z); l.mesh.rotation.y = rot; l.u.hf.value.set(w / 2, d / 2); l.u.no.value = 1; l.mesh.visible = true; me.on.push(l); }; flat(lights[2], at.x, at.z, at.rot, at.w, at.d);
-      if (door) { const [a, b, c] = door, w = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.hypot(c[0] - b[0], c[1] - b[1]); flat(lights[3], (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, Math.atan2(-(b[1] - a[1]), b[0] - a[0]), w, d); lights[3].mesh.position.y = .036; } if (other && find(other)) shine(lights[1], other, { no: 1, colour: PC.light }, 160);
-      castersMoved = true; move(360, (u) => { if (shown !== me) return; for (const l of me.on) l.u.on.value = u; gs.forEach((g) => { g.ghost.opacity = g.full * .62 * u; }); }); return true;
+      const flat = (l, x, z, rot, w, d, fill) => { l.u.fill.value = fill; l.mesh.material.depthTest = false; l.mesh.renderOrder = 9; if (l.mesh.parent !== f.group) f.group.add(l.mesh); l.mesh.position.set(x, .032, z); l.mesh.rotation.y = rot; l.u.hf.value.set(w / 2, d / 2); l.u.no.value = 1; l.mesh.visible = true; me.on.push(l); }; flat(lights[2], at.x, at.z, at.rot, at.w, at.d, 0); me.at = at;
+      if (door) { const [a, b, c] = door, w = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.hypot(c[0] - b[0], c[1] - b[1]); flat(lights[3], (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, Math.atan2(-(b[1] - a[1]), b[0] - a[0]), w, d, .55); lights[3].mesh.position.y = .036; me.spot = [(a[0] + c[0]) / 2, 0, (a[1] + c[1]) / 2]; }
+      if (other && find(other)) { const o = find(other).p.userData.item; flat(lights[3], o.x, o.z, o.rot, o.w + .06, o.d + .06, .55); me.spot = [o.x, o.h, o.z]; }
+      castersMoved = true; move(360, (u) => { if (shown !== me) return; for (const l of me.on) l.u.on.value = u; gs.forEach((g) => { g.ghost.opacity = g.full * .92 * u; }); }); return true;
     },
-    right() { const was = shown, me = shown = { on: [], hid: [] }; if (was?.p) { was.hid.forEach((q) => { q.visible = true; }); was.f.group.remove(was.p); for (const l of was.on) { l.mesh.visible = false; l.u.on.value = l.u.no.value = 0; } if (lights[1].id) shine(lights[1], null, { no: 1, on: 0 }, 160); castersMoved = true; invalidate(); } return me; },
+    right() { const was = shown, me = shown = { on: [], hid: [] }; if (was?.p) { was.hid.forEach((q) => { q.visible = true; }); was.f.group.remove(was.p); for (const l of was.on) { l.mesh.visible = false; l.u.on.value = l.u.no.value = 0; l.u.fill.value = -1; l.mesh.material.depthTest = true; l.mesh.renderOrder = 2; } castersMoved = true; invalidate(); } return me; },
+    // where to write what is wrong, on the screen: the top of the piece, and the spot. null: nothing is shown, or it is not drawn yet
+    wrongAt() { const s = shown; if (!s?.at) return null; const b = canvas.getBoundingClientRect(), to = ([x, y, z]) => { const v = new THREE.Vector3(x - cx, s.f.group.position.y + y, z - cz).project(camera); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }; return { piece: to([s.at.x, s.at.h, s.at.z]), spot: s.spot ? to(s.spot) : null }; },
     // the light under the selected piece: { colour, gain }, or no id to put it out
     mark(id, { colour = PC.light, gain = PC.gain } = {}) { if (id) shine(selected, id, { colour, gain }, 160); else shine(selected, null, { on: 0 }, 160); },
     flash(id) { const l = lights[1]; shine(l, id, { colour: PC.light, gain: PC.gain }, 160); move(160, (u) => {}, { delay: 440, done: () => { if (l.id === id) shine(l, null, { on: 0 }, 160); } }); },

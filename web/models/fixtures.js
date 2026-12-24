@@ -42,7 +42,7 @@ export function shapeFor(i, catalog, shapes, room) {
     const kind = fixtureKind(i), f = kind && shapes.fixtures.find(f => f.kind === kind);
     return f ? { ...f, turn: 0, tint: null, ...(f.kind.startsWith('stairs') ? climb(i, room) : {}) } : null;
   }
-  const use = LOOSE[i.type] || [1, 1, 1], shop = /^link-/.test(i.sku || ''); let best = null; // a piece from a shop's page is drawn at its real size whatever that takes, and the page says the shape is only our nearest
+  const use = LOOSE[i.type] || [1, 1, 1], shop = /^link-/.test(i.sku || '') || /^typed-/.test(i.id || ''); let best = null; // a piece from a shop's page, or one someone typed the size of, is drawn at its real size whatever that takes, and the page says the shape is only our nearest
   [...catalog, ...shapes.borrowed].forEach(c => {
     if (!c.model || !(c.type === i.type || (i.type === 'dining table' && c.type === 'desk'))) return; // a scan calls every desk a table
     const r = [i.w / c.w, i.d / c.d, i.h / c.h].map((v, k) => use[k] * Math.abs(Math.log(v))), s = r[0] + r[1] + r[2] / 2 + (c.type === i.type ? 0 : .1);

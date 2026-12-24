@@ -16,13 +16,14 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   const fn = (name) => name.split('.').reduce((a, k) => a[k], lib.anyApi), call = (kind, name, args) => client[kind](fn(name), args), watch = (name, args, cb, no) => { const stop = client.onUpdate(fn(name), args, cb, (e) => { console.warn(name, e.message); no?.(e); }); let on = true; return () => { if (on) { on = false; stop(); } }; }; // stopped once: the client throws at a second time
 
   // ---------- the way there ----------
+  let looking = null, there = false, api = false; const locate = () => (looking ??= find().then((a) => { there = !!a; return a; })); // asked once, while the house loads, so the field for a link is there with the first picture
   async function find() {
-    try { const r = await fetch('live.json', { cache: 'no-store' }), j = r.ok ? await r.json() : {}; const a = address(j.convexUrl); if (a) return a; } catch {}
+    try { const r = await fetch('live.json', { cache: 'no-store' }), j = r.ok ? await r.json() : {}; api = j.api === true; const a = address(j.convexUrl); if (a) return a; } catch {}
     if (!/\.convex\.site$/.test(location.hostname)) return null; // served by Convex itself: it says where it is
     try { return address((await (await fetch('/api/health')).json()).convex); } catch { return null; }
   }
   const join = () => (joining ??= (async () => {
-    const at = await find(); if (!at) return false; lib = await import('./vendor/live.js'); client = new lib.ConvexClient(at); client.subscribeToConnectionState?.(connection);
+    const at = await locate(); if (!at) return false; lib = await import('./vendor/live.js'); client = new lib.ConvexClient(at); client.subscribeToConnectionState?.(connection);
     return true;
   })().catch((e) => { console.warn(e); joining = null; return false; }));
   async function start() { if (!await join() || status) return !!status; return new Promise((ok) => { watch('status.get', {}, (s) => { const first = !status; status = s || {}; if (first) { ok(true); started(status, lib); } draw(); }, () => ok(false)); }); }
@@ -45,7 +46,7 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   async function ensure() {
     const n = now(); if (slug && n.house === house) return slug; if (making) return making;
     return (making = (async () => {
-      if (!await start()) throw new Error('off'); const h = n.house, sent = flat(h), was = C.roomsOf(sent).map((r) => holds(r)), made = await later(call('mutation', 'houses.create', { house: sent, visitor }), 15000); if (!made?.ok) throw Object.assign(new Error('refused'), { said: made?.message }); const at = made.slug; let first = null;
+      if (!await later(start(), 12000)) throw new Error('off'); const h = n.house, sent = flat(h), was = C.roomsOf(sent).map((r) => holds(r)), made = await later(call('mutation', 'houses.create', { house: sent, visitor }), 15000); if (!made?.ok) throw Object.assign(new Error('refused'), { said: made?.message }); const at = made.slug; let first = null;
       const stop = watch('houses.get', { slug: at }, (d) => { if (slug === at) heard(d); else first = d; }); attach(at, {}, h, stop); C.roomsOf(sent).forEach((r, k) => { const rm = rooms.get(r.id); if (rm) { rm.base = was[k]; rm.v = -1; } }); // the first answer brings the versions
       if (first) heard(first); took(at, h); return at;
     })().finally(() => { making = null; }));
@@ -100,8 +101,10 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
 
   // ---------- a piece from a shop's page. Everything in it came from a page we do not know ----------
   const text = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), len = (v) => (typeof v === 'number' && v > 0 && v <= 6 ? v : null);
+  // three numbers the page gave without saying which is which, as they stand there
+  const UNITS = { mm: .001, cm: .01, m: 1, in: .0254, ft: .3048 }, loose = (l) => (Array.isArray(l?.n) && l.n.length === 3 && l.n.every((v) => typeof v === 'number' && v > 0 && v < 1e4) ? { text: text(l.text, 80), n: l.n, unit: Object.hasOwn(UNITS, l.unit) ? l.unit : null } : null);
   function product(p) {
-    if (!p || !/^link-[\w-]{1,80}$/.test(p.sku || '')) return null; const url = guarded(() => { const u = new URL(p.url); return u.protocol === 'https:' ? u.href : ''; }) || '', o = { sku: p.sku, name: text(p.name, 60) || 'A piece from a shop', type: C.TYPES.includes(p.type) && p.type !== 'fixture' ? p.type : null, price: typeof p.price === 'number' && p.price >= 0 && isFinite(p.price) ? p.price : null, currency: /^[A-Z]{3}$/.test(p.currency || '') ? p.currency : 'USD', w: len(p.w), d: len(p.d), h: len(p.h), color: /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#b9aea4', url, shop: text(p.shop, 40) || (url && new URL(url).hostname.replace(/^www\./, '')), sizeFrom: p.sizeFrom === 'you' ? 'you' : 'page' }; hush(o.name, url); return o;
+    if (!p || !/^link-[\w-]{1,80}$/.test(p.sku || '')) return null; const url = guarded(() => { const u = new URL(p.url); return u.protocol === 'https:' ? u.href : ''; }) || '', o = { sku: p.sku, name: text(p.name, 60) || 'A piece from a shop', type: C.TYPES.includes(p.type) && p.type !== 'fixture' ? p.type : null, loose: loose(p.loose), price: typeof p.price === 'number' && p.price >= 0 && isFinite(p.price) ? p.price : null, currency: /^[A-Z]{3}$/.test(p.currency || '') ? p.currency : 'USD', w: len(p.w), d: len(p.d), h: len(p.h), color: /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#b9aea4', url, shop: text(p.shop, 40) || (url && new URL(url).hostname.replace(/^www\./, '')), sizeFrom: p.sizeFrom === 'you' ? 'you' : 'page' }; hush(o.name, url); return o;
   }
   const whole = (p) => !!(p && p.type && p.w && p.d && p.h);
   // on({ status, message, product }) for every answer; returns { id, stop }. The server takes a type as the last word over the page's, so none is sent: what is picked is not what was pasted
@@ -118,5 +121,5 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   }
   async function voice() { const s = await ensure(); return later(call('action', 'voice.token', { slug: s, visitor }), 12000); }
 
-  return { start, open, ensure, poke, here, read, size, fit, ask, voice, get on() { return !!status; }, get status() { return status || {}; }, get slug() { return slug; }, get house() { return slug ? house : null; }, get off() { return away; }, people, product: (sku) => products.get(sku) || null, products: () => [...products.values()].filter(whole), link: (at = slug) => `${location.origin}${location.pathname}?house=${at}`, get saved() { return [...rooms.values()].every((rm) => !dirty(rm)); } };
+  return { locate, get there() { return there; }, get api() { return api; }, start, open, ensure, poke, here, read, size, fit, ask, voice, get on() { return !!status; }, get status() { return status || {}; }, get slug() { return slug; }, get house() { return slug ? house : null; }, get off() { return away; }, people, product: (sku) => products.get(sku) || null, products: () => [...products.values()].filter(whole), link: (at = slug) => `${location.origin}${location.pathname}?house=${at}`, get saved() { return [...rooms.values()].every((rm) => !dirty(rm)); } };
 }

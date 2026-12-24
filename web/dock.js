@@ -106,7 +106,7 @@ export function createDock({ start, view, draw, quiet, lamp, link, worth, money,
     was = kind; kind = which(w);
   }
   function slot() { // the change of card. Returns what to play once the page has been measured
-    const over = sheet(); if (kind || !was) for (const c of cards) c.hidden = c.dataset.kind !== kind; body.classList.toggle('sheet-on', over && !!kind);
+    const over = sheet(); if (kind || !was) for (const c of cards) c.hidden = c.dataset.kind !== kind; body.classList.toggle('sheet-on', over && !!kind); body.classList.toggle('strip-on', !over && !!kind);
     if (kind === was) { if (kind) el.slot.hidden = false; return; } if (leaving) { leaving.cancel(); leaving = null; } const from = (d) => (over ? `translateY(${d}px)` : `translateX(${d}px)`);
     if (kind) { el.slot.hidden = false; el.slot.classList.remove('leaving'); el.slot.style.bottom = ''; el.slot.inert = false; if (!was) el.slot.querySelectorAll('.body').forEach((b) => { b.scrollTop = 0; }); return still ? null : () => el.slot.animate(was ? [{ opacity: .4 }, { opacity: 1 }] : [{ opacity: 0, transform: from(over ? 12 : 14) }, { opacity: 1, transform: 'none' }], { duration: was ? 160 : 360, easing: GLIDE }); }
     const gone = () => { el.slot.hidden = true; el.slot.inert = false; el.slot.classList.remove('leaving'); el.slot.style.bottom = ''; for (const c of cards) c.hidden = true; }; if (still || el.slot.hidden) { gone(); return; }
@@ -142,7 +142,7 @@ export function createDock({ start, view, draw, quiet, lamp, link, worth, money,
     sized = now; const b = Math.round(innerHeight - edge()); if (!over) { low = b; rows = rowsOf(w.house); } if (b !== B) { B = b; $('#os').style.setProperty('--B', b + 'px'); }
   }
   // A house that is being built is framed at once as it will stand: its own rows of chips below it, and the card beside it if that is open. One move, not two.
-  const head = () => (!body.classList.contains('live') ? 50 : phone() ? 104 : 62); // what stands at the top: the name, and in a live house the field for a link
+  const head = () => (!body.classList.contains('live') ? 50 : link().head); // what stands at the top: the name, and in a live house the field for a link
   const inset = () => { const h = start.coming, card = h ? want.up && roomy() : strip(), b = h ? low + (rowsOf(h) - rows) * (phone() ? 44 : 40) : B; return phone() ? { left: 0, right: 0, top: head(), bottom: b + 6 } : { left: 24, right: card ? (innerWidth <= 1100 ? 320 : 332) : 24, top: head() - 4, bottom: b + 10 }; };
 
   // ---------- the bar rides the piece: only in frames the house draws, and once when its words or the slot change ----------
