@@ -21,6 +21,8 @@ Run once, live through Firecrawl, on a local Convex with the code of commit `165
 - **The tool's own output says "6 read right".** It compares numbers and can't tell a set from one chair. Before the run we had written down that this answer counts as a fault (below), so it does. Don't quote the tool's line alone.
 - This is a small set, separate from the older one, where 5 of 8 were right (`docs/links.md`). The two don't add up to one figure.
 
+- **Fixed after the test, and not read live again.** When a page says its price is for a set or for two or more, the app now leaves the price out (`isForSet` in `convex/utils/main.ts`). It is tested on made-up pages only (`test/page.test.mjs`). We did not keep West Elm's page text, so we can't say the fix would catch that very page. The result above stands.
+
 What follows was written before the run.
 
 ## The plan

@@ -104,6 +104,55 @@ function withoutOldPrices(row: string) {
     .trim();
 }
 
+// ---------- is that price for one piece? ----------
+const SEVERAL = '(?:[2-9]|[1-9]\\d|two|three|four|five|six|eight|ten|twelve)';
+const SET = `(?:a )?(?:set|pack|pair|box) of ${SEVERAL}|${SEVERAL}[- ]pack|(?:a )?pair`;
+const CHOICE =
+  '(?:(?:select|selected|choose) )?(?:quantity|qty|set size|pack size|size|style|option|configuration)';
+
+// "Austin Armchair, set of 2", "Table with set of 4 chairs"
+const NAMES_SET = new RegExp(
+  String.raw`^(?:${SET})\b|(?:set|pack|pair|box) of ${SEVERAL}\)?$|(?:with|and|plus|&|\+) (?:a )?set of ${SEVERAL} (?:[\w-]+ ){0,3}(?:chairs|stools|benches)$`,
+  'i',
+);
+// "Quantity: Set of 2", "Quantity: 2", "Sold as a pair"
+const SAYS_SET = new RegExp(
+  String.raw`^(?:${CHOICE} ?:? ?(?:${SET})|(?:quantity|qty|set size|pack size) ?:? ?${SEVERAL}|(?:only )?sold (?:only )?(?:as|in) (?:${SET}s?)|(?:the )?price (?:shown )?(?:is )?(?:for|per) (?:${SET}|set))(?: (?:chairs|armchairs|stools|tables|nightstands|lamps|benches))?\.?$`,
+  'i',
+);
+const JUST_A_SET = new RegExp(String.raw`^\(?(?:(?:for|per|\/) ?)?(?:${SET}|per set)\)?$`, 'i');
+const SAYS_ONE = new RegExp(String.raw`^${CHOICE} ?:? ?(?:individual|single|each|one|set of 1)\b`, 'i');
+const OTHER_PRODUCTS =
+  /^\s*#*\s*(?:you (?:may|might)|similar|related|recommended|customers|frequently|recently|more from|more like|complete the|shop the|pairs? well|goes with|sponsored|compare)\b/i;
+const FAR = 200; // rows from the heading
+
+// Does the page say that `price` buys two or more? Then it isn't the price of this piece. Rows about other products don't count.
+export function isForSet(names: string[], rest: string, price: number): boolean {
+  if (names.some((name) => name.split('|').some((part) => NAMES_SET.test(part.trim())))) return true;
+  const rows = rest.split('\n').filter((row) => row.trim());
+  const end = rows.findIndex((row, i) => i > 0 && OTHER_PRODUCTS.test(row));
+  const own = rows
+    .slice(1, end < 0 ? FAR : Math.min(end, FAR))
+    .filter((row) => !/^\s*[-*+]?\s*\[ \]/.test(row)) // a box that isn't ticked
+    .map((row) => withoutPrice(plainRow(row), price));
+  if (own.some((row) => SAYS_ONE.test(row))) return false;
+  return own.some((row) => SAYS_SET.test(row) || JUST_A_SET.test(row));
+}
+
+function plainRow(row: string) {
+  const text = withoutMarks(row).replace(/^\s*(?:[-+•]\s+)?(?:\[x\])?|[|#]+/gi, ' ');
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+// "Set of 2 $1,998" is about this price. "Set of 2 $1,998" beside a price of $999 isn't, and stays as it is.
+function withoutPrice(row: string, price: number) {
+  return row
+    .replace(/[$€£¥₹]\s?(\d[\d,]*(?:\.\d+)?)/g, (all, amount) =>
+      Number(amount.replace(/,/g, '')) === price ? '' : all,
+    )
+    .trim();
+}
+
 const DOLLARS = 'USD|CAD|AUD|NZD|SGD|HKD|TWD|BZD|JMD|TTD|MXN|COP|CLP|ARS|UYU';
 const NAMED_DOLLARS = [
   new RegExp(String.raw`\b(?:[Pp]rices?|[Cc]urrency)\b[^\n]{0,40}?\b(${DOLLARS})\b`, 'g'), // "Prices in CAD"

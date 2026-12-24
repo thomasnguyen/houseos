@@ -41,6 +41,28 @@ assert.deepEqual(at3('Size 95 x 228 x 83 cm'), [null, null, null, '', [95, 228, 
 { const f = (...rows) => read({}, { markdown: ['# Harper Sofa', ...rows].join('\n\n'), metadata: { title: 'Harper Sofa' } }).price;
   for (const [want, ...rows] of [[1299, '$1,299.00Price $ 1299.00'], [820, '$820.00', 'was ~~$1,499.97~~45% Off', 'As low as $52/mo.', 'Click for $20 off in cart'], [820, 'Click for $20 off in cart', '$820.00'], [299.99, '$299.99 reg $399.99', '$100 off'], [899, 'Sale $899 was $1,299'], [899, '**$899**', '~~$1,299~~'], [799, '- $799'], [639.99, '$639.99 $639.99'], [899, 'Regular price $1,299', 'Sale price $899'],
     [null, '$1,999', '$1,499'], [null, 'Limited Time Offer $1,439.20 - $2,299$1,599 - $2,299 Up to 20% Off'], [null, 'From $899'], [null, 'As low as $52/mo.'], [null, 'Call us'], [null, ...'x'.repeat(45), '$146.99']]) assert.equal(f(...rows), want, rows.join(' / ').slice(0, 90)); assert.equal(priceLine('# Sofa'), null); }
+// A price for two or more is not the price of one piece. Made-up pages, after the kind of fault found on 24 December 2026
+{
+  const price = (rows, name = 'Harper Armchair', title = `${name} | Shop`) =>
+    readAnswer({ markdown: [`# ${name}`, ...rows].join('\n\n'), json: { is_furniture_product: true, kind: 'armchair' }, metadata: { title } }, URL_, null).price;
+  const forSet = [
+    ['$1,998', 'Quantity: Set of 2'], ['$1,998', '**Quantity:** Set of 2'], ['Quantity', 'Set of 2', '$1,998'], ['$1,998', '- Quantity: [Set of 2](https://shop.com/x)'],
+    ['$1,998', 'Quantity: Set of Two'], ['$1,998', 'Quantity: 2'], ['$1,998', 'Set size: 4'], ['$1,998', 'Sold as a set of 2.'], ['$1,998', 'Sold in pairs'], ['$1,998', 'Price is for a set of 2 chairs'],
+    ['$1,998', '(set of 2)'], ['$1,998', 'Set of 2 $1,998'], ['$1,998', '$1,998 per set'], ['$1,998', '- [ ] Individual', '- [x] Set of 2'], ['$1,998', 'Quantity: 2-pack'],
+  ];
+  for (const rows of forSet) assert.equal(price(rows), null, rows.join(' / '));
+  assert.equal(price(['$1,998'], 'Harper Armchair, Set of 2'), null);
+  assert.equal(price(['$1,998'], 'Harper Armchair', 'Harper Armchair (Set of 2) | Shop'), null, 'only the title says so');
+  assert.equal(price(['$1,998'], 'Oak Dining Table with Set of 4 Chairs'), null, 'the chairs are in the price too');
+
+  const forOne = [
+    ['$1,998', 'Quantity: 1'], ['$1,998', 'Quantity: Individual', 'Set of 2'], ['$1,998', '- [x] Individual', '- [ ] Set of 2'], ['$1,998', 'Set of 2 $3,796'], ['$1,998', 'Quantity 1 2 3 4'],
+    ['$1,998', 'Set of 4 chairs sold separately'], ['$1,998', 'Goes with our set of 4 chairs'], ['$1,998', 'Chairs: set of 4, sold separately'], ['$1,998', 'Number of pieces: 2'], ['$1,998', 'Comes with a set of 2 pillows'],
+    ['$1,998', '## You may also like', 'Set of 2', 'Quantity: Set of 2'], ['$1,998', 'Similar items', '[Side chair, set of 2](https://shop.com/y)', 'Set of 2'], ['$1,998', '[Side chair, set of 2](https://shop.com/y)'],
+  ];
+  for (const rows of forOne) assert.equal(price(rows), 1998, rows.join(' / '));
+  for (const name of ['Lounge 2-Piece Sectional Sofa', 'Nightstand with Set of 2 Drawers', 'Oak Dining Table', 'Sunset of 4 Seasons Armchair']) assert.equal(price(['$1,998'], name), 1998, name);
+}
 // A page that contradicts itself: neither size is filled in. Made-up pages
 { const says = 'Overall sofa size is 84 in D x 36 in W x 30 in H, with an 18 in seat height', table = '| Product Dimensions | 36"D x 84"W x 33"H |', overall = 'Overall: 84"W x 36"D x 30"H', f = (...rows) => at3(rows);
   assert.deepEqual(f(says, table), [null, null, null, 'wdh', null]); assert.deepEqual(f(overall, 'Product Dimensions', '84"W x 36"D x 33"H'), [2.134, 0.914, null, 'h', null], 'only the side in doubt is asked for');

@@ -2,7 +2,7 @@
 // Name, price and size come from the page's own text by plain rules (utils/main.ts, find.ts, sizes.ts, prices.ts), so the same page text always
 // gives the same ones. Firecrawl's language model only says whether the page sells one piece of furniture, and hints at its kind and colour.
 import { sizeLines } from './utils/find.ts';
-import { mainOf, manySizes, moneyOf, priceLine, spelled } from './utils/main.ts';
+import { isForSet, mainOf, manySizes, moneyOf, priceLine, spelled } from './utils/main.ts';
 import { TYPES, colourFrom, isType, typeFrom, type Type } from './utils/pieces.ts';
 import { readPrice } from './utils/prices.ts';
 import { readLoose, readSizes, type Loose, type Size } from './utils/sizes.ts';
@@ -46,6 +46,7 @@ export const question = (url: string) => ({
 
 // ---------- what we believe ----------
 const LONGEST = 600_000; // characters
+const NO_PRICE = { price: null, currency: null };
 type Scraped = { markdown?: unknown; json?: Record<string, unknown>; metadata?: Record<string, unknown> };
 
 // null: this is not a page with one piece of furniture on it. `asked`: the kind the person said it is, which beats the page.
@@ -74,7 +75,8 @@ export function readAnswer(data: unknown, url: string, asked: Type | null): Foun
   const loose = hasNoSize ? readLoose(lines) : null;
 
   const cost = main && priceLine(rest); // no main heading, no price: it could be a neighbour's
-  const price = cost ? readPrice(cost, url, moneyOf(page, meta)) : { price: null, currency: null };
+  const onPage = cost ? readPrice(cost, url, moneyOf(page, meta)) : NO_PRICE;
+  const price = onPage.price && isForSet([name, ...titles], rest, onPage.price) ? NO_PRICE : onPage;
   return {
     name,
     type,
