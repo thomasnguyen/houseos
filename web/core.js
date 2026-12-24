@@ -843,6 +843,34 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     if (g) { const v = swapPiece(room, id, at); return v.why ? null : { room: v.room, at }; }
     const r = clone(room); r.items.push(clone(at)); return check(r, { baseline: room }).length ? null : { room: r, at };
   }
+  // Why placeNew found nowhere: 'path' (there is floor for it, but it would shut something off; `id` is what, once), 'door' (the only free floor big enough
+  // is in front of a door), 'overlap' (the furniture leaves no such spot), 'both', 'wall' (the room itself is too small) or null (none of these).
+  function whyNowhere(room, it, id = null) {
+    const g = id && group(room, id, true), bare = clone(room); if (g) bare.items = bare.items.filter(i => i.id !== g.base.id); const b = bounds([bare]), clear = [], seen = {};
+    const turns = [...new Set(edges(bare.poly).map(e => Math.round(((Math.atan2(e.n[0], e.n[1]) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2) * 1e3) / 1e3))].slice(0, 3).flatMap(t => [t, t + Math.PI / 2]);
+    for (const rot of turns) for (let x = b.x0; x <= b.x1; x += .05) for (let z = b.z0; z <= b.z1; z += .05) {
+      const c = { ...it, x, z, rot }; if (!inside([x, z], bare.poly) || !corners(c).every(q => inside(q, bare.poly, TOL))) continue; const k = new Set(itemIssues(bare, c).map(s => s.kind)); if (k.has('wall')) continue;
+      if (!k.size) clear.push(c); else seen[k.size > 1 ? 'both' : [...k][0]] = true;
+    }
+    if (clear.length) { const cut = []; for (let k = 0, n = Math.min(24, clear.length); k < n; k++) { const c = clear[Math.floor(k * clear.length / n)], s = check({ ...bare, items: [...bare.items, c] }, { baseline: bare }).filter(s => s.kind === 'path'); if (s.length) cut.push(s); } const best = cut.sort((a, b) => a.length - b.length)[0]; return best ? { kind: 'path', id: (best.find(s => s.id !== it.id) || best[0]).id } : { kind: null }; }
+    return { kind: ['door', 'overlap', 'both'].find(k => seen[k]) || 'wall' };
+  }
+  // The pieces in a room that one from a shop could take the place of. A scan calls every high table a dining table: away from where people eat, that is the desk.
+  const EAT = /kitchen|dining|breakfast/i, LOUNGE = /living|lounge|family|sitting/i, HOME = { 'dining table': EAT, chair: EAT, desk: /study|office|work/i, sofa: LOUNGE, armchair: LOUNGE, 'coffee table': LOUNGE, tv: LOUNGE };
+  const standing = (room, type) => { const l = t => room.items.filter(i => i.type === t && movable(i)), same = l(type); return same.length || type !== 'desk' || EAT.test(room.name) || LOUNGE.test(room.name) ? same : l('dining table'); };
+  // One piece tried in every room that has its kind, the most sensible room first: where it fits, then where another spot is free, then where such a thing
+  // belongs, then (a bed, a rug) by the size nearest to it, then the largest. Each: { room, old, v (tryHere's answer), spot (placeNew's, when it fits in no
+  // room), locked, many: more than one was tried there }. `want`: the piece that was picked. `no`: rooms the server refused, and its words.
+  function whereFits(rooms, it, { want = null, no = new Map() } = {}) {
+    const size = o => Math.abs(o.w - it.w) + Math.abs(o.d - it.d), near = ['bed', 'rug'].includes(it.type), list = rooms.map(room => {
+      const all = standing(room, it.type), free = all.filter(i => !i.locked && !group(room, i.id).items.some(o => o.locked)); if (!all.length) return null; if (!free.length) return { room, old: all[0], v: null, spot: null, locked: true };
+      const one = free.find(i => i.id === want), tried = (one ? [one] : near ? [...free].sort((a, b) => size(a) - size(b)) : free).map(old => ({ old, v: tryHere(room, old.id, it) })), best = tried.find(o => o.v.fits) || tried[0], said = no.get(room.id);
+      return { room, old: best.old, v: said ? { ...best.v, fits: false, room: null, said } : best.v, spot: null, locked: false, many: tried.length > 1 && tried.length === all.length };
+    }).filter(Boolean);
+    if (!list.some(o => o.v && o.v.fits)) for (const o of list) if (!o.locked) o.spot = placeNew(o.room, it, o.old.id);
+    const rank = o => (o.locked ? 3 : o.v.fits ? 0 : o.spot ? 1 : 2), home = o => (HOME[it.type] && !HOME[it.type].test(o.room.name) ? (/bed|kid|study|office|nurser|guest/i.test(o.room.name) ? 2 : 1) : 0);
+    return list.sort((a, b) => rank(a) - rank(b) || home(a) - home(b) || (near ? size(a.old) - size(b.old) : 0) || Math.abs(area(b.room.poly)) - Math.abs(area(a.room.poly)));
+  }
   // The floor a doorway needs, for the picture of what is wrong: the one `i` stands in the most.
   function doorIn(room, i) { const c = corners(i); return doorZones(room).map(z => ({ z, k: overlap(c, z) })).sort((a, b) => b.k - a.k).filter(o => o.k > 0).map(o => o.z)[0] || null; }
   // Names as they read inside a sentence: "Wool rug, berry" is "wool rug", a TV stays a TV.
@@ -948,5 +976,5 @@ Reply with JSON only, in this shape:
     const mid = Math.max(left + w / 2, Math.min(right - w / 2, x)), above = Math.min(y, y0 + 26) - 16 - h, under = above < top;
     return { x: mid - w / 2, y: Math.max(top, Math.min(bottom - h, under ? y1 + 14 : above)), under, tip: Math.min(w - 22, Math.max(22, x - (mid - w / 2))) };
   }
-  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, tryHere, placeNew, doorIn, merge, sameRoom, openHouse, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, newIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, mentions, limitIn, landChanges, takeAnswer, twin, planAnswer, planTries, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
+  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, tryHere, placeNew, whyNowhere, whereFits, doorIn, merge, sameRoom, openHouse, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, newIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, roomInText, requestRoom, mentions, limitIn, landChanges, takeAnswer, twin, planAnswer, planTries, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
 });

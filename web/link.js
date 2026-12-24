@@ -20,53 +20,69 @@ export function three(t) {
 
 export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear, keys }) {
   const bar = $('#paste'), field = $('#url'), body = $('#link-body'), card = $('#linkcard'), title = $('#link-title'), line = $('#tagline'), tries = $('#tries'), marks = $('#marks'), still = matchMedia('(prefers-reduced-motion: reduce)').matches; let shown = false, front = false, some = [], tagged = ''; let job = null, unit = 'cm'; try { unit = localStorage.getItem('unit') === 'in' ? 'in' : 'cm'; } catch {}
-  // job: { url, id, stop, state: reading | size | which | fits | no | failed | locked, p: the product, room, old: the piece it would replace, v: core.js's verdict, step: the one step to undo }
+  // job: { url, id, stop, state: reading | trying | size | which | fits | no | failed | locked, p: the product, room, old: the piece it would replace, v: core.js's verdict, step: the one step to undo }
   const now = (j) => job === j, busy = () => at().away || !view() || !!hands()?.held || !!view()?.held;
 
   async function ask(e) {
     e.preventDefault(); if (off()) return typeIt(); const url = address(field.value), w = at(); if (!field.value.trim()) return field.focus(); if (busy()) return tell('Wait until the room is finished, then try the link.', { ms: 4000 });
-    close(true); clear(); tell(null); const j = job = { url, state: 'reading', want: w.piece && C.movable(w.piece) ? w.piece.id : null, from: w.room?.id || null, t0: Date.now() }; field.blur();
+    tell(null); close(true); clear(); const j = job = { url, state: 'reading', want: w.piece && C.movable(w.piece) ? w.piece.id : null, from: w.room?.id || null, t0: Date.now() }; field.blur();
     if (!url) return fail(j, 'That isn’t a link.', 'Copy the address of the piece’s own page in the shop, and paste all of it.'); draw(); j.late = setTimeout(() => { if (now(j) && j.state === 'reading') { j.stop?.(); fail(j, 'The page took too long.', 'Try the link again, or type the size yourself.', true); } }, LIMIT * 1000);
-    try { const r = await live.read(url, (g) => { if (now(j)) heard(j, g); }); if (!now(j)) return r.stop(); j.id = r.id; j.stop = r.stop; if (j.early) heard(j, j.early); } catch (e) { if (now(j)) fail(j, 'That page can’t be read right now.', e.said || 'The server can’t be reached. You can still type the size.', true); }
+    try { const r = await live.read(url, (g) => { if (now(j)) heard(j, g); }); if (!now(j)) return r.stop(); j.id = r.id; j.stop = r.stop; if (j.early) heard(j, j.early); } catch (e) { if (now(j)) fail(j, 'That page can’t be read right now.', fresh(e.said) || 'The server can’t be reached. You can still type the size.', true); }
   }
   function heard(j, g) {
     if (!j.id) { j.early = g; return; } if (g.product) j.p = g.product; if (j.state !== 'reading' && !(['size', 'sides'].includes(j.state) && j.sent)) return;
     if (g.status === 'reading') return; clearTimeout(j.late); if (g.status === 'ready') { j.got = j.sent; j.sent = j.fixing = false; return judge(j); } if (g.status === 'needs_size') { if (j.sent) return; j.note = String(g.message || '').slice(0, 160); return state(j, g.product?.loose ? 'sides' : 'size'); }
-    fail(j, 'That page couldn’t be read.', g.message || 'Some shops don’t let their pages be read.', true);
+    fail(j, 'That page couldn’t be read.', fresh(g.message) || 'Some shops don’t let their pages be read.', true);
   }
   // no page to read, or none we could: the size is typed, and core.js answers here. Such a piece has no record on the server; it is saved like one of your own, without a price
   function typeIt(from) {
     const w = at(), k = w.piece && C.movable(w.piece) ? w.piece.type : 'sofa'; if (busy()) return tell('Wait until the room is finished, then try again.', { ms: 4000 });
-    close(true); clear(); tell(null); const j = job = { url: from?.url || null, typed: true, asks: true, want: from ? from.want : w.piece && C.movable(w.piece) ? w.piece.id : null, p: { type: k }, from: w.room?.id || null }; state(j, 'size'); $('.dims input', body)?.focus({ preventScroll: true });
+    tell(null); close(true); clear(); const j = job = { url: from?.url || null, typed: true, asks: true, want: from ? from.want : w.piece && C.movable(w.piece) ? w.piece.id : null, p: { type: k }, from: w.room?.id || null }; state(j, 'size'); $('.dims input', body)?.focus({ preventScroll: true });
   }
+  const fresh = (m) => String(m || '').replace(/^(That|The) page (couldn|can)[’']t be read( right now)?\.\s*/i, ''); // the card's heading has said that already
   const off = () => live.on && !live.status.firecrawl;
   const state = (j, s) => { j.state = s; draw(); card.closest('#slot').scrollTop = 0; if (document.activeElement === document.body || document.activeElement === field) $(s === 'size' ? 'input' : 'button.main', body)?.focus({ preventScroll: true }); };
   const fail = (j, head, why, type = false) => { clearTimeout(j.late); Object.assign(j, { head, why, type }); state(j, 'failed'); };
 
   // ---------- which room, which piece, and does it fit ----------
-  const like = (r, t) => r.items.filter((i) => i.type === t && C.movable(i));
+  // core.js's whereFits answers for a room, or, from outside every room, for all that have such a piece: "doesn't fit" is then true of each of them
   async function judge(j, where) { // where: { room } chosen by the visitor
-    const w = at(), t = j.p.type, rooms = w.rooms; let r = where?.room || w.room; if (!r) { r = rooms.filter((r) => like(r, t).length).sort((a, b) => Math.abs(C.area(b.poly)) - Math.abs(C.area(a.poly)))[0]; if (!r) { j.rooms = rooms.filter(C.furnishable); return state(j, 'which'); } }
-    j.room = r; j.going = true; if (view().focus.room !== r.id) view().focusRoom(r.id); const V = view(); while (V === view() && !V.resting()) await tick(30); if (!now(j) || V !== view() || V.focus.room !== r.id) { if (now(j)) close(true); return; } j.going = false;
-    const all = like(r, t), free = all.filter((i) => !i.locked && !C.group(r, i.id).items.some((o) => o.locked)), it = j.it = C.asItem({ ...j.p, ...(j.typed ? { sku: undefined } : {}), price: j.p.currency === 'USD' ? j.p.price || 0 : 0 }, j.typed ? { id: 'typed-' + C.uid('p') } : undefined), one = free.find((i) => i.id === j.want); j.old = null; j.v = null;
-    if (!all.length) { j.other = rooms.find((o) => o !== r && like(o, t).length) || null; j.spot = C.placeNew(r, it); return state(j, 'none'); } if (!free.length) { j.old = all[0]; return state(j, 'locked'); }
-    const tried = (one ? [one] : free).map((i) => ({ old: i, v: C.tryHere(r, i.id, it) })), best = tried.find((o) => o.v.fits) || tried[0]; j.old = C.clone(best.old); j.v = best.v;
-    if (best.v.fits && j.id) { const s = await live.fit(j.id, r.id, best.old.id); if (!now(j)) return; if (s && s.fits === false) { j.v = { ...best.v, fits: false, said: String(s.reason || '').slice(0, 160) }; } } // the server runs the same check on the room it holds. When they differ, no is no
-    if (j.v.fits) return put(j, best.v.room, [[best.old.id, it.id]]); j.spot = C.placeNew(r, it, best.old.id); wrong(j);
+    const t = j.p.type, it = j.it = C.asItem({ ...j.p, ...(j.typed ? { sku: undefined } : {}), price: j.p.currency === 'USD' ? j.p.price || 0 : 0 }, j.typed ? { id: 'typed-' + C.uid('p') } : undefined), no = new Map(); let r = where?.room || at().room, o, plan, V;
+    if (where || !j.room) j.all = !r; if (j.all) r = null;
+    for (let tries = 0; ; tries++) { // the server runs the same check on the room it holds. When they differ, no is no, and the next room is asked for
+      const rooms = at().rooms, look = () => C.whereFits(j.all ? rooms : [r], it, { no, want: j.all ? null : j.want }); plan = look(); while (j.id && plan[0]?.v?.fits) { const s = await live.fit(j.id, plan[0].room.id, plan[0].old.id); if (!now(j)) return; if (!s || s.fits !== false || no.has(plan[0].room.id)) break; no.set(plan[0].room.id, String(s.reason || 'It doesn’t fit there.').slice(0, 160)); plan = look(); }
+      if (j.all && !plan.length) { j.rooms = rooms.filter(C.furnishable); return state(j, 'which'); } if (j.all) r = plan[0].room; if ((V = view()).focus.room === r.id && V.resting()) break; if (tries > 3) break;
+      j.room = r; j.going = true; j.state = 'trying'; if (V.focus.room !== r.id) V.focusRoom(r.id); while (V === view() && !V.resting()) await tick(30); if (!now(j)) return; if (V !== view() || V.focus.room !== r.id) return close(true); j.going = false; // and once more on arrival: someone else may have moved something meanwhile
+    }
+    j.room = r; j.plan = plan; o = plan[0]; j.old = j.v = j.spot = j.other = j.why = null; j.moved = false; const rest = () => C.whereFits(at().rooms.filter((q) => q !== r), it), best = () => { const b = rest()[0]; return b?.v?.fits ? b.room : null; };
+    if (!o) { j.other = best() || rest().find((q) => !q.locked)?.room || null; j.spot = C.placeNew(r, it); if (!j.spot) j.why = C.whyNowhere(r, it); return state(j, 'none'); } j.old = C.clone(o.old); if (o.locked) return state(j, 'locked'); j.v = o.v; j.many = o.many;
+    if (o.v.fits) return put(j, o.v.room, [[o.old.id, it.id]]); j.spot = o.spot; if (!j.spot) j.why = C.whyNowhere(r, it, o.old.id); if (!j.all) j.other = best(); wrong(j);
   }
   const plain = (j) => { const { room: r, v } = j; return ofIt(v.said || C.reason(C.findRoom(at().house, r.id).floor.rooms, r, v.why, v.at)); };
   async function wrong(j) { // the thing itself where it would stand, and what it is in the way of
     j.reason = plain(j); hands().drop(); state(j, 'no'); const { v, room: r } = j; try { await view().wrong(r.id, { at: v.at, old: j.old.id, door: v.why?.kind === 'door' ? C.doorIn(r, v.at) : null, other: v.why?.kind === 'overlap' ? v.why.other : null }); } catch (e) { console.warn(e); } if (!now(j) || j.state !== 'no') view()?.right(); else label();
   }
   async function put(j, room, pairs) { // tried in the room at once, as one step to undo
-    view().right(); const step = await hands().attempt(j.room, room, pairs, j.it.id); if (!now(j)) { return; } if (!step) return fail(j, 'The 3D shape didn’t load.', 'Nothing has changed. Check the connection and try again.'); j.step = step; state(j, 'fits');
+    view().right(); const step = await hands().attempt(j.room, room, pairs, j.it.id); if (!now(j)) { return; } if (!step) return fail(j, 'The 3D shape didn’t load.', 'Nothing has changed. Check the connection and try again.'); j.step = step; tell(null); state(j, 'fits');
   }
 
   // ---------- the card ----------
   const size = (o) => (unit === 'in' ? [o.w, o.d, o.h].map((v) => Math.round(v / .0254 * 10) / 10 + '″') : [o.w, o.d, o.h].map((v) => Math.round(v * 1000) / 10)), row = (o) => { const [w, d, h] = size(o); return `${w} × ${d}${unit === 'cm' ? ' cm' : ''}, ${h}${unit === 'cm' ? ' cm' : ''} high`; };
   const thing = (j) => { const p = j.p, m = price(p); return `<div class="thing"><b>${esc(p.name)}</b><p>${row(p)}</p>${j.typed && !p.url ? '</div>' : `<div class="buy">${m ? `<span class="new">${esc(m)}</span>` : `<span class="none">${j.typed ? 'Price not read' : 'No price on the page'}</span>`}${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(p.shop || 'The shop')}${OUT}</a>` : ''}</div></div>`}`; };
   const fine = (j) => `<p class="fine">The shape is our nearest 3D model, stretched to the real size. ${j.p.sizeFrom === 'you' ? 'You gave the size.' : 'The size is from the shop’s page.'}${j.p.price != null && j.p.currency !== 'USD' ? ' The price is not in dollars, so it is not in any sum here.' : ''} <button class="inline" data-link="fix">Correct the size</button></p>`;
-  const btn = (does, t, main) => `<button class="btn${main ? ' main' : ''}" data-link="${does}">${t}</button>`, two = (h) => `<div class="two">${h}</div>`, yours = (j) => (j.old.sku ? 'the' : 'your');
+  const btn = (does, t, main) => `<button class="btn${main ? ' main' : ''}" data-link="${does}">${t}</button>`, two = (h) => `<div class="two">${h}</div>`, yours = (j) => (j.old.sku ? 'the' : 'your'), its = (j) => (j.old.type === j.p.type ? word(j.old.type) : C.inWords(j.old.name)), list = (l, or) => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ${or} ${l[l.length - 1]}`;
+  const verdict = (yes, head, where, why) => `<div class="verdict ${yes ? 'yes' : 'no'}"><strong>${head} <span>${where}</span></strong><p>${why}</p></div>`;
+  // where it does not fit, no wider than what was tried: every room that has such a piece, or this one, or only the place of the piece that stands there
+  function nowhereIn(j) {
+    const r = esc(low(j.room)), t = esc(its(j)), one = esc(a(its(j))), tried = j.plan.filter((o) => !o.locked), where = tried.length > 3 ? `any of the ${tried.length} rooms with ${one}` : 'the ' + list(tried.map((o) => esc(low(o.room))), 'or'); if (tried.length > 1) return j.spot ? `in place of ${one} in ${where}` : `in ${where}`;
+    return !j.spot ? `in the ${r}` : j.many ? `in place of any ${t} in the ${r}` : `where ${yours(j)} ${t} is in the ${r}`;
+  }
+  // why there is no other place in the room either, in core.js's words for it: a blocked way is not a lack of space
+  function cause(j) {
+    const { kind, id } = j.why || {}, what = kind === 'path' && j.room.items.find((i) => i.id === id);
+    return { path: what ? `There is floor for it, but wherever it stands it would block the way to something, like the ${esc(C.inWords(what.name))}.` : 'There is floor for it, but it would leave no clear way to it from the door.', door: 'The only free floor big enough is in front of a door.', overlap: 'The other furniture leaves no free spot of that size.', both: 'Between the doors and the other furniture, there is no free spot of that size.', wall: 'The room itself is too small for it.' }[kind] || 'We found no free place where it passes the check.';
+  }
+  const apart = (j) => { const l = j.all ? j.plan.filter((o) => o.locked) : []; return l.length ? ` The ${list(l.map((o) => esc(low(o.room))), 'and')} ${l.length === 1 ? 'was' : 'were'} not tried: the ${esc(word(l[0].old.type))} there is locked.` : ''; };
   function form(j) {
     const p = j.p || {}, v = (n) => (p[n] ? String(unit === 'in' ? Math.round(p[n] / .0254 * 10) / 10 : Math.round(p[n] * 1000) / 10) : ''), missing = ['w', 'd', 'h'].filter((n) => !p[n]).length;
     return `<form id="sizes" novalidate>${p.name ? `<p class="named">${esc(p.name)}</p>` : ''}<p class="lead">${j.asks ? 'You find it on the shop’s page, under “dimensions”. You can paste all three at once, like 228 x 95 x 83.' : j.fixing ? 'Measure it, or look for “dimensions” on the shop’s page.' : !missing && j.p ? 'We read its size, but not what kind of piece it is.' : `${esc(j.note || 'The page didn’t give a size we can trust.')} Type it here, or paste all three, like 228 x 95 x 83.`}</p>
@@ -84,13 +100,16 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
   function words(j) { // → [the card's title, its body]
     const t = j.p?.type && word(j.p.type), r = j.room && esc(low(j.room));
     if (j.state === 'reading') return ['Reading the page', `<div class="read"><p>${esc(new URL(j.url).hostname.replace(/^www\./, ''))}</p><i class="run" aria-hidden="true"></i><small>Looking for its name, price and size. It works on a private link we just made for this house.</small></div>`];
+    if (j.state === 'trying') return [`Trying it in the ${r}`, thing(j)];
     if (j.state === 'size') return [j.fixing ? 'Correct the size' : !j.typed && j.p && j.p.w && j.p.d && j.p.h ? 'What is it?' : 'How big is it?', form(j)];
     if (j.state === 'sides') return sides(j);
     if (j.state === 'which') return [`Where should ${esc(a(j.p.type))} go?`, `${thing(j)}<p class="lead">There is none in this house yet. Choose a room.</p><div class="rooms">${j.rooms.map((o) => `<button class="btn" data-link="room" data-id="${esc(o.id)}">${esc(o.name)}</button>`).join('')}</div>`];
-    if (j.state === 'none') return [`No ${esc(t)} in the ${r} yet`, `${thing(j)}<p class="lead">${j.spot ? 'There is nothing to swap it with, but there is room for it.' : `There is no free spot in the ${r} that is big enough.`}</p>${two((j.spot ? btn('spot', 'Find a place for it', true) : '') + (j.other ? btn('other', `Try it in the ${esc(low(j.other))}`, !j.spot) : ''))}${fine(j)}`];
-    if (j.state === 'locked') return [`The ${esc(t)} is locked`, `${thing(j)}<p class="lead">You asked for it to stay where it is. Unlock it to try this one in its place.</p>${two(btn('unlock', 'Unlock and try', true) + btn('close', 'Leave it'))}`];
-    if (j.state === 'fits') return ['', `<div class="verdict yes"><strong>${j.v?.fits === false || !j.old ? 'Fits here' : 'Fits'}</strong><p>${j.old ? `${j.moved ? 'Tried in another spot, instead of' : 'Tried in place of'} ${yours(j)} ${esc(C.inWords(j.old.name))}.` : `Tried as a new piece in the ${r}.`}</p></div>${thing(j)}${two(btn('keep', 'Keep it', true) + btn('back', j.old ? `Put the ${esc(word(j.old.type))} back` : 'Take it out'))}${fine(j)}`];
-    if (j.state === 'no') return ['', `<div class="verdict no"><strong>Doesn’t fit</strong><p>${esc(j.reason)}</p></div>${thing(j)}${two((j.spot ? btn('spot', 'Try another spot', true) : '') + btn('another', 'Try another link', !j.spot) + (j.spot ? btn('close', `Keep the ${esc(word(j.old.type))}`) : ''))}${j.spot ? '' : `<p class="lead after">Nowhere else in the ${r} is big enough either.</p>`}${fine(j)}`];
+    const other = (main) => (j.other ? btn('other', `Try it in the ${esc(low(j.other))}`, main) : '');
+    if (j.state === 'none') return [`No ${esc(t)} in the ${r} yet`, `${thing(j)}<p class="lead">${j.spot ? 'There is nothing to swap it with, but there is room for it.' : cause(j)}</p>${two((j.spot ? btn('spot', 'Find a place for it', true) : '') + other(!j.spot))}${fine(j)}`];
+    if (j.state === 'locked') return [`The ${esc(its(j))} is locked`, `${thing(j)}<p class="lead">You asked for it to stay where it is. Unlock it to try this one in its place.</p>${two(btn('unlock', 'Unlock and try', true) + btn('close', 'Leave it'))}`];
+    if (j.state === 'fits') return ['', `${verdict(true, 'Fits', `in the ${r}`, j.old ? `${j.moved ? 'Tried in another spot, instead of' : 'Tried in place of'} ${yours(j)} ${esc(C.inWords(j.old.name))}.` : 'Tried as a new piece.')}${thing(j)}${two(btn('keep', 'Keep it', true) + btn('back', j.old ? `Put the ${esc(its(j))} back` : 'Take it out'))}${fine(j)}`];
+    if (j.state === 'no') { const more = j.plan.filter((o) => !o.locked).length > 1, reason = more ? `In the ${r}, ${esc(/^It /.test(j.reason) ? 'i' + j.reason.slice(1) : j.reason.replace(/^The /, 'the '))}` : esc(j.reason);
+      return ['', `${verdict(false, 'Doesn’t fit', nowhereIn(j), reason)}${thing(j)}${two((j.spot ? btn('spot', 'Try another spot', true) : '') + other(!j.spot) + btn('another', 'Try another link', !j.spot && !j.other) + (j.spot && !j.other ? btn('close', `Keep the ${esc(its(j))}`) : ''))}<p class="lead after">${j.spot ? `There is another place for it in the ${r}.` : `Nowhere else in the ${r} works either. ${cause(j)}`}${apart(j)}</p>${fine(j)}`]; }
     return [esc(j.head), `<p class="lead">${esc(j.why)}</p>${two((j.type ? btn('type', 'Type the size', true) : '') + btn('another', 'Try another link', !j.type))}`];
   }
   function paint() {
@@ -101,10 +120,10 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
     if (job) { const [head, html] = words(job); title.textContent = ''; title.innerHTML = head; card.classList.toggle('bare-head', !head); set(body, html); }
   }
   const back = { // the buttons
-    async keep() { const j = job, p = j.p; hands().settleTrial(); close(true); field.value = ''; paint(); tell(`Kept. The ${low(j.room)} has the ${C.inWords(p.name)} now.`, { ms: 4000 }); },
+    keep() { close(); field.value = ''; paint(); },
     async back() { const j = job; if (!j.step) return; j.step = null; await hands().takeBack(); close(); },
     async spot() { const j = job, s = j.spot; if (!s || j.moving) return; j.moving = true; j.moved = !!j.old; j.it = s.at; await put(j, s.room, j.old ? [[j.old.id, s.at.id]] : []); j.moving = false; },
-    other() { const j = job; j.want = null; judge(j, { room: j.other }); }, room(b) { const j = job, r = C.findRoom(at().house, b.dataset.id)?.room; if (r) judge(j, { room: r }); },
+    other() { const j = job; j.want = null; view().right(); judge(j, { room: j.other }); }, room(b) { const j = job, r = C.findRoom(at().house, b.dataset.id)?.room; if (r) judge(j, { room: r }); },
     unlock() { const j = job; for (const i of C.group(j.room, j.old.id).items) i.locked = false; judge(j); },
     another() { close(); field.value = ''; paint(); field.focus({ preventScroll: true }); }, type() { typeIt(job); },
     byhand() { state(job, 'size'); $('.dims input', body)?.focus({ preventScroll: true }); }, unside() { job.got3 = []; draw(); }, unit3(b) { job.unit = b.dataset.k; draw(); $('.picks .btn', body)?.focus({ preventScroll: true }); },
@@ -128,7 +147,11 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
     const j = job, p = j?.state === 'no' && view()?.wrongAt?.(); if (!p) { if (tagged) { tagged = ''; marks.innerHTML = ''; } return; } const why = j.v.why || {}, spot = !p.spot ? '' : why.kind === 'door' ? 'Doorway' : why.kind === 'overlap' ? C.inWords(j.room.items.find((i) => i.id === why.other)?.name || '').replace(/^./, (c) => c.toUpperCase()) : '', html = `<span class="mk">${esc(j.p.name.split(',')[0])}</span>${spot ? `<span class="mk no">${esc(spot)}</span>` : ''}`;
     if (tagged !== html) { tagged = html; marks.innerHTML = html; } const [a, b] = marks.children, put = (e, [x, y]) => { e.style.transform = `translate(${Math.round(Math.max(e.offsetWidth / 2 + 8, Math.min(innerWidth - e.offsetWidth / 2 - 8, x)))}px, ${Math.round(y)}px) translate(-50%, -50%)`; }; let [x, y] = p.piece; y -= 26; if (b) { const [u, v] = p.spot, near = Math.abs(u - x) < (a.offsetWidth + b.offsetWidth) / 2 + 8 && Math.abs(v - y) < 32; put(b, p.spot); if (near) y = v - 34; } put(a, [x, y]);
   }
-  function close(quiet) { const j = job; if (!j) return; job = null; clearTimeout(j.late); j.stop?.(); view()?.right?.(); if (j.step) hands()?.settleTrial(); if (!quiet) draw(); } // a piece that is being tried stays, as everywhere else
+  function close(quiet) { const j = job; if (!j) return; job = null; clearTimeout(j.late); j.stop?.(); view()?.right?.(); if (j.step) { hands()?.settleTrial(); kept(j); } if (!quiet) draw(); }
+  // a piece that is being tried stays when its card goes, as everywhere else, however it goes: that is said, and one press takes it back
+  function kept(j) {
+    const s = j.step, H = hands(); tell(`Kept. The ${low(j.room)} has the ${C.inWords(j.p.name)} now.`, { ms: 9000, label: 'Undo', act: async () => { if (at().away || hands() !== H || !await H.undoOnly(s)) tell('Something changed after that. Use the undo arrow, one step at a time.', { ms: 5000 }); } });
+  }
 
   // ---------- presses and keys ----------
   bar.addEventListener('submit', ask); $('#offnote').addEventListener('click', () => typeIt()); field.addEventListener('input', () => bar.classList.toggle('ready', !!field.value.trim())); field.addEventListener('focus', () => field.select());

@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { CAP, hashOf, headline, nextRun, report, score, table, takeRead, tally } from '../../tools/links-test.mjs';
+import { CAP, hashOf, headline, intoDoc, nextRun, report, score, table, takeRead, tally } from '../../tools/links-test.mjs';
 
 const T = { truth: 'read', nameMust: ['kivik'], price: 1299, currency: 'USD', width: 2.27, depth: 0.95, height: 0.83 }, P = { name: 'KIVIK sofa', w: 2.27, d: 0.95, h: 0.83, price: 1299, currency: 'USD' };
 const ready = (o) => ({ status: 'ready', product: { ...P, ...o } }), ask = (o) => ({ status: 'needs_size', message: 'How deep?', product: { ...P, d: null, ...o } }), is = (got, truth, s) => assert.equal(score(got, truth).score, s, JSON.stringify(got));
@@ -29,4 +29,6 @@ assert.throws(() => nextRun('held-out', [run('right')], [run('right')]), /never 
 const at = (f) => new URL(f, import.meta.url).pathname, { links } = JSON.parse(readFileSync(at('links.json'), 'utf8')), truth = JSON.parse(readFileSync(at('truth.json'), 'utf8')).links;
 assert.equal(links.length, 20); assert.equal(links.filter((l) => l.set === 'development').length, 12); assert.equal(new Set(links.map((l) => l.url)).size, 20); assert.deepEqual(Object.keys(truth), links.map((l) => l.id)); assert(readFileSync(at('../../docs/links.md'), 'utf8').includes(hashOf(at('links.json'))), 'no link was swapped');
 for (const t of Object.values(truth)) if (t.truth === 'read') for (const s of ['width', 'depth', 'height']) assert(t[s] === null ? t.inches[s] === null : Math.abs(t[s] - t.inches[s] * 0.0254) < 1e-4);
+{ const doc = readFileSync(at('../../docs/links.md'), 'utf8'), again = intoDoc(intoDoc(doc, 'new tables, $1 $&'), 'newer tables'), hand = 'Held-out links, checked by hand: of 8, 5 read right, 2 asked for the size, 0 failed, 1 wrong.'; // running the tool again keeps what people wrote
+  assert(again.includes(hand) && again.indexOf(hand) < again.indexOf('newer tables') && again.indexOf('newer tables') < again.indexOf('What the tables above can')); assert(!again.includes('new tables,')); assert.equal(again.slice(0, again.indexOf('<!-- results')), doc.slice(0, doc.indexOf('<!-- results'))); assert.throws(() => intoDoc('no marks', 'x')); }
 console.log('links: the scorer, the ledger and the once-only rule are good');

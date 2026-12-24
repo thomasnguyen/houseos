@@ -26,12 +26,14 @@ export const read = internalAction({
 
 const size = v.union(v.number(), v.null()), words = v.union(v.string(), v.null());
 export const finish = internalMutation({
-  args: { productId: v.id('products'), message: words, found: v.union(v.null(), v.object({ name: v.string(), type: words, price: size, currency: words, w: size, d: size, h: size, color: v.string(), loose: v.optional(v.object({ text: v.string(), n: v.array(v.number()), unit: v.union(v.literal('mm'), v.literal('cm'), v.literal('m'), v.literal('in'), v.literal('ft'), v.null()) })) })) },
-  handler: async (ctx, { productId, message, found }) => {
+  args: { productId: v.id('products'), message: words, found: v.union(v.null(), v.object({ name: v.string(), type: words, price: size, currency: words, w: size, d: size, h: size, color: v.string(), clash: v.optional(v.array(v.union(v.literal('w'), v.literal('d'), v.literal('h')))), loose: v.optional(v.object({ text: v.string(), n: v.array(v.number()), unit: v.union(v.literal('mm'), v.literal('cm'), v.literal('m'), v.literal('in'), v.literal('ft'), v.null()) })) })) },
+  handler: async (ctx, { productId, message, found: read }) => {
     const p = await ctx.db.get(productId); if (p?.status !== 'reading') return;
-    if (!found) return void (await ctx.db.patch(productId, { status: 'failed', message: message ?? 'That page couldn’t be read.' }));
-    const missing = [!found.type && 'what kind of piece it is', !found.w && 'how wide it is', !found.d && 'how deep it is', !found.h && 'how high it is'].filter(Boolean);
-    await ctx.db.patch(productId, missing.length ? { ...found, status: 'needs_size', message: `We couldn’t tell from the page ${missing.join(', ').replace(/, ([^,]*)$/, ' or $1')}.` } : { ...found, status: 'ready', sizeFrom: 'page' });
+    if (!read) return void (await ctx.db.patch(productId, { status: 'failed', message: message ?? 'That page couldn’t be read.' }));
+    const { clash = [], ...found } = read, list = (a: string[]) => a.join(', ').replace(/, ([^,]*)$/, ' or $1'), SIDES = [['w', 'how wide it is'], ['d', 'how deep it is'], ['h', 'how high it is']] as const;
+    const twice = SIDES.filter(([s]) => clash.includes(s)).map(([, t]) => t), missing = [...(found.type ? [] : ['what kind of piece it is']), ...SIDES.filter(([s]) => !found[s] && !clash.includes(s)).map(([, t]) => t)];
+    const why = [twice.length && `The page gives two different sizes for ${list(twice).replace(' or ', ' and ')}.`, missing.length && `We couldn’t tell from the page ${list(missing)}.`].filter(Boolean).join(' ');
+    await ctx.db.patch(productId, why ? { ...found, status: 'needs_size', message: why } : { ...found, status: 'ready', sizeFrom: 'page' });
   },
 });
 // If the reading died without a word, say so instead of waiting for ever

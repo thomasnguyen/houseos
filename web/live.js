@@ -4,6 +4,7 @@
 const C = window.Core, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), guarded = (f) => { try { return f(); } catch { return null; } };
 const BEAT = 10000, local = (h) => ['localhost', '127.0.0.1', '[::1]'].includes(h);
 export const slugIn = (search) => { const s = new URLSearchParams(search).get('house') || ''; return /^[\w-]{16,100}$/.test(s) ? s : ''; }; // the workbench uses ?house=sample and ?house=mine for its own two
+export const brokenIn = (search) => { const s = new URLSearchParams(search).get('house'); return s !== null && !/^(sample|mine)$/.test(s) && !slugIn(search); }; // a link to a house that lost its end on the way
 const address = (u) => guarded(() => { const a = new URL(u); return a.protocol === 'https:' || (a.protocol === 'http:' && local(a.hostname)) ? a.origin : null; });
 const later = (p, ms, why = 'slow') => Promise.race([p, wait(ms).then(() => { throw new Error(why); })]);
 // A random id of our own, kept in this browser. It is a secret between this browser and the server: other people see another one.

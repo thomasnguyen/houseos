@@ -1,0 +1,329 @@
+{
+  "set": "development",
+  "live": true,
+  "n": 1,
+  "started": "2026-12-24T02:19:32.747Z",
+  "linksSha256": "3b7fe6607a7b33213900c638d309ac8410da0b028a92b863c8c3f5129e106f68",
+  "finished": "2026-12-24T02:22:23.332Z",
+  "rows": [
+    {
+      "id": "ikea-sofa-1",
+      "shop": "IKEA",
+      "kind": "sofa",
+      "url": "https://www.ikea.com/us/en/p/kivik-sofa-grann-bomstad-black-80519531/",
+      "score": "right",
+      "why": "",
+      "got": {
+        "product": {
+          "color": "#2b2c2f",
+          "currency": "USD",
+          "d": 0.949,
+          "h": 0.829,
+          "name": "KIVIK Sofa, Grann/Bomstad black",
+          "price": 1299,
+          "shop": "ikea.com",
+          "sizeFrom": "page",
+          "sku": "link-jh78kb268v0qr0nmc89pnrsnt98mqyrv",
+          "type": "sofa",
+          "url": "https://www.ikea.com/us/en/p/kivik-sofa-grann-bomstad-black-80519531/",
+          "w": 2.27
+        },
+        "status": "ready"
+      },
+      "seconds": 9.3
+    },
+    {
+      "id": "ikea-table",
+      "shop": "IKEA",
+      "kind": "dining table",
+      "url": "https://www.ikea.com/us/en/p/alhult-extendable-table-black-brown-20600789/",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how deep it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how deep it is.",
+        "product": {
+          "color": "#2b2c2f",
+          "currency": "USD",
+          "d": null,
+          "h": 0.749,
+          "name": "ÅLHULT Extendable table",
+          "price": 199.99,
+          "shop": "ikea.com",
+          "sizeFrom": null,
+          "sku": "link-jh7123m68t004tz42k8enhf4c58mp4q7",
+          "type": "dining table",
+          "url": "https://www.ikea.com/us/en/p/alhult-extendable-table-black-brown-20600789/",
+          "w": 0.8
+        },
+        "status": "needs_size"
+      },
+      "seconds": 4.1
+    },
+    {
+      "id": "ikea-bed",
+      "shop": "IKEA",
+      "kind": "bed",
+      "url": "https://www.ikea.com/us/en/p/tarva-bed-frame-pine-luroey-s29007794/",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how high it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how high it is.",
+        "product": {
+          "color": "#c79a68",
+          "currency": "USD",
+          "d": 2.089,
+          "h": null,
+          "name": "TARVA Bed frame",
+          "price": 199,
+          "shop": "ikea.com",
+          "sizeFrom": null,
+          "sku": "link-jh79xrv202bjzkb5k3rcctpc5x8mp33q",
+          "type": "bed",
+          "url": "https://www.ikea.com/us/en/p/tarva-bed-frame-pine-luroey-s29007794/",
+          "w": 1.6
+        },
+        "status": "needs_size"
+      },
+      "seconds": 8.1
+    },
+    {
+      "id": "wayfair-sofa-1",
+      "shop": "Wayfair",
+      "kind": "sofa",
+      "url": "https://www.wayfair.com/furniture/pdp/latitude-run-minimore-modern-style-91w-wallas-3seater-sofa-w011285997.html",
+      "score": "unchecked",
+      "why": "the shop’s page could not be opened to check this",
+      "got": {
+        "product": {
+          "color": "#d8ccb8",
+          "currency": "USD",
+          "d": 0.94,
+          "h": 0.749,
+          "name": "Minimore Modern 91\" W Upholstered 3-Seater Sofa",
+          "price": 820,
+          "shop": "wayfair.com",
+          "sizeFrom": "page",
+          "sku": "link-jh76b4tammhvn57azmv986ey758mqdzv",
+          "type": "sofa",
+          "url": "https://www.wayfair.com/furniture/pdp/latitude-run-minimore-modern-style-91w-wallas-3seater-sofa-w011285997.html",
+          "w": 2.311
+        },
+        "status": "ready"
+      },
+      "seconds": 25.4
+    },
+    {
+      "id": "wayfair-table",
+      "shop": "Wayfair",
+      "kind": "dining table",
+      "url": "https://www.wayfair.com/furniture/pdp/17-stories-dining-table-w011002009.html",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+        "product": {
+          "color": "#8f5f3c",
+          "currency": "USD",
+          "d": null,
+          "h": null,
+          "name": "Harris Wood Grain and Metal Rectangular Dining Table",
+          "price": 519.99,
+          "shop": "wayfair.com",
+          "sizeFrom": null,
+          "sku": "link-jh79y2paqr79z5zqnep56wf8vh8mqj9m",
+          "type": "dining table",
+          "url": "https://www.wayfair.com/furniture/pdp/17-stories-dining-table-w011002009.html",
+          "w": null
+        },
+        "status": "needs_size"
+      },
+      "seconds": 21.4
+    },
+    {
+      "id": "wayfair-bed",
+      "shop": "Wayfair",
+      "kind": "bed",
+      "url": "https://www.wayfair.com/furniture/pdp/the-twillery-co-platform-bed-w001595285.html",
+      "score": "unchecked",
+      "why": "the shop’s page could not be opened to check this",
+      "got": {
+        "product": {
+          "color": "#b9aea4",
+          "currency": "USD",
+          "d": 2.134,
+          "h": 1.003,
+          "name": "Bamboo wooden King bed frame, tall footboard, heavy duty, no",
+          "price": 146.99,
+          "shop": "wayfair.com",
+          "sizeFrom": "page",
+          "sku": "link-jh71vv8pxke8f496a3kq3zdrhd8mq33c",
+          "type": "bed",
+          "url": "https://www.wayfair.com/furniture/pdp/the-twillery-co-platform-bed-w001595285.html",
+          "w": 1.613
+        },
+        "status": "ready"
+      },
+      "seconds": 23.8
+    },
+    {
+      "id": "westelm-sofa-1",
+      "shop": "West Elm",
+      "kind": "sofa",
+      "url": "https://www.westelm.com/products/shelter-sofa-h1695/",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+        "product": {
+          "color": "#b9aea4",
+          "currency": null,
+          "d": null,
+          "h": null,
+          "name": "Shelter Sofa (59.25\"–92\")",
+          "price": null,
+          "shop": "westelm.com",
+          "sizeFrom": null,
+          "sku": "link-jh74td0ccw4vayhey3c2c9zg418mqz86",
+          "type": "sofa",
+          "url": "https://www.westelm.com/products/shelter-sofa-h1695/",
+          "w": null
+        },
+        "status": "needs_size"
+      },
+      "seconds": 14.9
+    },
+    {
+      "id": "westelm-table",
+      "shop": "West Elm",
+      "kind": "dining table",
+      "url": "https://www.westelm.com/products/mid-century-modern-extendable-dining-table-h10973/?pkey=cshop-by-room&sb=WE",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+        "product": {
+          "color": "#b9aea4",
+          "currency": null,
+          "d": null,
+          "h": null,
+          "name": "Mid-Century Extendable Dining Table (39\"–92\")",
+          "price": null,
+          "shop": "westelm.com",
+          "sizeFrom": null,
+          "sku": "link-jh737c0y9zfqc62cp1x1q1d8rd8mqf66",
+          "type": "dining table",
+          "url": "https://www.westelm.com/products/mid-century-modern-extendable-dining-table-h10973/?pkey=cshop-by-room&sb=WE",
+          "w": null
+        },
+        "status": "needs_size"
+      },
+      "seconds": 16.1
+    },
+    {
+      "id": "westelm-bed",
+      "shop": "West Elm",
+      "kind": "bed",
+      "url": "https://www.westelm.com/products/mid-century-bedframe-acorn-h001/",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+        "product": {
+          "color": "#b9aea4",
+          "currency": "USD",
+          "d": null,
+          "h": null,
+          "name": "Mid-Century Bed",
+          "price": 799,
+          "shop": "westelm.com",
+          "sizeFrom": null,
+          "sku": "link-jh7brmnxy73mw8ajc0kedqfpqd8mqf26",
+          "type": "bed",
+          "url": "https://www.westelm.com/products/mid-century-bedframe-acorn-h001/",
+          "w": null
+        },
+        "status": "needs_size"
+      },
+      "seconds": 23.7
+    },
+    {
+      "id": "article-sofa-1",
+      "shop": "Article",
+      "kind": "sofa",
+      "url": "https://www.article.com/product/22557/timber-90-sofa-olio-green",
+      "score": "right",
+      "why": "",
+      "got": {
+        "product": {
+          "color": "#4f7257",
+          "currency": "USD",
+          "d": 0.914,
+          "h": 0.826,
+          "name": "Timber 90\" Sofa - Olio Green",
+          "price": 1299,
+          "shop": "article.com",
+          "sizeFrom": "page",
+          "sku": "link-jh76vb3zz4jw1fv6xqvmjv12ex8mpjze",
+          "type": "sofa",
+          "url": "https://www.article.com/product/22557/timber-90-sofa-olio-green",
+          "w": 2.286
+        },
+        "status": "ready"
+      },
+      "seconds": 8.5
+    },
+    {
+      "id": "article-table",
+      "shop": "Article",
+      "kind": "dining table",
+      "url": "https://www.article.com/product/30109/plumas-37-5-57-25-extendable-dining-table-white-oak",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how wide it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how wide it is.",
+        "product": {
+          "color": "#c79a68",
+          "currency": "USD",
+          "d": 0.953,
+          "h": 0.762,
+          "name": "Plumas 37.5\" - 57.25\" Extendable Dining Table - White Oak",
+          "price": 799,
+          "shop": "article.com",
+          "sizeFrom": null,
+          "sku": "link-jh7dyc96gqbqtqg6zr2nnq07kd8mqk74",
+          "type": "dining table",
+          "url": "https://www.article.com/product/30109/plumas-37-5-57-25-extendable-dining-table-white-oak",
+          "w": null
+        },
+        "status": "needs_size"
+      },
+      "seconds": 6.5
+    },
+    {
+      "id": "article-bed",
+      "shop": "Article",
+      "kind": "bed",
+      "url": "https://www.article.com/product/31306/lenia-king-panel-bed-walnut",
+      "score": "right",
+      "why": "",
+      "got": {
+        "product": {
+          "color": "#6b4a35",
+          "currency": "USD",
+          "d": 2.102,
+          "h": 1.143,
+          "name": "Lenia King Panel Bed - Walnut",
+          "price": 1299,
+          "shop": "article.com",
+          "sizeFrom": "page",
+          "sku": "link-jh7fxpfpcyf9wt6wy0qqz4pcf98mqa02",
+          "type": "bed",
+          "url": "https://www.article.com/product/31306/lenia-king-panel-bed-walnut",
+          "w": 2.013
+        },
+        "status": "ready"
+      },
+      "seconds": 8.9
+    }
+  ]
+}

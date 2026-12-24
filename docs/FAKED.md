@@ -40,6 +40,7 @@
   give clearly is asked for, and the card then says "You gave the size". The 3D shape is not the product: it is our nearest model of the same type, stretched to the real size
   as far as it takes, in the colour named on the page or a plain one. The card says so. No picture from the shop is shown. Whether it fits is worked out from the footprint and the
   height as a plain box, in the browser and again on the server. It does not know if the piece gets through the front door or up the stairs.
+  The reading can be wrong: of eight real shop links read once on 23 December 2026, one had a wrong depth and height filled in (`docs/links.md`). That fault is fixed since, but the test was not run again. When a shop sells several sizes, the size is the one its page had selected.
 - **A piece you typed the size of, without a link the server could read:** there is no product behind it. It is a plain box of that size, shown as our nearest model stretched
   to it, called "Sofa, size you typed", with no price. It counts as 0 in every sum. In a shared house it is saved like a piece of your own.
 - **Three numbers with no labels on a shop's page:** they are shown as the page prints them and the visitor says which is which. We never guess, and the card then says "You gave the size".
@@ -48,4 +49,5 @@
 - **People in a shared house:** the names (Maple, Juniper and so on) and colours are made up by the server. Nobody has signed in.
 - **Fits by a hair:** an answer trusts the scan and the shop to the centimetre. Measure before buying.
 - **Tests and pictures of the shared house:** `tools/convex-stub.mjs` plays Convex, the shops, the AI and the speech service inside the test. `tools/play-share.mjs --real` and
-  `tools/play-convex.mjs` use a real Convex on this computer, with a stand-in for Firecrawl, Hedra and AssemblyAI. None of these three, nor Sentry, has been called with a real key yet.
+  `tools/play-convex.mjs` use a real Convex on this computer, with a stand-in for Firecrawl, Hedra and AssemblyAI. Firecrawl, AssemblyAI and Sentry have each
+  answered for real, on 23 December 2026 (`docs/live-runs.md`). Hedra has not: it has no key, so every answer from Ask through Convex so far is a stand-in's.

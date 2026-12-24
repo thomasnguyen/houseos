@@ -140,6 +140,7 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
   const engaged = (id, asking) => busy || (!!hand && hand.r.id === id) || (!!trying && view.focus.room === id) || trial?.room === id || ask.peeking() || (!asking && held?.id === id); // this room is not to be saved or changed from outside just now
   return {
     attempt, engaged, get trial() { return trial; }, settleTrial() { if (trial) { trial = null; mark(); draw(); } }, async takeBack() { if (trial && log.peek('undo') === trial) await step('undo'); },
+    async undoOnly(s) { if (busy || hand || inHold() || log.peek('undo') !== s) return false; await step('undo'); return true; }, // that step, and only while it is the last one
     moved(id, f) { log.each((s) => { if (s.room === id) { s.before = f(s.before); s.after = f(s.after); s.moved = true; } }); }, resync(r) { const was = sel; settle(r); if (view.focus.room === r.id) { if (sel) mark(); changed(r.id, was && !sel ? 'Someone else took that piece away.' : ''); } }, // someone else's change came in
     shot: (i) => { if (!pictures.has(i.id)) pictures.set(i.id, view.portrait(i, C.roomsOf(house).find((r) => r.items.includes(i)))); return pictures.get(i.id); },
     get on() { return !!sel; }, get selected() { return inHold() ? null : sel; }, get busy() { return busy; }, get picks() { return picks; }, paint, slideCards, act, ask,

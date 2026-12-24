@@ -91,8 +91,11 @@ export const table = (rows, truth) => ['| Link | Shop | Score | App: W × D × H
   return `| [${r.id}](${r.url}) | ${cell(r.shop)} | ${r.score} | ${p ? [p.w, p.d, p.h].map(cm).join(' × ') : ''} | ${known ? [t.width, t.depth, t.height].map(cm).join(' × ') : 'unknown'} | ${p?.price != null ? `${p.price} ${cell(p.currency)}` : ''} | ${known ? `${t.price} ${t.currency}` : 'unknown'} | ${cell(r.why)}${r.reused ? ' (an earlier answer from today, not a new read)' : ''} |`;
 })].join('\n');
 export function report(sets, truth) { // held-out first, always both
-  return ['held-out', 'development'].map((s) => { const r = sets[s]; return `### ${s === 'held-out' ? 'Held-out links' : 'Development links'}\n\n${r ? `${headline(r.rows)} Run ${r.n}, ${r.started.slice(0, 10)}.\n\n${table(r.rows, truth)}` : 'Not yet measured.'}`; }).join('\n\n');
+  return ['held-out', 'development'].map((s) => { const r = sets[s]; return `### ${s === 'held-out' ? 'Held-out links' : 'Development links'}\n\n${r ? `What the script alone could see (it can’t check a page whose truth is unknown): ${headline(r.rows)} Run ${r.n}, ${new Date(r.started).toLocaleDateString('en-CA')}.\n\n${table(r.rows, truth)}` : 'Not yet measured.'}`; }).join('\n\n');
 }
+
+// Only the part between the marks is the tool's. What a reader wrote above and below it stays, the check by hand first of all
+export const intoDoc = (doc, text) => { const a = doc.indexOf('<!-- results -->'), b = doc.indexOf('<!-- /results -->'); if (a < 0 || b < a) throw new Error('docs/links.md has lost its marks.'); return `${doc.slice(0, a)}<!-- results -->\n${text}\n${doc.slice(b)}`; };
 
 async function live(set, url) {
   const { links } = json(LINKS), truth = json(TRUTH).links, hash = hashOf(LINKS); if (!readFileSync(DOC, 'utf8').includes(hash)) throw new Error('links.json is not the file whose SHA-256 is in docs/links.md. No link may be swapped.');
@@ -102,14 +105,14 @@ async function live(set, url) {
   const before = [...runsOf('development'), ...runsOf('held-out')].filter((r) => r.file !== file).reduce((s, r) => s + r.rows.length, 0);
   const rows = await run({ links: links.filter((l) => l.set === set), truth, url: where, ledger: LEDGER, before, done: again?.rows ?? [], save: (r) => keep(r), live: true }); keep(rows, new Date().toISOString());
   const last = (s) => runsOf(s).filter((r) => r.finished).at(-1), text = report({ development: last('development'), 'held-out': last('held-out') }, truth), doc = readFileSync(DOC, 'utf8');
-  writeFileSync(DOC, doc.replace(/(<!-- results -->)[\s\S]*(<!-- \/results -->)/, (_, a, b) => `${a}\n${text}\n${b}`)); console.log(`\n${set}: ${headline(rows)}\n${file}`);
+  writeFileSync(DOC, intoDoc(doc, text)); console.log(`\n${set}: ${headline(rows)}\n${file}`);
   if (rows.some((r) => r.reused)) console.log('Some answers were read earlier today and used again. For a new run after a change, start from an empty local deployment.');
   if (tally(rows).wrong) { console.log('WRONG must be zero before anything is published.'); process.exitCode = 1; }
 }
 
 // ---------- the stand-in: a local Convex of our own, and a Firecrawl that repeats the size words we wrote down ----------
 async function standIn() {
-  const { links } = json(LINKS), truth = json(TRUTH).links, byUrl = new Map(links.map((l) => [l.url, l])), { cleanUrl } = await import('../convex/page.ts'); for (const l of links) byUrl.set(cleanUrl(l.url).url, l);
+  const { links } = json(LINKS), truth = json(TRUTH).links, byUrl = new Map(links.map((l) => [l.url, l])), { cleanUrl } = await import('../convex/utils/address.ts'); for (const l of links) byUrl.set(cleanUrl(l.url).url, l);
   const server = http.createServer(async (q, r) => { let raw = ''; for await (const d of q) raw += d; const l = byUrl.get(JSON.parse(raw || '{}').url), t = l && truth[l.id], send = (c, o) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
     if (!t || t.truth !== 'read') return send(500, { success: false }); const price = '$' + t.price.toFixed(2);
     send(200, { success: true, data: { markdown: `# ${t.name}\n\n${price}\n\n${t.sizeWords.join('\n\n')}`, json: { is_furniture_product: true, name: t.name, kind: l.kind, size_lines: t.sizeWords, price_text: price }, metadata: { title: t.name, statusCode: 200 } } }); });

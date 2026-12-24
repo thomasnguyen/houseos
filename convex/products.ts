@@ -5,11 +5,11 @@ import { env, mutation, query } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import { fitInPlaceOf, toHouse } from './core';
-import { cleanUrl } from './page.ts';
+import { cleanUrl } from './utils/address.ts';
 import { GONE, houseBySlug, isVisitor, no, roomsIn } from './utils/access';
 import { slow, spend } from './utils/limits';
 import { MOST_LINKS, asCatalog, inUse, linkIn, linksIn, readyIn, skuOf, type Product } from './utils/links';
-import { isType, plausible } from './utils/sizes.ts';
+import { isType, oddSize } from './utils/sizes.ts';
 
 const DAY = 86_400_000, GIVE_UP = 180_000;
 const NOT_HERE = no('missing', 'That link isn’t in this house.');
@@ -33,8 +33,9 @@ export const read = mutation({
     if (!again && (await linksIn(ctx, house)).length === MOST_LINKS) return no('busy', `A house can hold ${MOST_LINKS} links.`);
     const keep = async (row: Omit<Product, '_id' | '_creationTime'>) => { if (!again) return ctx.db.insert('products', row); await ctx.db.replace(again, row); return again; };
 
-    // Another house had this page read today: take what the page said, never what a person there typed
-    const twin = (await ctx.db.query('products').withIndex('by_url', (q) => q.eq('url', link.url)).order('desc').take(10)).find((p) => fresh(p) && p.status === 'ready' && p.sizeFrom === 'page' && (!type || p.type === type));
+    // Another house had this page read today: take what the page said, never what a person there typed. It costs nothing, so no limit applies
+    const said = (status: 'ready' | 'needs_size', from: 'page' | null) => ctx.db.query('products').withIndex('by_url', (q) => q.eq('url', link.url).eq('status', status).eq('sizeFrom', from)).order('desc').take(10);
+    const twin = [...(await said('ready', 'page')), ...(await said('needs_size', null))].find((p) => fresh(p) && (!type || p.type === type));
     if (twin) { const { _id, _creationTime, ...known } = twin; return { ok: true as const, productId: await keep({ ...known, houseId: house._id }) }; }
 
     if (!env.FIRECRAWL_API_KEY) return no('off', 'Reading links is off: no Firecrawl key is set.');
@@ -79,8 +80,7 @@ export const setSize = mutation({
     const p = await linkIn(ctx, house, productId); if (!p) return NOT_HERE;
     if (!isVisitor(visitor) || !isType(type)) return no('bad', 'Choose what kind of piece it is.');
     if (p.status !== 'needs_size' && p.status !== 'ready') return no('bad', 'The page is still being read.');
-    const odd = ([['w', w, 'wide'], ['d', d, 'deep'], ['h', h, 'high']] as const).find(([side, n]) => !plausible(type, side, n));
-    if (odd) return no('bad', `${odd[1]} m ${odd[2]} doesn’t look right for a ${type === 'tv' ? 'TV' : type}. Sizes are in metres.`);
+    const odd = oddSize(type, w, d, h); if (odd) return no('bad', odd);
     if (p.status === 'ready' && (await inUse(ctx, house, p))) return no('bad', 'This piece stands in a room. Take it out before you change its size.');
     const full = await slow(ctx, 'save', house._id); if (full) return full;
     await ctx.db.patch(p._id, { type, w, d, h, status: 'ready', sizeFrom: 'you', message: undefined, loose: undefined });

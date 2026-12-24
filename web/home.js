@@ -4,7 +4,7 @@
 import { createStart } from './start.js';
 import { createDock, set } from './dock.js';
 import { createLamp } from './lamp.js';
-import { createLive, slugIn } from './live.js';
+import { createLive, slugIn, brokenIn } from './live.js';
 import { createLink, price } from './link.js';
 import { createShare } from './share.js';
 import { begin, hush } from './errors.js';
@@ -18,7 +18,7 @@ const hands = () => view && view.arranger; // each house's view has an arranger 
 // what a room's list shows: its pieces, then the lights that belong to it. The laptops are dressing and are not listed. A ceiling light we put in a scan is listed and not counted.
 const listed = (r) => [...r.items, ...r.fittings.filter((f) => f.kind !== 'laptop')], tally = (r) => { const all = listed(r), n = all.filter((i) => i.added).length; return count(all.length - n, 'piece') + (n ? ` · ${n} added` : ''); };
 // The shared house, the shop links and who else is here. Off, and out of sight, when there is no Convex address (live.js).
-const tell = (...a) => share.tell(...a), live = createLive({ draw: () => house && draw(), hush, tell, now: (slug) => (slug ? start.live() && { house: start.live().house, view: start.live().view } : { house, view }), took: () => start.share(), started: (status, lib) => { begin(lib, status.sentryDsn); lamp.relive(); } });
+const tell = (...a) => share.tell(...a), live = createLive({ draw: () => house && draw(), hush, tell, now: (slug) => (slug ? start.live() && { house: start.live().house, view: start.live().view } : { house, view }), took: () => { share.made(); start.share(); }, started: (status, lib) => { begin(lib, status.sentryDsn); lamp.relive(); } });
 // what a piece costs, in words: the catalog's made-up price, or what the shop's page said
 const linked = (i) => /^link-/.test(i.sku || ''), worth = Object.assign((i) => (/^typed-/.test(i.id) ? 'size you typed' : linked(i) ? price(live.product(i.sku)) || (i.price ? money(i.price) : 'no price') : money(i.price)), { linked, live: () => live.on && !!live.status.firecrawl, pic: (i) => (linked(i) ? `<img data-shot="${esc(i.id)}" alt="" hidden>` : `<img src="cards/${encodeURIComponent(i.sku.toLowerCase())}.jpg" alt="">`), fine: (l) => (!l.some((i) => linked(i)) ? 'Sample catalog, prices are made up' : l.every(linked) ? 'Prices are from the shops’ pages' : 'Prices are made up, but for the pieces from a shop’s link'), short: (l) => (!l.some(linked) ? 'Sample prices' : l.every(linked) ? 'Shop prices' : 'Shop + sample prices') });
 const shots = () => { for (const img of document.querySelectorAll('img[data-shot]')) { if (img.dataset.done) continue; img.dataset.done = '1'; const i = house && C.roomsOf(house).flatMap((r) => r.items).find((i) => i.id === img.dataset.shot); if (i && view) hands().shot(i).then((s) => { img.src = s; img.hidden = false; }, (e) => console.warn(e)); } }; // a linked piece has no picture of its own we may use: its shape is drawn
@@ -88,7 +88,8 @@ try {
     const first = once('sessionStorage', 'showroom-opened') || start.at !== 'sample';
     await v.start({ open: (first && !handed) || q.has('open'), wait: 200 + (Number(q.get('open')) || 0) }); view = v; clearTimeout(late); $('#wait').hidden = true; draw(); dock.arrive(); let landed; const down = handed ? new Promise((ok) => { landed = ok; }) : null; // the landing page's last frame has to lie exactly over our house: nothing may move it until that is gone
     if (handed) { const lift = () => { if (!v.resting()) return requestAnimationFrame(lift); handed.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in-out', fill: 'forwards' }).finished.finally(() => { handed.remove(); landed(); }); }; requestAnimationFrame(() => requestAnimationFrame(lift)); } // our own house is under it, in the same place
-    start.stage(v, make); if (got && !got.h) tell(got.e ? 'The shared house can’t be reached right now. This is the sample house.' : 'That link opens no house. This is the sample house.', { ms: 0, ...(got.e ? { label: 'Try again', act: () => location.reload() } : {}) });
+    start.stage(v, make); if (got && !got.h) tell(got.e ? 'The shared house can’t be reached right now. This is the sample house.' : 'No house was found behind this link. Part of it may be missing, so ask for it again. This is the sample house.', { ms: 0, ...(got.e ? { label: 'Try again', act: () => location.reload() } : {}) });
+    if (brokenIn(location.search)) tell('This link is incomplete, so it opens no house. Ask for it again. This is the sample house.', { ms: 0 });
     (window.requestIdleCallback || setTimeout)(async () => { await down; await offers; link.open(); if (live.there) draw(); if (await live.start()) draw(); }); // after the first picture: the house never waits for the server
     if (view.focus.level === 'house' && !start.busy && once('localStorage', 'showroom-turned')) { turn = true; quiet(); $('#c').addEventListener('pointerdown', () => { turn = false; quiet(); }, { once: true }); }
   } catch (e) { console.warn(e); clearTimeout(late); view = null; start.failed(); plain('<p>This browser can’t draw the 3D house. The plan view still works.</p><a class="btn main" href="workbench.html">Open the plan view</a>'); }

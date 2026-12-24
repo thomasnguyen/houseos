@@ -1,6 +1,6 @@
 // The size and price reader for linked furniture (convex/utils/sizes.ts), on the ways real shops write them. Lines are made up in the shops' formats.
 import assert from 'node:assert';
-import { readSize, readLoose, readPrice, typeFrom, colourFrom, plausible } from '../convex/utils/sizes.ts';
+import { oddSize, readSize, readLoose, readPrice, typeFrom, colourFrom, plausible } from '../convex/utils/sizes.ts';
 
 const SOFA = [2.13, 0.97, 0.84], EU = [2.28, 0.95, 0.83], near = (a, b) => (b == null ? a === null : a !== null && Math.abs(a - b) < 0.006);
 const size = (text, want, type = 'sofa') => { const s = readSize([].concat(text), type); assert(near(s.w, want[0]) && near(s.d, want[1]) && near(s.h, want[2]), `${JSON.stringify(text)} gave ${JSON.stringify(s)}, not ${want}`); };
@@ -23,6 +23,10 @@ size('29-48" H x 60" W x 30" D', [1.524, 0.762, null], 'desk'); size('29" - 48" 
 size('Width: 84" Width: 96" Depth: 38" Height: 33"', [null, 0.965, 0.838]); size('Overall: 84"W x 38"D x 33"H Seat: 60"W x 22"D x 18"H', SOFA); size('Seat height: 18"', [null, null, null]);
 size('Height: 78 cm Seat height: 45 cm Seat depth: 60 cm', [null, null, 0.78]); size('Package width: 84" Package depth 20"', [null, null, null]); size('Height backrest: 64 cm', [null, null, null]);
 size('8400"W x 38"D x 33"H', [null, 0.965, 0.838]); size('Width: 84 cm Depth: 38 cm Height: 33 cm', [null, null, null]); size('Width: -84" Depth: 0"', [null, null, null]);
+
+// "Overall" beats the sizes to choose from and the parts next to it, but not another "Overall"
+size(['39.4" W x 78.7" L', '35.4" W x 70.9" L', "Overall Dimensions 30.3'' H X 78.7'' W X 39.4'' D"], [1.999, 1.001, 0.77], 'dining table'); size(['Overall: 42"w x 78.75"d x 46.75"h', 'Side rails: 1"w x 74.5"d x 5.5"h'], [1.067, 2, 1.187], 'bed');
+size(['Overall: 84"W x 38"D x 33"H', 'Overall: 96"W x 38"D x 33"H'], [null, 0.965, 0.838]); size(['Overall height: 33"', 'Width: 84"', 'Depth: 38"'], SOFA); size(['Overall width: 84-96"', 'Length: 84"', 'Depth: 38"'], [null, 0.965, null]);
 
 // one unit speaks for the numbers without one, unless it is about another part. "Package dimensions" are the package's
 size('Width: 84"\nDepth: 38\nHeight: 33', SOFA); size('Width: 84 Depth: 38 Height: 33\nSeat height: 45 cm', [null, null, null], 'armchair'); size('Package dimensions: 84"W x 38"D x 33"H', [null, null, null]);
@@ -48,6 +52,12 @@ for (const t of ['228 x 95 cm', '2 x 228 x 95 x 83 cm', '228cm x 95cm x 33in', '
 
 // a page can't keep the reader busy: no line takes long, however odd
 for (const s of ['(' + '1'.repeat(900) + ' z', '(' + '1  '.repeat(300) + 'z', '1x'.repeat(450), '1-'.repeat(450), '1½'.repeat(450), 'w x '.repeat(220), '11' + ' '.repeat(900) + 'z']) { const t = Date.now(); readSize([s], 'sofa'); readLoose([s]); assert(Date.now() - t < 300, 'slow: ' + s.slice(0, 20)); }
+
+// a typed size that can't be right is said back in the unit it was typed in. It arrives in metres, rounded as the page does
+{ const typed = (unit, ...n) => n.map((v) => Math.round(v * unit * 1e4) / 1e4), cm = 0.01, inch = 0.0254;
+  assert.equal(oddSize('sofa', ...typed(cm, 78, 35, 33)), '78 cm wide doesn’t look right for a sofa. Did you mean 78 inches?'); assert.equal(oddSize('sofa', ...typed(cm, 78, 90, 80)), '78 cm wide doesn’t look right for a sofa.');
+  assert.equal(oddSize('sofa', ...typed(inch, 213, 97.5, 84)), '213 inches wide doesn’t look right for a sofa. Did you mean 213 cm?'); assert.equal(oddSize('armchair', ...typed(inch, 30.125, 200, 30)), '200 inches deep doesn’t look right for an armchair.');
+  assert.equal(oddSize('sofa', 1.8, 90, 0.8), '90 m deep doesn’t look right for a sofa. Sizes are in metres.'); assert.equal(oddSize('sofa', ...typed(cm, 213, 97, 84)), null); assert.match(oddSize('sofa', NaN, 1, 1), /metres/); }
 
 const price = (text, want, currency, url = 'https://shop.com/p', code) => assert.deepEqual(readPrice(text, url, code), { price: want, currency }, `${text} at ${url}`);
 price('$1,299.00', 1299, 'USD'); price('USD 1299.5', 1299.5, 'USD'); price('Sale $999 Regular $1,299', 999, 'USD'); price('Now $649.99 Was $799.99', 649.99, 'USD'); price('$999 (20% off)', 999, 'USD'); price('US$ 1,299', 1299, 'USD', 'https://shop.ca/p');

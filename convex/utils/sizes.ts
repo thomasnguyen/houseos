@@ -29,6 +29,16 @@ export const isType = (v: unknown): v is Type => typeof v === 'string' && TYPES.
 export const plausible = (type: Type, side: 'w' | 'd' | 'h', v: unknown): v is number =>
   typeof v === 'number' && isFinite(v) && v >= RANGE[type][side][0] && v <= RANGE[type][side][1];
 
+// What to say when a typed size can't be right. null: it can. Sizes arrive in metres, but people type centimetres or inches, so we say it back the
+// way they typed it: numbers that come out plain in centimetres were typed so, and else those that come out plain in inches.
+export function oddSize(type: Type, w: number, d: number, h: number): string | null {
+  const all = [['w', w, 'wide'], ['d', d, 'deep'], ['h', h, 'high']] as const, odd = all.find(([side, n]) => !plausible(type, side, n)); if (!odd) return null;
+  const thing = `${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type === 'tv' ? 'TV' : type}`, plain = (unit: number, step: number) => all.every(([, n]) => n < 20 && Math.abs(n / unit / step - Math.round(n / unit / step)) * step * unit < 0.0001);
+  const cm = plain(0.01, 0.1), inch = !cm && (plain(0.0254, 0.1) || plain(0.0254, 0.125)); if (!cm && !inch) return `${odd[1]} m ${odd[2]} doesn’t look right for ${thing}. Sizes are in metres.`;
+  const from = cm ? 0.01 : 0.0254, to = cm ? 0.0254 : 0.01, n = Math.round((odd[1] / from) * 1000) / 1000, other = all.every(([side, v]) => plausible(type, side, (v / from) * to)); // would all three be right in the other unit?
+  return `${n} ${cm ? 'cm' : 'inches'} ${odd[2]} doesn’t look right for ${thing}.${other ? ` Did you mean ${n} ${cm ? 'inches' : 'cm'}?` : ''}`;
+}
+
 // ---------- numbers ----------
 const FRACTION: Record<string, number> = { '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅛': 1 / 8, '⅜': 3 / 8, '⅝': 5 / 8, '⅞': 7 / 8, '⅓': 1 / 3, '⅔': 2 / 3 };
 const NUMBER = String.raw`\d+(?:[.,]\d+)*(?:[\s-]+\d{1,2}\/\d{1,2}(?!\d)|\s*[½¼¾⅛⅜⅝⅞⅓⅔])?`;
@@ -51,7 +61,7 @@ const METRES: Record<string, number> = { mm: 0.001, cm: 0.01, m: 1, in: 0.0254, 
 const UNIT = String.raw`(?:millimet(?:er|re)s?|centimet(?:er|re)s?|met(?:er|re)s?|inch(?:es)?|feet|foot|mm|cms?|m|in|ft|"|')(?![a-z])\.?`;
 const unitOf = (u: string) => (/^mm|^milli/.test(u) ? 'mm' : /^c/.test(u) ? 'cm' : /^m/.test(u) ? 'm' : /^(i|")/.test(u) ? 'in' : 'ft');
 // A part of the piece, or its box: whatever follows is not the size of the whole, until the page says "overall" or starts a new line.
-const PART = /^(seats?|arms?|armrests?|backrest|legs?|cushions?|pillows?|box|boxes|boxed|packag\w*|pack|packed|cartons?|crates?|shipping|parcels?|mattress|drawers?|shelves|interior|inside|inner|internal|clearance|under|doors?|headboard|footboard|shade|base|cord|cable|pot|screen|extended|folded|open|opened|between|from|leaf|weight)$/;
+const PART = /^(seats?|arms?|armrests?|backrest|legs?|rails?|slats?|cushions?|pillows?|box|boxes|boxed|packag\w*|pack|packed|cartons?|crates?|shipping|parcels?|mattress|drawers?|shelves|interior|inside|inner|internal|clearance|under|doors?|headboard|footboard|shade|base|cord|cable|pot|screen|extended|folded|open|opened|between|from|leaf|weight)$/;
 const WHOLE = /^(overall|total|assembled|general|product|dimensions?|sizes?|measurements?|external|outer)$/, SURE = /^(overall|total|assembled)$/; // "seat dimensions" are still the seat's
 export const BOX = /\b(box|boxes|boxed|packag\w*|pack|packed|cartons?|crates?|shipping|parcels?|interior|inside|inner|internal)\b/; // what these name is never the piece's own size, whatever comes before the number
 type Side = 'w' | 'd' | 'h' | 'l' | 'o'; // l: length, o: diameter
@@ -120,15 +130,16 @@ function whole(line: string, sole: string | null): Token[] {
   let part = false; return tokens(line, sole).filter((k) => { if (k.t === 'part') part = true; if (k.t === 'whole') part = false; return !part; });
 }
 
-export function readSize(lines: string[], type: Type | null): Size {
-  const found: Record<Side, number[]> = { w: [], d: [], h: [], l: [], o: [] }, unclear = new Set<Side>(), parts = split(lines);
+type Side3 = 'w' | 'd' | 'h';
+function measure(lines: string[], type: Type | null): Size & { clash: Side3[] } {
+  const nothing = () => ({ seen: { w: [], d: [], h: [], l: [], o: [] } as Record<Side, number[]>, unclear: new Set<Side>() }), any = nothing(), top = nothing(), parts = split(lines); let sure = false; // top: from a line that starts with "Overall"
   const other = only(parts.filter((l) => !tokens(l.text, null).some((k) => k.t === 'part')).flatMap((l) => l.units)); // the one unit the page uses for the whole piece
   const take = (s: Side, n: Token) => {
     if (n.t !== 'num') return;
-    if (n.range || !n.unit || !isFinite(n.v) || n.v <= 0) { unclear.add(s); return; }
-    found[s].push(n.v * METRES[n.unit]);
+    for (const f of sure ? [any, top] : [any]) if (n.range || !n.unit || !isFinite(n.v) || n.v <= 0) f.unclear.add(s); else f.seen[s].push(n.v * METRES[n.unit]);
   };
   for (const line of parts) {
+    sure = /^(product )?(overall|total|assembled)\b/.test(line.text);
     const all = whole(line.text, line.units.length ? only(line.units) : line.heading ?? other);
     // "W x D x H: 84 x 38 x 33 in", or the other way round: as many sides as numbers, in the same order
     const runs = runsOf(all);
@@ -145,15 +156,37 @@ export function readSize(lines: string[], type: Type | null): Size {
       if (n) take(k.s, n);
     });
   }
-  const one = (s: Side) => { const l = found[s]; return !l.length || unclear.has(s) || Math.max(...l) - Math.min(...l) > 0.012 + Math.min(...l) * 0.01 ? null : l[0]; }; // two sizes on one page: which one is it?
+  // What "Overall" says beats sizes to choose from. Lines about the whole piece that disagree with it are looked for in readSizes
+  const told = (s: Side) => top.seen[s].length > 0 || top.unclear.has(s), flat = told('w') && told('d'), from = (s: Side) => (told(s) || (flat && (s === 'l' || s === 'o')) ? top : any);
+  const silent = (s: Side) => !from(s).seen[s].length && !from(s).unclear.has(s); // no line says anything about this side
+  const one = (s: Side) => { const l = from(s).seen[s]; return !l.length || from(s).unclear.has(s) || Math.max(...l) - Math.min(...l) > 0.012 + Math.min(...l) * 0.01 ? null : l[0]; }; // two sizes on one page: which one is it?
   let w = one('w'), d = one('d'); const h = one('h'), l = one('l'), o = one('o');
-  if (o != null && w == null && d == null && l == null && !found.w.length && !found.d.length) w = d = o; // round
+  if (o != null && w == null && d == null && l == null && silent('w') && silent('d')) w = d = o; // round
   if (l != null && type) { // a bed's length runs front to back; anything else is as wide as it is long
-    if (type === 'bed') { if (d == null && !found.d.length) d = l; } else if (w == null && !found.w.length) w = l; else if (d == null && !found.d.length && w != null) [w, d] = [Math.max(l, w), Math.min(l, w)];
+    if (type === 'bed') { if (d == null && silent('d')) d = l; } else if (w == null && silent('w')) w = l; else if (d == null && silent('d') && w != null) [w, d] = [Math.max(l, w), Math.min(l, w)];
   }
-  const fine = (side: 'w' | 'd' | 'h', v: number | null) => (v != null && (type ? plausible(type, side, v) : v <= 6) ? Math.round(v * 1000) / 1000 : null);
-  return { w: fine('w', w), d: fine('d', d), h: fine('h', h) };
+  const now = { w, d, h };
+  return { ...now, clash: (['w', 'd', 'h'] as const).filter((s) => now[s] == null && from(s).seen[s].length > 1 && !from(s).unclear.has(s)) };
 }
+
+const differ = (a: number, b: number) => Math.abs(a - b) > 0.012 + Math.min(a, b) * 0.01; // more than rounding
+// Does this line speak of the whole piece? All three sides, one side by its name ("Width: 96 in"), or words that say so. Two bare sides may be a size to choose from.
+const SPEAKS = /\b(overall|assembled|general|product|item)\b|\bdimensions?\b/;
+// The size, and the sides about which the page says two different things. Those are never filled in, whatever "Overall" says. `more`: other lines
+// of the page about the whole piece. They can only raise a doubt, never give a size.
+export function readSizes(lines: string[], type: Type | null, more: string[] = []): { size: Size; clash: Side3[] } {
+  const { clash: twice, ...got } = measure(lines, type), clash = new Set(twice), sides = ['w', 'd', 'h'] as const, all = [...lines, ...more];
+  for (const line of split(all)) {
+    const one = measure([line.raw], type), said = sides.filter((s) => one[s] != null), sure = SPEAKS.test(line.text);
+    if (said.length === 3 || sure || (said.length === 1 && /^(width|depth|height)\b/.test(line.text))) for (const s of said) if (got[s] != null && differ(one[s]!, got[s]!)) clash.add(s);
+    // "Item dimensions: 35 x 87 x 23 in" doesn't say which is which, but each of our numbers has to be among them
+    const bare = sure && !said.length ? readLoose([line.raw]) : null, unit = bare?.unit;
+    if (bare && unit) for (const s of sides) if (got[s] != null && !bare.n.some((n) => !differ(n * METRES[unit], got[s]!))) clash.add(s);
+  }
+  const fine = (s: Side3) => { const v = got[s]; return v != null && !clash.has(s) && (type ? plausible(type, s, v) : v <= 6) ? Math.round(v * 1000) / 1000 : null; };
+  return { size: { w: fine('w'), d: fine('d'), h: fine('h') }, clash: sides.filter((s) => clash.has(s)) };
+}
+export const readSize = (lines: string[], type: Type | null): Size => readSizes(lines, type).size;
 
 // "228 x 95 x 83 cm", and no word on which is which: we don't choose, the person does. The numbers stay as printed, in the page's order.
 // null unless there is exactly one such triple; the same one twice is still one.

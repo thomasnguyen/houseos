@@ -1,0 +1,221 @@
+{
+  "set": "held-out",
+  "live": true,
+  "n": 1,
+  "started": "2026-12-24T02:28:35.573Z",
+  "linksSha256": "3b7fe6607a7b33213900c638d309ac8410da0b028a92b863c8c3f5129e106f68",
+  "finished": "2026-12-24T02:30:28.310Z",
+  "rows": [
+    {
+      "id": "ikea-sofa-2",
+      "shop": "IKEA",
+      "kind": "sofa",
+      "url": "https://www.ikea.com/us/en/p/uppland-sofa-kilanda-light-beige-s39442484/",
+      "score": "right",
+      "why": "",
+      "got": {
+        "product": {
+          "color": "#d8ccb8",
+          "currency": "USD",
+          "d": 0.921,
+          "h": 0.921,
+          "name": "UPPLAND Sofa, Kilanda light beige",
+          "price": 899,
+          "shop": "ikea.com",
+          "sizeFrom": "page",
+          "sku": "link-jh7adpar0v28c0a9da86z437qs8mp3e5",
+          "type": "sofa",
+          "url": "https://www.ikea.com/us/en/p/uppland-sofa-kilanda-light-beige-s39442484/",
+          "w": 2.242
+        },
+        "status": "ready"
+      },
+      "seconds": 9.3
+    },
+    {
+      "id": "wayfair-sofa-2",
+      "shop": "Wayfair",
+      "kind": "sofa",
+      "url": "https://www.wayfair.com/furniture/pdp/lark-manor-91-lawson-3-seater-sofa-with-deep-seats-w112867821.html",
+      "score": "unchecked",
+      "why": "the shop’s page could not be opened to check this",
+      "got": {
+        "product": {
+          "color": "#5f7ea3",
+          "currency": "USD",
+          "d": 0.889,
+          "h": 0.831,
+          "name": "91\" Lawson 3-Seater Sofa with Deep Seats",
+          "price": 519.99,
+          "shop": "wayfair.com",
+          "sizeFrom": "page",
+          "sku": "link-jh7675x0gdz2fdv07mn0zcxtw58mp6w0",
+          "type": "sofa",
+          "url": "https://www.wayfair.com/furniture/pdp/lark-manor-91-lawson-3-seater-sofa-with-deep-seats-w112867821.html",
+          "w": 2.311
+        },
+        "status": "ready"
+      },
+      "seconds": 19.4
+    },
+    {
+      "id": "westelm-sofa-2",
+      "shop": "West Elm",
+      "kind": "sofa",
+      "url": "https://www.westelm.com/products/haven-sofa-84-h3421/",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how wide it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how wide it is.",
+        "product": {
+          "color": "#b9aea4",
+          "currency": null,
+          "d": 0.991,
+          "h": 0.838,
+          "name": "Haven Sofa (60\"–108\")",
+          "price": null,
+          "shop": "westelm.com",
+          "sizeFrom": null,
+          "sku": "link-jh72aw4qsza0ah1cav54hw61218mqttd",
+          "type": "sofa",
+          "url": "https://www.westelm.com/products/haven-sofa-84-h3421/",
+          "w": null
+        },
+        "status": "needs_size"
+      },
+      "seconds": 16.6
+    },
+    {
+      "id": "article-sofa-2",
+      "shop": "Article",
+      "kind": "sofa",
+      "url": "https://www.article.com/product/30333/timber-90-leather-sofa-charme-tan",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how wide it is, how deep it is or how high it is.",
+        "product": {
+          "color": "#8f5f3c",
+          "currency": "USD",
+          "d": null,
+          "h": null,
+          "name": "Timber 90\" Leather Sofa - Charme Tan",
+          "price": 1799,
+          "shop": "article.com",
+          "sizeFrom": null,
+          "sku": "link-jh772mwfwbg28stc1nqf079h5h8mpktx",
+          "type": "sofa",
+          "url": "https://www.article.com/product/30333/timber-90-leather-sofa-charme-tan",
+          "w": null
+        },
+        "status": "needs_size"
+      },
+      "seconds": 6.5
+    },
+    {
+      "id": "amazon-sofa",
+      "shop": "Amazon",
+      "kind": "sofa",
+      "url": "https://us.amazon.com/Upholstered-Sofa-Deep-Seat-Apartment/dp/B0H4XBB6TM/ref=_sad",
+      "score": "asked",
+      "why": "We couldn’t tell from the page how wide it is.",
+      "got": {
+        "message": "We couldn’t tell from the page how wide it is.",
+        "product": {
+          "color": "#cf9d38",
+          "currency": "USD",
+          "d": 2.2,
+          "h": 0.559,
+          "name": "Modern Upholstered Sofa Couch with Suede Fabric,Cloud Inspir",
+          "price": 639.99,
+          "shop": "us.amazon.com",
+          "sizeFrom": null,
+          "sku": "link-jh715a8sqzy6skk5bc97m6ttm58mqadc",
+          "type": "sofa",
+          "url": "https://us.amazon.com/Upholstered-Sofa-Deep-Seat-Apartment/dp/B0H4XBB6TM/ref=_sad",
+          "w": null
+        },
+        "status": "needs_size"
+      },
+      "seconds": 8.9
+    },
+    {
+      "id": "target-sofa",
+      "shop": "Target",
+      "kind": "sofa",
+      "url": "https://www.target.com/p/3-seater-couch-88-comfy-sofa-with-deep-seat-modern-sofa-couch-for-living-room-office-bedroom-apartment-rust/-/A-1012067377",
+      "score": "unchecked",
+      "why": "the shop’s page could not be opened to check this",
+      "got": {
+        "product": {
+          "color": "#b0603a",
+          "currency": null,
+          "d": 0.874,
+          "h": 0.874,
+          "name": "3 Seater Couch, 88\" Comfy Sofa with Deep Seat, Modern Sofa C",
+          "price": null,
+          "shop": "target.com",
+          "sizeFrom": "page",
+          "sku": "link-jh78ab35bnkx49vr632ph07ng58mp738",
+          "type": "sofa",
+          "url": "https://www.target.com/p/3-seater-couch-88-comfy-sofa-with-deep-seat-modern-sofa-couch-for-living-room-office-bedroom-apartment-rust/-/A-1012067377",
+          "w": 2.225
+        },
+        "status": "ready"
+      },
+      "seconds": 9.3
+    },
+    {
+      "id": "cb2-sofa",
+      "shop": "CB2",
+      "kind": "sofa",
+      "url": "https://cb2.com/club-77-sleeper-sofa/f15676",
+      "score": "unchecked",
+      "why": "the shop’s page could not be opened to check this",
+      "got": {
+        "product": {
+          "color": "#7f868c",
+          "currency": "USD",
+          "d": 0.902,
+          "h": 0.762,
+          "name": "Club 78\" Grey Fabric 2-Seat Sleeper Sofa",
+          "price": 2099,
+          "shop": "cb2.com",
+          "sizeFrom": "page",
+          "sku": "link-jh7c315k5f6s8vj6h5dm1g5phn8mqqc6",
+          "type": "sofa",
+          "url": "https://cb2.com/club-77-sleeper-sofa/f15676",
+          "w": 1.981
+        },
+        "status": "ready"
+      },
+      "seconds": 25.9
+    },
+    {
+      "id": "crate-sofa",
+      "shop": "Crate & Barrel",
+      "kind": "sofa",
+      "url": "https://www.crateandbarrel.com/lounge-2-piece-sectional-sofa-with-chaise-lounge/s321221",
+      "score": "unchecked",
+      "why": "the shop’s page could not be opened to check this",
+      "got": {
+        "product": {
+          "color": "#b9aea4",
+          "currency": "USD",
+          "d": 1.626,
+          "h": 0.635,
+          "name": "Lounge 2-Piece Sectional Sofa with Chaise Lounge",
+          "price": 3698,
+          "shop": "crateandbarrel.com",
+          "sizeFrom": "page",
+          "sku": "link-jh79rqvp8vh9j3gn2t8z1eps9n8mpjky",
+          "type": "sofa",
+          "url": "https://www.crateandbarrel.com/lounge-2-piece-sectional-sofa-with-chaise-lounge/s321221",
+          "w": 3.175
+        },
+        "status": "ready"
+      },
+      "seconds": 17
+    }
+  ]
+}

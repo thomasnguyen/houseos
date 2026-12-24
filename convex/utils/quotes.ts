@@ -2,10 +2,11 @@
 // functions, tested in test/page.test.mjs. When the page leaves room for doubt the quote is dropped, and the person is asked instead.
 import { BOX } from './sizes.ts';
 
-const bare = (s: string) => s.toLowerCase().replace(/[“”″]|''/g, '"').replace(/[’‘′]/g, "'").replace(/[–—−]/g, '-').replace(/[^\p{L}\p{N}.,/"'$£€¥₹-]/gu, '');
+// Letters and numbers only, without the marks that begin a line of a list
+export const bare = (s: string) => s.replace(/^[ \t]*[-*+•][ \t]+/gm, '').toLowerCase().replace(/[“”″]|''/g, '"').replace(/[’‘′]/g, "'").replace(/[–—−]/g, '-').replace(/[^\p{L}\p{N}.,/"'$£€¥₹-]/gu, '');
 const digit = (c: string | undefined) => !!c && /\d/.test(c);
 // Where the quote stands on the page, word for word. Spaces, table lines and bold marks don't count; half a number doesn't either.
-function places(q: string, p: string): number[] {
+export function places(q: string, p: string): number[] {
   const at: number[] = []; if (q.length < 2) return at;
   for (let i = p.indexOf(q); i >= 0 && at.length < 50; i = p.indexOf(q, i + 1)) if (!(digit(q[0]) && digit(p[i - 1])) && !(digit(q.at(-1)) && digit(p[i + q.length]))) at.push(i);
   return at;
@@ -42,4 +43,16 @@ export function sizeQuote(quote: string, page: string): string | null {
     return true;
   });
   return good ? quote.split('\n').filter((r) => r.trim()).reduce((all, r) => all + (all && isValue(r) && isLabel(all.split('\n').at(-1)!) ? ' ' : all ? '\n' : '') + r, '') : null;
+}
+
+// Other lines of the page that speak of the whole piece's size, whether or not the model quoted them: they may contradict the ones it did
+const WHOLE = /\b(overall|dimensions?|product size|measures)\b/i;
+export function wholeLines(page: string): string[] {
+  const rows = page.split('\n').filter((r) => /[\p{L}\p{N}]/u.test(r)), found = new Set<string>();
+  rows.forEach((r, i) => {
+    if (found.size >= 20 || !/\d/.test(r) || r.length > 600 || r.includes('](')) return;
+    const above = rows[i - 1] ?? '', head = !WHOLE.test(r) && r.length < 80 && above.length < 60 && !/\d/.test(above) && WHOLE.test(above) ? above.trim() + ' ' : '';
+    if ((head || WHOLE.test(r)) && sizeQuote(r, page)) found.add(head + r.trim());
+  });
+  return [...found];
 }

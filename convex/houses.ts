@@ -6,7 +6,7 @@ import { houseBySlug, isVisitor, no, roomsIn, secret, tooLong } from './utils/ac
 import { cleanHouse } from './utils/clean';
 import { slow } from './utils/limits';
 
-const BIGGEST = 2_000_000; // characters of JSON
+const BIGGEST = 300_000; // characters of JSON. The sample house has 18,000
 
 export const create = mutation({
   args: { house: v.any(), visitor: v.string() },

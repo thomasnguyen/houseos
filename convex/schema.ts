@@ -38,7 +38,7 @@ export default defineSchema({
   products: defineTable({
     houseId: v.id('houses'), url: v.string(), startedAt: v.number(), message: v.optional(v.string()),
     status: v.union(v.literal('reading'), v.literal('ready'), v.literal('needs_size'), v.literal('failed')), ...product,
-  }).index('by_houseId_and_url', ['houseId', 'url']).index('by_url', ['url']),
+  }).index('by_houseId_and_url', ['houseId', 'url']).index('by_url', ['url', 'status', 'sizeFrom']),
 
   // One question to Ask, and its checked answer in the shape ask.js gives. Kept for a day.
   asks: defineTable({

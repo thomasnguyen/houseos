@@ -14,7 +14,7 @@ export function clean(e) { // a new event with only what is named here, whatever
 }
 let lib = null; export function begin(sentry, dsn) {
   if (lib || !dsn || !/^https:\/\//.test(dsn)) return; lib = sentry;
-  sentry.init({ dsn, environment: ['localhost', '127.0.0.1'].includes(location.hostname) ? 'local' : 'live', defaultIntegrations: false, integrations: [], sendDefaultPii: false, sendClientReports: false, tracesSampleRate: 0, maxBreadcrumbs: 0, beforeBreadcrumb: () => null, beforeSend: clean, beforeSendTransaction: () => null });
+  sentry.init({ dsn, environment: ['localhost', '127.0.0.1'].includes(location.hostname) ? 'local' : 'live', defaultIntegrations: false, integrations: [], dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false, stackFrameVariables: false, frameContextLines: 0 }, /* userInfo false: Sentry is told never to work out an IP address. This version ignores sendDefaultPii */ sendClientReports: false, tracesSampleRate: 0, maxBreadcrumbs: 0, beforeBreadcrumb: () => null, beforeSend: clean, beforeSendTransaction: () => null });
   addEventListener('error', (e) => { if (e.error) sentry.captureException(e.error); }); addEventListener('unhandledrejection', (e) => sentry.captureException(e.reason instanceof Error ? e.reason : new Error('A promise was refused')));
 }
 export const report = (e) => lib?.captureException(e instanceof Error ? e : new Error(String(e)));

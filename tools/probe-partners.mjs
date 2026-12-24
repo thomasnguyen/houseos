@@ -65,6 +65,8 @@ const PROBES = {
       await page.goto(`${opt('page', 'http://localhost:8787')}/?house=${slug}`); await wait(5000); if (sent) stop('The page had an error of its own before the made-up one. It was sent; look at it in Sentry first.');
       await page.evaluate((s) => { setTimeout(() => { throw new Error('HouseOS probe, made up on purpose, in ' + s); }); }, slug); for (let i = 0; i < 50 && answer === null; i++) await wait(200);
       if (answer === null) stop('No report left the page. Is it connected to the same Convex (CONVEX_URL)?'); if (body.includes(slug) || body.includes(visitor)) stop('The report held the house’s link. Do not go live with this.'); if (answer !== 200) stop(`Sentry answered ${answer}.`);
+      console.log('What left the page: ' + body.split('\n').filter((l) => l.includes('"exception"')).join('\n')); // the report itself, not the line above it that names the project
+      if (/"infer_ip":"(?!never)/.test(body)) stop('Sentry took the report and the house’s link was not in it, but it asks Sentry to note the visitor’s internet address.');
       return 'Sentry took one report, and the house’s link was not in it. Look for "HouseOS probe" in the project';
     } finally { await browser.close(); }
   },
