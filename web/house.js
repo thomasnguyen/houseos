@@ -22,7 +22,7 @@ export const bezier = (x1, y1, x2, y2) => (t) => {
   let u = t; for (let i = 0; i < 6; i++) { const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t; const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2); if (Math.abs(dx) < 1e-6) break; u -= x / dx; }
   return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
 };
-export const EASE = { glide: bezier(.16, 1, .3, 1), pop: bezier(.2, .9, .3, 1.18), snap: bezier(.34, 1.56, .64, 1), travel: bezier(.45, 0, .15, 1) };
+export const EASE = { glide: bezier(.16, 1, .3, 1), pop: bezier(.2, .9, .3, 1.18), snap: bezier(.34, 1.56, .64, 1), travel: bezier(.45, 0, .15, 1), stroke: bezier(.3, 0, .7, 1) };
 
 // ---------- lamp light: every lit material in the house goes through lampPatch ----------
 // A lamp is a three.js PointLight plus three facts the shader needs: the box of the room it stands in (it lights
@@ -245,7 +245,9 @@ function wallGeometry(facts, theme, styleOf, heights) {
       const solid = (s0, s1, y0, y1, face = st.wall, end0 = C_.cap, end1 = C_.cap) => {
         if (s1 - s0 < .005 || y1 - y0 < .005) return;
         if (y0 === 0) y0 = -.03; // sink into the slab so no light leaks under the wall
-        flag = 0; col.set(face); quad(P(s0, 0, y0), P(s1, 0, y0), P(s1, 0, y1), P(s0, 0, y1), N3(e.n));
+        flag = 0; col.set(face); const inner = (a, b) => quad(P(a, 0, y0), P(b, 0, y0), P(b, 0, y1), P(a, 0, y1), N3(e.n)), w = st.front; // front: wet paint. New behind an edge that crosses the room, old ahead of it, 20 cm between
+        if (!w) inner(s0, s1); else { const g0 = e.a[0] * w.rx + e.a[1] * w.rz, gu = e.u[0] * w.rx + e.u[1] * w.rz, xs = [s0, ...[-.1, .1].map((d) => (w.at + d - g0) / (Math.abs(gu) < 1e-4 ? 1e-4 : gu)).filter((q) => q > s0 + .001 && q < s1 - .001).sort((a, b) => a - b), s1];
+          for (let j = 0; j < xs.length - 1; j++) { const n = pos.length; inner(xs[j], xs[j + 1]); for (let q = n; q < pos.length; q += 3) { col.lerpColors(w.was, w.to, Math.min(1, Math.max(0, (w.at - pos[q] * w.rx - pos[q + 2] * w.rz) / .2 + .5))); colr[q] = col.r; colr[q + 1] = col.g; colr[q + 2] = col.b; } } }
         flag = ext ? 1 : 0; col.set(ext ? C_.exterior : C_.cap); quad(P(s0, t, y0), P(s1, t, y0), P(s1, t, y1), P(s0, t, y1), N3(out));
         flag = 0; col.set(C_.cap); quad(P(s0, 0, y1), P(s1, 0, y1), P(s1, t, y1), P(s0, t, y1), [0, 1, 0]);
         if (y0 > .01) quad(P(s0, 0, y0), P(s1, 0, y0), P(s1, t, y0), P(s0, t, y0), [0, -1, 0]);
@@ -345,7 +347,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   // --- build the house ---
   const all = C.roomsOf(house), bb = C.bounds(all), cx = (bb.x0 + bb.x1) / 2, cz = (bb.z0 + bb.z1) / 2, sizeX = bb.x1 - bb.x0, sizeZ = bb.z1 - bb.z0;
   const root = new THREE.Group(); root.position.set(-cx, 0, -cz); stage.add(root);
-  const washed = new Map(), styleOf = (k) => (r) => ({ wall: washed.get(r.id) || r.wall, /* washed: a wall colour on its way to a new one */ floor: r.floor, ...(theme.roomStyle?.(r, k) || {}) });
+  const washed = new Map(), fronts = new Map(), styleOf = (k) => (r) => ({ front: fronts.get(r.id), wall: washed.get(r.id) || r.wall, /* washed: a wall colour on its way to a new one */ floor: r.floor, ...(theme.roomStyle?.(r, k) || {}) });
   const lampRoot = new THREE.Group(); root.add(lampRoot);
   const floors = house.floors.map((f, k) => {
     const g = new THREE.Group(), baseY = k * (STOREY + (theme.gap || 0)); g.position.y = baseY; root.add(g);
@@ -693,7 +695,7 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
   // --- a whole request (docs/design/07-ask.md): several pieces at once, pieces that come and go, a room's colours, its lamps while it waits ---
   // become() is handed a room whose data already says how it should look and plays the difference; prepare() is asked first, so
   // that nothing is fetched and no shader is built while pieces land. `ended`: the last of several to finish puts the room to rest.
-  let joined = false; const hush = () => { if (!joined) rush(); }, ended = (r) => { if (r.many > 1) { r.many--; return; } r.many = 0; rest(r); };
+  let joined = false; const hush = () => { if (!joined) rush(); }, ended = (r) => { if (r.many > 1) { r.many--; return; } r.many = 0; r.sliding = null; rest(r); };
   const roomOf = (id) => { for (const f of floors) for (const r of f.rooms) if (r.room.id === id) return { f, r }; return null; };
   // Lights to spare. A new light would mean new shaders for the whole house, so the light of a lamp that goes is kept, unlit, for
   // the next one that comes; and where there is none, the shaders for one more are built out of sight first.
@@ -724,9 +726,9 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     move(160, (u) => { p.position.y = y0 - .1 * u; p.scale.setScalar(1 - .1 * u); gs.forEach((g) => { g.ghost.opacity = g.full * (1 - u); }); p.userData.sources.forEach((s, n) => { s.dim = dims[n] * (1 - u); }); castersMoved = true; }, { done: () => {
       r.pieces.splice(r.pieces.indexOf(p), 1); f.group.remove(p); p.scale.setScalar(1); gs.forEach((g) => { g.o.material = g.solid; g.ghost.opacity = g.full; }); p.userData.sources.forEach(unwire); stock.set(p.userData.item.id, p); castersMoved = true; ended(r); } });
   }
-  function dye(f, r, ms = 600, how) { // walls ease to their new colour; the new floor comes up over the old one
-    const id = r.room.id, was = r.wallAs || r.room.wall, to = r.room.wall; if (was !== to) { const a = new THREE.Color(was), b = new THREE.Color(to), c = new THREE.Color(); washed.set(id, was); r.wallAs = to; move(ms, (u) => { washed.set(id, '#' + c.lerpColors(a, b, u).getHexString()); if (u >= 1) washed.delete(id); buildWalls(f); }, how); }
-    if (r.floorAs && r.floorAs !== r.room.floor) { const old = r.mesh, mesh = lay(f, r, r.room.floor); laid.set(floorKey(id, r.floorAs), old); r.floorAs = r.room.floor; r.mesh = mesh; mesh.position.y = .002; f.group.add(mesh); appear(mesh, ms); move(ms, () => {}, { done: () => { f.group.remove(old); mesh.position.y = 0; } }); }
+  function dye(f, r, brush) { // walls ease to their new colour; the new floor comes up over the old one
+    const id = r.room.id, was = r.wallAs || r.room.wall, to = r.room.wall; if (was !== to) { const a = new THREE.Color(was), b = new THREE.Color(to), c = new THREE.Color(); r.wallAs = to; if (brush) { const w = { was: a, to: b, rx: brush.right[0], rz: brush.right[1], at: brush.min - .1, u: 0 }; fronts.set(id, w); move(brush.ms, (u) => { w.u = u; w.at = brush.min - .1 + (brush.max - brush.min + .2) * EASE.stroke(u); if (u >= 1) fronts.delete(id); buildWalls(f); }, { ease: (u) => u }); } else { washed.set(id, was); move(600, (u) => { washed.set(id, '#' + c.lerpColors(a, b, u).getHexString()); if (u >= 1) washed.delete(id); buildWalls(f); }); } }
+    if (r.floorAs && r.floorAs !== r.room.floor) { const old = r.mesh, mesh = lay(f, r, r.room.floor); laid.set(floorKey(id, r.floorAs), old); r.floorAs = r.room.floor; r.mesh = mesh; mesh.position.y = .002; f.group.add(mesh); appear(mesh, 600); move(600, () => {}, { done: () => { f.group.remove(old); mesh.position.y = 0; } }); }
   }
   const ASK = {
     // everything a room needs before it can hold `to`: models, lights, shaders. Rejects if a file does not load. pairs: [old id, new id] of each swap
@@ -737,14 +739,18 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     },
     prepared: (id, to) => { const { r } = roomOf(id); return coming(r, to).every((i) => stock.has(i.id)) && (!to.floor || to.floor === (r.floorAs || r.room.floor) || laid.has(floorKey(id, to.floor))); },
     drawnAs: (id) => { const { r } = roomOf(id); r.wallAs ??= r.room.wall; r.floorAs ??= r.room.floor; }, // called before the room's data changes: the colours on screen now
-    // pairs as above. drop: moved pieces are lifted and set down, not slid. now: at once, for a room that is being left
-    become(id, pairs = [], { drop = false, now = false, gain = PC.gain } = {}) {
-      rush(); const { f, r } = roomOf(id), data = new Map([...r.room.items, ...(r.room.fittings || [])].map((i) => [i.id, i])), drawn = new Map(r.pieces.map((p) => [p.userData.item.id, p])), jobs = [], swapped = new Set(), based = new Set();
+    // pairs as above. drop: moved pieces are lifted and set down, not slid. now: at once, for a room that is being left. over: what is still landing goes on landing. brush: from stroke(), the walls change behind an edge
+    become(id, pairs = [], { drop = false, now = false, gain = PC.gain, over = false, brush = null } = {}) {
+      if (!over) rush(); const { f, r } = roomOf(id), data = new Map([...r.room.items, ...(r.room.fittings || [])].map((i) => [i.id, i])), drawn = new Map(r.pieces.map((p) => [p.userData.item.id, p])), jobs = [], swapped = new Set(), based = new Set();
       for (const [a, b] of pairs) if (drawn.has(a) && !data.has(a) && data.has(b) && !drawn.has(b) && stock.has(b)) { swapped.add(a).add(b); jobs.push(() => { drawn.get(a).userData.own = true; PIECE.swap(a, data.get(b), { gain }); }); }
       for (const [k, p] of drawn) if (!data.has(k) && !swapped.has(k)) jobs.push(() => depart(f, r, p)); for (const [k, i] of data) if (!drawn.has(k) && !swapped.has(k) && enter(f, r, i)) jobs.push(() => arrive(f, r, i, gain));
-      for (const [k, p] of drawn) { const i = data.get(k); if (!i || i.kind || !(Math.hypot(p.position.x - i.x, p.position.z - i.z) > 1e-4 || Math.abs(Math.sin((p.rotation.y - (i.rot || 0)) / 2)) > 1e-4)) continue; const b = C.group(r.room, k).base.id; if (based.has(b) || swapped.has(b)) continue; based.add(b); jobs.push(() => PIECE[drop ? 'turn' : 'slide'](k, gain)); }
-      r.many = jobs.length; joined = true; for (const j of jobs) j(); joined = false; dye(f, r); if (now) rush(); invalidate();
+      for (const [k, p] of drawn) { const i = data.get(k); if (!i || i.kind || !(Math.hypot(p.position.x - i.x, p.position.z - i.z) > 1e-4 || Math.abs(Math.sin((p.rotation.y - (i.rot || 0)) / 2)) > 1e-4)) continue; const b = C.group(r.room, k).base.id; if (based.has(b) || swapped.has(b) || (over && r.sliding?.has(b))) continue; based.add(b); (r.sliding ??= new Set()).add(b); jobs.push(() => PIECE[drop ? 'turn' : 'slide'](k, gain)); }
+      r.many = (over ? r.many || 0 : 0) + jobs.length; joined = true; for (const j of jobs) j(); joined = false; dye(f, r, brush); if (now) rush(); invalidate();
     },
+    // for hands.js. A room seen from where the camera is now: which way is right and which is away on its floor, and from where to where it reaches, left to right
+    stroke(id) { const e = camera.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1, right = [e[0] / l, e[2] / l], g = roomOf(id).r.room.poly.map((q) => q[0] * right[0] + q[1] * right[1]); return { right, away: [right[1], -right[0]], min: Math.min(...g), max: Math.max(...g) }; },
+    painted: (id) => fronts.get(id)?.u, // how far that edge has come, 0 to 1
+    spot(id, x, y, z) { const v = new THREE.Vector3(x - cx, roomOf(id).f.group.position.y + y, z - cz).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, // any point of a room, on the screen
     // The room's lamps while a request is out: down to 42 percent, then between 35 and 50, 2,400 ms a cycle, in step with the
     // lantern. It has an end. since: how long the lantern has been at it already. A travel takes the lamps over, as it always does.
     breathe(id, since = 0, most = 80000) {
@@ -888,8 +894,6 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
 
   const api = {
     house, floors, theme, scene, camera, renderer, view, mats, stat, tween, invalidate, EASE, ...PIECE, ...ASK,
-    // for hands.js, which plays the same difference become() does, but carried: the parts it is made of
-    kit: { rush, move, roomOf, find, rig, pose, ended, enter, depart, appear, lampUp, squash, dye, wire: (p, f, r) => p.userData.sources.forEach((s) => { if (s.point && s.point.parent !== lampRoot) wire(s, f, r); }), seen: (f, x, y, z) => { const v = new THREE.Vector3(x - cx, f.group.position.y + y, z - cz).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; } },
     get held() { return !!inHand; }, resting: () => !inHand && tweens.every((t) => t.breath),
     // where a piece is on the screen (x, y in CSS pixels, at `up` of its height): for the played run and the films
     whereIs: (id, up = .5, dx = 0, dz = 0) => { const { f, p } = find(id), i = p.userData.item, v = new THREE.Vector3(p.position.x + dx - cx, f.group.position.y + p.position.y + i.h * up, p.position.z + dz - cz).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; },
