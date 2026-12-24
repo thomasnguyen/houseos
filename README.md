@@ -32,7 +32,7 @@ On 24 December 2026:
 
 If the page doesn't give a size we can trust, the app asks you for it. You can also type a size without any link.
 
-Your own house works too. Open a scan file from "Your own scan". The house builds itself from the file's rooms and sizes.
+Your own house works too. Under "Your own house", enter the width and length of an empty rectangular room in metres or feet, or open a scan file. A measured room has no doors, windows or existing furniture, and height is not checked; check those yourself. The scan builds a house from the file’s rooms and sizes.
 
 ## What each partner does
 

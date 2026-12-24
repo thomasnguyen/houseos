@@ -16,6 +16,8 @@
 - **Started:** 2026-12-22T09:48:47Z
 - **Last updated:** 2026-12-24T23:15:34Z
 
+A rectangular room can also be made from typed width and length. It starts empty, without doors or windows; height is not checked. Tested locally in desktop and phone-sized browsers.
+
 ## Partner evidence
 
 - **Convex:** saves a house room by room, pushes every change to everyone on its links, shows who is there, and refuses a save that is out of date or doesn't fit. The fit check is `web/core.js`, the same file the browser runs. Crons clear away people who left; the rate limiter caps every paid call per house and for the whole site (`convex/schema.ts`, `convex/rooms.ts`, `convex/presence.ts`, `convex/crons.ts`, `web/live.js`). Deployed on 2026-12-24; on the live site a chair moved in one window moved in the other.

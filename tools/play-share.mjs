@@ -68,6 +68,11 @@ const near = (a, b, m) => assert(Math.hypot(a.x - b.x, a.z - b.z) < .02, `${m}: 
 
 const typed = async (v, n) => { for (const [k, x] of ['w', 'd', 'h'].entries()) await v.page.fill(`#sizes [name=${x}]`, String(n[k])); await v.press('#sizes [type=submit]') }
 
+run('measured room fit notice', async (back, visit) => {
+  const init = () => { const house = { name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'measured', poly: [[0,0],[4,0],[4,5],[0,5]], height: 2.5, openings: [], items: [] }] }] }; localStorage.setItem('room-makeover-v2', JSON.stringify({ house, own: true })); localStorage.setItem('house-in-view', 'mine') }
+  const v = await visit(DESK, '/?showroom', { init }); await v.go('Living room'); await v.paste(shop('nope')); await v.says(/Type the size/); await v.press('[data-link=type]'); await typed(v, [198, 90, 80]); let said = await v.says(/No sofa/); assert.match(said, /no doors, windows or existing furniture/i); assert.match(said, /height is not checked/i); await v.press('[data-link=spot]'); said = await v.says(/^Fits/); assert.match(said, /no doors, windows or existing furniture/i); assert.match(said, /height is not checked/i)
+})
+
 // ---------- two people, one house ----------
 for (const [one, two] of [[DESK, PHONE], [PHONE, DESK]]) run(`two people ${one.join('x')} and ${two.join('x')}`, async (back, visit) => {
   const a = await visit(one, '/?focus=room:Living%20room'); assert.equal(a.slug(), null); assert.equal(await a.text('#share'), 'Share this house'); await a.press('#share'); await until('the link', async () => /Link copied|Copy the link/.test(await a.text('#share-said'))); const slug = a.slug(); assert.match(slug, /^[\w-]{20,}$/); const link = await a.page.inputValue('#sharelink'); assert.equal(link, `${base}/?house=${slug}`); await until('it is on the clipboard', async () => { await a.press('#copy'); return await a.page.evaluate(() => navigator.clipboard.readText()) === link }); /* the pages of this run share one clipboard */ assert.match(await a.text('#share-said'), /can see this house and change it/); await a.shot('share'); await a.page.keyboard.press('Escape'); assert.equal(await a.text('#sharecard'), '')
