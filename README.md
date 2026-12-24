@@ -39,7 +39,7 @@ Your own house works too. Open a scan file from "Your own scan". The house build
 | Partner | Its job here | State | Where to look |
 | --- | --- | --- | --- |
 | Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Two components: the rate limiter, and static hosting to serve the site | Runs on a local Convex. Not deployed | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
-| Firecrawl | Opens the shop's page and copies out the lines with its name, price and size | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
+| Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
 | AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one phrase: "Make the walls green." | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
 | Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house link, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is now switched off, and no report has been sent since | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
 | Hedra | Runs the language model behind Ask | Wired, not yet run against the live service | [hedra.ts](convex/hedra.ts), [ask.js](ask.js) |
@@ -50,7 +50,7 @@ Every key is optional. Without one, that feature says it is off and the rest wor
 
 **One file decides what fits.** [web/core.js](web/core.js) measures the piece against walls, doorways and other furniture. The browser runs it to answer you. Convex imports the same file and runs it again before it saves. No AI has a say in it.
 
-**A size is copied, never guessed.** A language model picks lines out of the shop's page. Then plain code looks for each line on the page, word for word, and drops what isn't there ([quotes.ts](convex/utils/quotes.ts)). More plain code turns the words into numbers ([sizes.ts](convex/utils/sizes.ts)). Two sizes that disagree, or a range, count as no size. Then you are asked.
+**A size is copied, never guessed.** Plain code finds the name, price and size in the text of the shop's page ([find.ts](convex/utils/find.ts), [main.ts](convex/utils/main.ts)) and turns the words into numbers ([sizes.ts](convex/utils/sizes.ts)). The same text always gives the same size. A language model says only whether the page sells one piece of furniture, and helps with its kind and colour. Two sizes that disagree, or a range, count as no size. Then you are asked.
 
 **You can see where a size came from.** The card says "The size is from the shop's page" or "You gave the size".
 
@@ -71,7 +71,7 @@ Twenty product links from eight shops were chosen before the app had read one: 1
 - **An AI agent checked these, not a person.** It compared each answer with the page's text as Firecrawl returned it. A page Firecrawl misread would pass.
 - **The wrong one** was an Amazon sofa. The page gives two sizes that disagree, and the app filled in a depth and a height from the wrong one. Now it fills in neither and asks. The 8 links were not run again, so we claim no better number.
 - **The script alone can't see that mistake.** Its own line has no "wrong" in it, because it had no truth for that page. Don't quote that line without this table.
-- **Readings vary.** While filming, we had two pages read afresh that had been read right before, three readings in all. One was right. Two asked for the size.
+- **Readings used to vary.** Of three fresh readings made for the film, one was right and two asked for the size: a language model chose the lines, and chose differently each time. Now plain code finds them. Eight fresh readings since, of the app's three example links, were all right. That is a check of the repair, not a new score.
 
 Every link, the rules and the full tables: [docs/links.md](docs/links.md).
 
@@ -87,7 +87,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 
 - It checks whether a piece fits where it stands. It doesn't know if it gets through the front door or up the stairs.
 - It treats every piece as a plain box. An L-shaped sofa takes up the whole rectangle.
-- A page read right once can come back without its size the next time. Then you type the size. An answer is kept for a day.
+- A shop can change its page, or write a size in a way our code doesn't know. Then you type the size. An answer is kept for a day; the three example links keep a reading of 23 December 2026 until 15 January 2027, and the card gives that date.
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl that day.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. Anyone with a house's link can change the house.

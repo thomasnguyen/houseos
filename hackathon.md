@@ -13,12 +13,12 @@
 - **Auth:** none
 - **AI models:** glm-5.3 (through Hedra, behind Ask); assemblyai-stt-3-7-realtime-agent (speech to text); without Convex, the local server's Ask can use @cf/openai/gpt-oss-120b, @cf/meta/llama-4-scout-17b-16e-instruct or claude-opus-5-6
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-24T04:01:39Z
+- **Last updated:** 2026-12-24T04:24:51Z
 
 ## Partner evidence
 
 - **Convex:** saves a house room by room, pushes every change to everyone on its link, shows who is there, and refuses a save that is out of date or doesn't fit. The fit check is `web/core.js`, the same file the browser runs, imported by `convex/core.ts`. Crons clear away people who left; the rate limiter caps every paid call per house and for the whole site (`convex/schema.ts`, `convex/rooms.ts`, `convex/products.ts`, `convex/presence.ts`, `convex/crons.ts`, `convex/convex.config.ts`, `web/live.js`). Run on a local Convex; not deployed (`tools/play-convex.mjs`).
-- **Firecrawl:** reads a shop's page with one scrape call from a scheduled action. A size or price counts only if its words stand on the page; otherwise the person is asked (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/quotes.ts`, `convex/utils/sizes.ts`). Live on 2026-12-24: of 8 real shop links chosen beforehand, 5 read right, 2 asked for the size, 1 wrong. An agent checked them, not a person; the fault was fixed afterwards and the set was not run again (`docs/links.md`).
+- **Firecrawl:** reads a shop's page with one scrape call from a scheduled action. Plain code finds the name, price and size in the page's text; what it can't find, the person is asked for (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links use a dated reading kept in `convex/utils/examples.ts`. Live on 2026-12-24: of 8 real shop links chosen beforehand, 5 read right, 2 asked for the size, 1 wrong. An agent checked them, not a person; the fault was fixed afterwards and the set was not run again (`docs/links.md`).
 - **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). Live on 2026-12-24: one phrase, spoken by a computer's voice, came back right (`docs/live-runs.md`). Not yet tried with a person at a microphone.
 - **Sentry:** errors from visitors' browsers, started only when the backend holds `SENTRY_DSN`. Each report is rebuilt from a short list of fields before it leaves (`convex/status.ts`, `web/errors.js`, `tools/vendor.mjs`). Live on 2026-12-24: it accepted one report, without the house's link in it (`docs/live-runs.md`).
 - **Hedra:** the language model behind Ask, called from a scheduled action. It only suggests; `ask.js` and `web/core.js` throw out what doesn't fit and ask again, three tries at most (`convex/hedra.ts`, `convex/asks.ts`, `ask.js`). Wired, not yet run against the live service.
@@ -92,3 +92,12 @@ hourly limits for the whole site (`convex/utils/limits.ts`). Then the demo was
 filmed on the running app (`docs/demo.mp4`). Pages don't read the same each
 time: of three fresh readings made for the film, one was right and two asked
 for the size. Hedra has no key and has not run, and nothing is deployed.
+
+### 2026-12-24 - 777fb77
+Found why the same page read differently: a language model chose which lines to
+hand over, and chose differently each time. Plain code now finds the name,
+price and size in the page's text (`convex/utils/find.ts`,
+`convex/utils/main.ts`). Eight fresh readings of the three example links were
+right; the held-out result stands and was not run again (`docs/links.md`). The
+three example links now show a dated reading of 2026-12-23, kept in
+`convex/utils/examples.ts` until 2027-01-15 (`docs/FAKED.md`).

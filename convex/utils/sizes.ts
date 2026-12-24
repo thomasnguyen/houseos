@@ -79,7 +79,7 @@ const TOKEN = new RegExp([
   String.raw`(?<other>[^\s])`,
 ].join('|'), 'gi');
 
-const plain = (s: string) => s.toLowerCase().replace(/[“”″‟]|''|’’|′′/g, '"').replace(/[’‘′`]/g, "'").replace(/[×✕✖]/g, 'x').replace(/[–—−]/g, '-').replace(/\u00a0/g, ' ').replace(/[*_\\]+/g, ' ')
+const plain = (s: string) => s.toLowerCase().replace(/([wdhl])(?=(?:width|depth|height|length)(?!\s*:))(?:(?<=w)width|(?<=d)depth|(?<=h)height|(?<=l)length)/g, ' $1 ').replace(/[“”″‟]|''|’’|′′/g, '"').replace(/[’‘′`]/g, "'").replace(/[×✕✖]/g, 'x').replace(/[–—−]/g, '-').replace(/\u00a0/g, ' ').replace(/[*_\\]+/g, ' ')
   .replace(/\b(height|depth|width)\s+(?:including|incl\.?|with)\s+(?:back\s+)?(?:cushions?|pillows?|legs|feet)(?![a-z])/g, '$1') // the whole sofa, cushions and all
   .replace(/\(\s*([wdhl]|width|depth|height|length)\s*\)/g, ' $1 ') // "228 cm (W)"
   .replace(/(\d)\s*([wdhl])(?=\s*(?:x|,|;|\d|$))/g, '$1 $2 ').replace(/\b([wdhl])(\d)/g, '$1 $2').replace(/(["'])(?=[a-z])/g, '$1 ')
@@ -131,7 +131,7 @@ function whole(line: string, sole: string | null): Token[] {
 }
 
 type Side3 = 'w' | 'd' | 'h';
-function measure(lines: string[], type: Type | null): Size & { clash: Side3[] } {
+export function measure(lines: string[], type: Type | null): Size & { clash: Side3[] } {
   const nothing = () => ({ seen: { w: [], d: [], h: [], l: [], o: [] } as Record<Side, number[]>, unclear: new Set<Side>() }), any = nothing(), top = nothing(), parts = split(lines); let sure = false; // top: from a line that starts with "Overall"
   const other = only(parts.filter((l) => !tokens(l.text, null).some((k) => k.t === 'part')).flatMap((l) => l.units)); // the one unit the page uses for the whole piece
   const take = (s: Side, n: Token) => {
@@ -172,11 +172,10 @@ function measure(lines: string[], type: Type | null): Size & { clash: Side3[] } 
 const differ = (a: number, b: number) => Math.abs(a - b) > 0.012 + Math.min(a, b) * 0.01; // more than rounding
 // Does this line speak of the whole piece? All three sides, one side by its name ("Width: 96 in"), or words that say so. Two bare sides may be a size to choose from.
 const SPEAKS = /\b(overall|assembled|general|product|item)\b|\bdimensions?\b/;
-// The size, and the sides about which the page says two different things. Those are never filled in, whatever "Overall" says. `more`: other lines
-// of the page about the whole piece. They can only raise a doubt, never give a size.
-export function readSizes(lines: string[], type: Type | null, more: string[] = []): { size: Size; clash: Side3[] } {
-  const { clash: twice, ...got } = measure(lines, type), clash = new Set(twice), sides = ['w', 'd', 'h'] as const, all = [...lines, ...more];
-  for (const line of split(all)) {
+// The size, and the sides about which the page says two different things. Those are never filled in, whatever "Overall" says.
+export function readSizes(lines: string[], type: Type | null): { size: Size; clash: Side3[] } {
+  const { clash: twice, ...got } = measure(lines, type), clash = new Set(twice), sides = ['w', 'd', 'h'] as const;
+  for (const line of split(lines)) {
     const one = measure([line.raw], type), said = sides.filter((s) => one[s] != null), sure = SPEAKS.test(line.text);
     if (said.length === 3 || sure || (said.length === 1 && /^(width|depth|height)\b/.test(line.text))) for (const s of said) if (got[s] != null && differ(one[s]!, got[s]!)) clash.add(s);
     // "Item dimensions: 35 x 87 x 23 in" doesn't say which is which, but each of our numbers has to be among them
@@ -245,4 +244,4 @@ export const typeFrom = (name: string): Type | null => KINDS.find(([r]) => r.tes
 
 // ---------- the colour we draw it in: the nearest plain one, only for the picture ----------
 const COLOURS: [RegExp, string][] = [[/charcoal|graphite|anthracite/, '#45484d'], [/black|ebony/, '#2b2c2f'], [/navy|indigo/, '#2f3f5f'], [/teal|petrol/, '#2f6b6d'], [/sage|olive/, '#8a9574'], [/green|emerald|forest/, '#4f7257'], [/rust|terracotta|orange/, '#b0603a'], [/burgundy|wine|plum/, '#6f3346'], [/pink|blush|rose/, '#d3a3a0'], [/red/, '#a23b35'], [/mustard|yellow|ochre|gold|brass/, '#cf9d38'], [/blue|denim/, '#5f7ea3'], [/walnut|espresso|chocolate/, '#6b4a35'], [/cognac|tan|camel|caramel|brown|leather/, '#8f5f3c'], [/oak|pine|birch|natural|wood/, '#c79a68'], [/beige|oat|sand|linen|cream|ivory|taupe/, '#d8ccb8'], [/white|snow/, '#eeebe4'], [/silver|light gr[ea]y/, '#b9bcc0'], [/gr[ea]y|slate/, '#7f868c']];
-export const colourFrom = (words: string) => COLOURS.find(([r]) => new RegExp(`\\b(${r.source})\\b`).test(words.toLowerCase()))?.[1] ?? '#b9aea4';
+export const colourFrom = (words: string, other = '#b9aea4') => COLOURS.find(([r]) => new RegExp(`\\b(${r.source})\\b`).test(words.toLowerCase()))?.[1] ?? other;

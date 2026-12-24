@@ -48,7 +48,7 @@ What the script alone could see (it can’t check a page whose truth is unknown)
 ## What the tables above can't show: a check by hand
 Written the same evening. For links with an unknown truth the test only says "unchecked". So the text Firecrawl returned for six of the held-out pages and seven of the
 development pages was read by an agent and compared with the app's answers. `truth.json` was not changed. This check has a limit: a copy of a page Firecrawl misread would pass it.
-It was a second reading of each page, up to a day old at the most, and which lines the model picks differs from one reading to the next.
+It was a second reading of each page, up to a day old at the most, and at that time a model picked the lines, differently from one reading to the next (see "The same page, read again").
 
 **Held out, with this check: 5 right, 2 asked, 0 failed, 1 wrong.** The tool's own line says "0 wrong" because Amazon's truth was unknown. Don't quote it without this one.
 - **Wrong: `amazon-sofa`.** The app asked for the width, but had already filled in a depth of 220 cm and a height of 55.9 cm. The page contradicts itself: a bullet says "86.6 in D x 35.4 in W x 22 in H",
@@ -66,8 +66,36 @@ It was a second reading of each page, up to a day old at the most, and which lin
 - Run 2 checked the same way: nothing wrong. `wayfair-table`'s price was left out. `westelm-bed` is the Twin at $799, the size that page had selected; its name doesn't say Twin. `westelm-table` was not looked into.
 - A third run was allowed and not used.
 
-Page reads: 1 probe, 12 + 12 development, 8 held out, 13 looking at what Firecrawl returned (7 of them between the runs). 46 of 60.
+Page reads up to here: 1 probe, 12 + 12 development, 8 held out, 13 looking at what Firecrawl returned (7 of them between the runs). 46 of 60. The next section adds 11.
 Before run 2 the app's answers of run 1 were marked as two days old, so the pages were asked for again. Firecrawl may still have answered from its own copy, up to a day old.
+
+## The same page, read again
+**Before the repair, the same page could give a different answer each time.** On the evening of 23 December 2026 two pages that had been read right were read afresh for the film, three readings:
+
+| Link | Fresh reading | Answer |
+|---|---|---|
+| `ikea-sofa-1` | first | right |
+| `ikea-sofa-1` | second | asked for the size |
+| `crate-sofa` | only one | asked for the size |
+
+**Why:** a language model chose which lines of the page to hand us, and it chose or worded them differently each time. Our code dropped a line that wasn't on the page in those words, or couldn't take a joined one apart, and then asked.
+The check for two sizes that disagree was not the cause: neither answer gave that reason. The two failed replies were not kept, so this comes from the stored messages and from running the old code on saved text of the
+same pages with the lines given in different ways. IKEA's page also came back in slightly different lengths, but its size lines were the same.
+
+**The repair, for every shop:** plain code now finds the name, price and size in the page's text (`convex/utils/find.ts`, `convex/utils/main.ts`). The model's lines are not used for them at all. The same text always gives the same
+size. Two sizes that disagree still count as none, and the app asks. The model still says whether the page sells one piece of furniture, and helps with its kind and colour; that part can still vary.
+
+**After the repair, eight fresh readings, eight right** in size and price:
+
+| Link | Straight from Firecrawl, its own copy refused | Through the whole app |
+|---|---|---|
+| `ikea-sofa-1` | 2 of 2 right | 1 of 1 right |
+| `crate-sofa` | 2 of 2 right | 1 of 1 right |
+| `article-sofa-1` | 2 of 2 right | not tried |
+
+- **This is not a new score.** The links were picked because they had failed or are the app's examples, and all eight readings were made within minutes.
+- **The held-out result above stands as it was, and measured the old code.** Saved text of six held-out pages was used to check the repair, so those links can't serve as unseen ones again.
+- The three example links in the app don't depend on this: they show a kept reading of 23 December 2026, with its date (`docs/FAKED.md`).
 
 ## How the links were chosen
 Eight shops, named beforehand: IKEA, Wayfair, West Elm, Article, Amazon, Target, CB2, Crate & Barrel. From each, the first sofa in its own listing at the
@@ -120,4 +148,5 @@ Wrong must be zero before anything is published.
 - `--live` goes through `products.read` and `products.get`, as the page does, and writes the tables above.
 - Every page read is counted in `/tmp/bb-night/spend.json` before it is asked for. The test stops at 60.
 - The deployment must not have `FIRECRAWL_BASE_URL` set. If it points at a stand-in, the test cannot tell, and its answers would not be live results.
+- The three example links are answered from their kept readings, without a read, until 15 January 2027. Two are development links and one is held out, so a new run doesn't measure those three.
 - The app keeps an answer for a day. For a new development run after a change, start from an empty local deployment; reused answers are marked in the table.

@@ -6,6 +6,7 @@ import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import { fitInPlaceOf, toHouse } from './core';
 import { cleanUrl } from './utils/address.ts';
+import { keptFor } from './utils/examples';
 import { GONE, houseBySlug, isVisitor, no, roomsIn } from './utils/access';
 import { slow, spend } from './utils/limits';
 import { MOST_LINKS, asCatalog, inUse, linkIn, linksIn, readyIn, skuOf, type Product } from './utils/links';
@@ -14,7 +15,7 @@ import { isType, oddSize } from './utils/sizes.ts';
 const DAY = 86_400_000, GIVE_UP = 180_000;
 const NOT_HERE = no('missing', 'That link isn’t in this house.');
 const show = (p: Product) => ({
-  sku: skuOf(p), name: p.name, type: p.type, price: p.price, currency: p.currency, w: p.w, d: p.d, h: p.h, color: p.color, url: p.url, shop: p.shop, sizeFrom: p.sizeFrom,
+  sku: skuOf(p), name: p.name, type: p.type, price: p.price, currency: p.currency, w: p.w, d: p.d, h: p.h, color: p.color, url: p.url, shop: p.shop, sizeFrom: p.sizeFrom, readAt: p.startedAt,
   ...(p.status === 'needs_size' && p.loose ? { loose: p.loose } : {}),
 });
 
@@ -26,12 +27,15 @@ export const read = mutation({
     if (!isVisitor(args.visitor) || (type && !isType(type))) return no('bad', 'That couldn’t be read. Reload the page.');
     if (!link) return no('bad', 'Paste the full link of a shop’s page. It starts with https://');
 
-    const now = Date.now(), fresh = (p: Product) => p.startedAt > now - DAY && p.status !== 'failed';
+    const now = Date.now(), kept = keptFor(link.url, type, now), fresh = (p: Product) => (p.startedAt > now - DAY || (p.startedAt === kept?.readAt && p.status === 'ready')) && p.status !== 'failed';
     const here = await ctx.db.query('products').withIndex('by_houseId_and_url', (q) => q.eq('houseId', house._id).eq('url', link.url)).order('desc').first();
     if (here && fresh(here)) return { ok: true as const, productId: here._id };
     const again = here && here.status !== 'ready' ? here._id : null; // a ready one may stand in a room, so a new reading never writes over it
     if (!again && (await linksIn(ctx, house)).length === MOST_LINKS) return no('busy', `A house can hold ${MOST_LINKS} links.`);
     const keep = async (row: Omit<Product, '_id' | '_creationTime'>) => { if (!again) return ctx.db.insert('products', row); await ctx.db.replace(again, row); return again; };
+
+    // An example from the first screen: the dated reading we keep of it. Neither a key nor a turn is needed
+    if (kept) { const { readAt, ...known } = kept; return { ok: true as const, productId: await keep({ ...known, houseId: house._id, startedAt: readAt, status: 'ready', sizeFrom: 'page' }) }; }
 
     // Another house had this page read today: take what the page said, never what a person there typed. It costs nothing, so no limit applies
     const said = (status: 'ready' | 'needs_size', from: 'page' | null) => ctx.db.query('products').withIndex('by_url', (q) => q.eq('url', link.url).eq('status', status).eq('sizeFrom', from)).order('desc').take(10);

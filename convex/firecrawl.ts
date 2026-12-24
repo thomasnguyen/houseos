@@ -1,5 +1,5 @@
-// Firecrawl: opens a shop's page and copies out the lines that give its name, price and size. page.ts writes the question and decides what of
-// the answer is believed. products.ts starts a reading, after the rate limits; `finish` stores what came of it.
+// Firecrawl: opens a shop's page and returns its text. page.ts finds the name, price and size in that text, and writes the few questions a model
+// answers about it. products.ts starts a reading, after the rate limits; `finish` stores what came of it.
 import { env, internalAction, internalMutation } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';

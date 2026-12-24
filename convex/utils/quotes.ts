@@ -1,5 +1,5 @@
-// A language model says it copied these words from a page. Are they really there, and are they about the piece itself, not its box? Pure
-// functions, tested in test/page.test.mjs. When the page leaves room for doubt the quote is dropped, and the person is asked instead.
+// Do these words stand on the page, and are they about the piece itself, not its box? Pure functions, tested in test/page.test.mjs. When the page
+// leaves room for doubt the line is dropped, and the person is asked instead.
 import { BOX } from './sizes.ts';
 
 // Letters and numbers only, without the marks that begin a line of a list
@@ -24,9 +24,14 @@ function named(words: string): 'ours' | 'theirs' | null {
 
 // A line with sizes, ready to read, or null when it is not on the page or is about the box or the inside: we look at the words before it, and
 // up to the heading above it. A label and its number on two lines are put together only in a list that clearly starts with a label.
+let last: { page: string; rows: string[]; starts: number[]; p: string } | null = null; // many lines of one page are looked up after each other
+function laidOut(page: string) {
+  if (last?.page === page) return last;
+  const rows = page.split('\n').filter((r) => /[\p{L}\p{N}]/u.test(r)), starts: number[] = [], parts = rows.map(bare); let n = 0; for (const b of parts) { starts.push(n); n += b.length; }
+  return (last = { page, rows, starts, p: parts.join('') });
+}
 export function sizeQuote(quote: string, page: string): string | null {
-  const rows = page.split('\n').filter((r) => /[\p{L}\p{N}]/u.test(r)), starts: number[] = []; let p = '';
-  for (const r of rows) { starts.push(p.length); p += bare(r); }
+  const { rows, starts, p } = laidOut(page);
   const q = bare(quote), rowAt = (i: number) => starts.findLastIndex((s) => s <= i);
   const good = places(q, p).some((i) => {
     const first = rowAt(i), last = rowAt(i + q.length - 1), before = named(p.slice(starts[first], i)); if (before === 'theirs') return false;
@@ -45,14 +50,3 @@ export function sizeQuote(quote: string, page: string): string | null {
   return good ? quote.split('\n').filter((r) => r.trim()).reduce((all, r) => all + (all && isValue(r) && isLabel(all.split('\n').at(-1)!) ? ' ' : all ? '\n' : '') + r, '') : null;
 }
 
-// Other lines of the page that speak of the whole piece's size, whether or not the model quoted them: they may contradict the ones it did
-const WHOLE = /\b(overall|dimensions?|product size|measures)\b/i;
-export function wholeLines(page: string): string[] {
-  const rows = page.split('\n').filter((r) => /[\p{L}\p{N}]/u.test(r)), found = new Set<string>();
-  rows.forEach((r, i) => {
-    if (found.size >= 20 || !/\d/.test(r) || r.length > 600 || r.includes('](')) return;
-    const above = rows[i - 1] ?? '', head = !WHOLE.test(r) && r.length < 80 && above.length < 60 && !/\d/.test(above) && WHOLE.test(above) ? above.trim() + ' ' : '';
-    if ((head || WHOLE.test(r)) && sizeQuote(r, page)) found.add(head + r.trim());
-  });
-  return [...found];
-}

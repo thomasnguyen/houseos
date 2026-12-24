@@ -15,7 +15,7 @@
 
 - **The app, Convex and the shop pages are real.** Convex runs on the same computer, not in the cloud.
 - **The three pages were read live through Firecrawl earlier the same day.** The app keeps an answer for a day and gave that one, so there is no waiting to see. The picture says "This page was read live earlier today" each time.
-- **We did try to film fresh readings.** The app read KIVIK right once, then asked for its size the next time. The sectional, read afresh once, asked for its size too. Filming until one came out well would have been a lucky take, so the film uses the day's first test instead.
+- **We did try to film fresh readings.** The app read KIVIK right once, then asked for its size the next time. The sectional, read afresh once, asked for its size too. Filming until one came out well would have been a lucky take, so the film uses the day's first test instead. The cause was found and repaired after filming (`docs/links.md`). The film shows the app from before that: today the card also says which day the page was read.
 - **No waits were cut or sped up.** The tool would say so on screen if it had.
 - **Ask is left out.** Hedra is wired, not yet run against the live service. The Ask button can be seen, and nobody presses it.
 - **The pointer is drawn for the film.** Both windows are real browsers played by a script, with no person at them.

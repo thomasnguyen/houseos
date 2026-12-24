@@ -24,6 +24,8 @@ import type * as status from "../status.js";
 import type * as utils_access from "../utils/access.js";
 import type * as utils_address from "../utils/address.js";
 import type * as utils_clean from "../utils/clean.js";
+import type * as utils_examples from "../utils/examples.js";
+import type * as utils_find from "../utils/find.js";
 import type * as utils_limits from "../utils/limits.js";
 import type * as utils_links from "../utils/links.js";
 import type * as utils_main from "../utils/main.js";
@@ -55,6 +57,8 @@ declare const fullApi: ApiFromModules<{
   "utils/access": typeof utils_access;
   "utils/address": typeof utils_address;
   "utils/clean": typeof utils_clean;
+  "utils/examples": typeof utils_examples;
+  "utils/find": typeof utils_find;
   "utils/limits": typeof utils_limits;
   "utils/links": typeof utils_links;
   "utils/main": typeof utils_main;

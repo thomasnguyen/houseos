@@ -1,7 +1,7 @@
 // Which product is the page about? Shops put adverts and "similar items" above and below their own product, with names and prices that look just
-// as real, and a language model can pick those. The page's title and its main heading say which one is meant. Pure functions, tested in
+// as real. The page's title and its main heading say which one is meant. Pure functions, tested in
 // test/page.test.mjs. When this can't be settled, the price is left out rather than taken from a neighbour.
-import { bare, places } from './quotes.ts';
+import { bare } from './quotes.ts';
 import type { Size } from './sizes.ts';
 
 const letters = (s: string) => bare(s).replace(/[^\p{L}\p{N}]/gu, '');
@@ -19,11 +19,25 @@ export function mainOf(page: string, titles: string[]): { name: string; rest: st
   const best = Math.min(...heads.map((h) => h.level)), head = heads.find((h) => h.level === best); return head ? { name: head.name, rest: page.slice(head.at) } : null;
 }
 
-// Is this price the one right under the main heading, and not one struck through or an advert's further down?
-const MONEY = /[$€£¥₹]\s?\d|\d\s?(?:kr|€|£|USD|EUR|GBP|CAD|AUD)(?![a-z])/i, NEAR = 40, ROWS = 5;
-export function priceThere(quote: string, rest: string): boolean {
-  const rows = rest.split('\n').filter((r) => r.trim()).slice(1), first = rows.findIndex((r) => MONEY.test(r)); if (first < 0 || first > NEAR) return false;
-  return rows.slice(first, first + ROWS).some((r) => places(bare(quote), bare(r.replace(/~~.*?~~/g, ' '))).length > 0);
+// The name as the title spells it, when only the spaces differ: some pages run "KIVIK" and "Sofa" together in the heading
+export function spelled(name: string, titles: string[]): string {
+  const want = letters(name); for (const t of titles) { const marks = [...t.matchAll(/[\p{L}\p{N}]/gu)].map((m) => m.index), at = letters(t).indexOf(want); if (at >= 0 && marks.length === letters(t).length) { const s = t.slice(marks[at], marks[at + want.length - 1] + 1); if (s.split(' ').length > name.split(' ').length) return s; } }
+  return name;
+}
+
+// The line with the price right under the main heading, without what is struck through or was asked before. null: none, or two that differ.
+const MONEY = /[$€£¥₹]\s?\d|\d\s?(?:kr|€|£|USD|EUR|GBP|CAD|AUD)(?![a-z])/i, NEAR = 40, ROWS = 5, AMOUNT = String.raw`(?:[A-Z]{2,3}\s?)?[$€£¥₹]?\s?\d[\d.,' ]*(?:\s?(?:kr|€|£|[A-Z]{3})(?![a-z]))?`;
+const BEFORE = new RegExp(String.raw`~~.*?~~|${AMOUNT}\s*off\b|\b(?:was|reg(?:ular)?|list|orig(?:inal)?(?:ly)?|compare at|rrp|msrp|save|you save)\b\.?:?(?:\s*price)?:?\s*${AMOUNT}(?:\s*\(?\d+\s?%\)?)?|\(?-?\d+\s?%(?:\s*off)?\)?`, 'gi');
+const ONLY = new RegExp(String.raw`^(?:${AMOUNT}|now|our|sale|current|price|limited time offer|new|special|clearance|[\s:|*\\.,–-])+$`, 'i');
+export function priceLine(rest: string): string | null {
+  const rows = rest.split('\n').filter((r) => r.trim()).slice(1), first = rows.findIndex((r) => MONEY.test(r)); if (first < 0 || first > NEAR) return null;
+  const found = rows.slice(first, first + ROWS).map((r) => r.replace(/\u00a0/g, ' ').replace(BEFORE, ' ').replace(/^[ \t]*[-*+•][ \t]+/, '').trim()).filter((r) => MONEY.test(r) && ONLY.test(r));
+  return found.length ? found.join(' | ') : null;
+}
+// The money a "$" stands for, when the page says so next to a price or the word currency. null: it doesn't, or names several
+export function moneyOf(page: string, meta: Record<string, unknown>): string | null {
+  const given = [meta['og:price:currency'], meta['product:price:currency']].find((c) => typeof c === 'string' && /^[A-Z]{3}$/.test(c)); if (given) return given as string;
+  const DOLLARS = 'USD|CAD|AUD|NZD|SGD|HKD|TWD|BZD|JMD|TTD|MXN|COP|CLP|ARS|UYU', all = new Set([...page.matchAll(new RegExp(String.raw`\b(?:[Pp]rices?|[Cc]urrency)\b[^\n]{0,40}?\b(${DOLLARS})\b`, 'g')), ...page.matchAll(new RegExp(String.raw`[$]\s?\d[\d.,]*\s?(${DOLLARS})\b`, 'g'))].map((m) => m[1])); return all.size === 1 ? [...all][0] : null;
 }
 
 // "Shelter Sofa (59.25"–92")" is sold in several lengths, and the one size on the page is only one of them: ask which.
