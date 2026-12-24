@@ -1,4 +1,5 @@
 [
-  { "name": "IKEA Kivik sofa", "url": "https://www.ikea.com/us/en/p/kivik-sofa-grann-bomstad-black-80519531/" },
-  { "name": "Article Timber sofa", "url": "https://www.article.com/product/22557/timber-90-sofa-olio-green" }
+  { "name": "IKEA Kivik", "url": "https://www.ikea.com/us/en/p/kivik-sofa-grann-bomstad-black-80519531/" },
+  { "name": "Article Timber", "url": "https://www.article.com/product/22557/timber-90-sofa-olio-green" },
+  { "name": "Crate sectional", "url": "https://www.crateandbarrel.com/lounge-2-piece-sectional-sofa-with-chaise-lounge/s321221" }
 ]

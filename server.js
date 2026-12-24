@@ -8,7 +8,7 @@ const PORT = +env.PORT || 8787, KEY = env.ANTHROPIC_API_KEY, MODEL = env.CLAUDE_
 const PROXY = env.AI_PROXY_URL && env.AI_PROXY_TOKEN && { url: env.AI_PROXY_URL.replace(/\/+$/, '') + '/chat/completions', token: env.AI_PROXY_TOKEN };
 const PROXY_MODEL = env.AI_MODEL || '@cf/openai/gpt-oss-120b', SEES = '@cf/meta/llama-4-scout-17b-16e-instruct'; // SEES reads photos
 const can = { proxy: PROXY, claude: KEY }, AI = env.AI ? (can[env.AI] ? env.AI : null) : PROXY ? 'proxy' : KEY ? 'claude' : null;
-const WEB = path.join(__dirname, 'web'), MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
+const WEB = path.join(__dirname, 'web'), MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.m4a': 'audio/mp4' };
 // three.js comes from node_modules, and only these files of it.
 const THREE = path.join(__dirname, 'node_modules/three'), VENDOR = new Set(['build/three.module.min.js', 'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/BufferGeometryUtils.js']);
 const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };

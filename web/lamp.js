@@ -39,7 +39,7 @@ function mark() {
 }
 
 // draw(calm): home.js draws the page. at(): what is in view. view(), hands(): the house in view, and arrange.js for it
-export function createLamp({ start, dock, at, draw, view, hands, catalog, worth, live, money, esc, count }) {
+export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, draw, view, hands, catalog, worth, live, money, esc, count }) {
   const orb = $('#orb'), dockEl = $('#dock'), line = $('#lampline'), say = $('#say'), go = $('#go'), stopEl = $('#stop'), run = $('#lrun'), onward = $('#lmore'), scope = $('#scope'), alt = $('#lalt'), box = $('#lbox'), sec = $('#lsec'), card = $('#anscard'), bodyEl = $('#ans-body'); orb.innerHTML = mark(); const ring = $('#clock');
   let state = 'rest', scoped = '', chosen = null, told = '', kept = null, req = null, waiting = null, answer = null, lit = null, kb = 0;
   // state: rest | ask | working | ready | landing | answered | fail. chosen: a room tapped under "Which room?". told: what the line says until the words change.
@@ -98,7 +98,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, worth,
   function label() { orb.setAttribute('aria-label', state === 'working' ? 'Ask: working. Show what was asked' : waiting ? `Ask: the ${low(waiting.room)} is ready` : name(at().house ? aim() : {})); }
   const uncover = () => { const over = dock.sheetOpen && dock.kind !== 'answer'; if (over) dock.toggle(false); return over; }; // under 1024 the list and the things that fit lie where the line opens: one sheet at a time, and the one asked for last
   function open() {
-    if (state !== 'rest' || start.busy || !view() || view().held) return; uncover(); if (waiting) return ready(); health(); mode('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
+    if (state !== 'rest' || start.busy || !view() || view().held) return; uncover(); if (waiting) return ready(); health(); mode('ask'); cue('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
   }
   function close(back) { if (state === 'rest' || state === 'working' || state === 'landing') return; if (state === 'answered') return dismiss(back); mode('rest'); chosen = null; if (back) rest(); draw(true); } // the words stay for the next time
   const rest = () => { orb.classList.add('soft'); orb.focus({ preventScroll: true }); }; // the focus comes back to the lamp, and shows once the keyboard is used
@@ -120,7 +120,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, worth,
       const got = await fetchAnswer(me); if (req !== me) return; clearInterval(me.timer); if (got.fail) return fail(me, got.fail, got.why); plan = !!got.plan; me.ans = got.ans;
     } else if (away) V.focusRoom(r.id);
     if (plan) { me.by = true; me.ans = C.planAnswer(r, me.text, catalog(), me.selected); mode('landing'); render(); opening(me); draw(true); }
-    if (V.focus.room === r.id) show(me); else { waiting = me; req = null; H.hold(r.id, false); V.glow(r.id, 1, 220); ready(); }
+    if (V.focus.room === r.id) show(me); else { waiting = me; req = null; H.hold(r.id, false); V.glow(r.id, 1, 220); ready(); cue('ready'); }
   }
   async function fetchAnswer(me) {
     const { room: r, house } = me; if (!(await health()).ai) return { plan: true }; if (req !== me) return {};
@@ -139,7 +139,7 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, worth,
   function over(me) { clearInterval(me.timer); me.ctl.abort(); if (req === me) req = null; if (waiting === me) waiting = null; me.H.hold(null); } // nothing of it is left: the room can be touched again
   function stop() { const me = req; if (!me || state !== 'working') return; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('ask'); told = '<p class="lnote" role="status"><b>Stopped.</b> Nothing has changed.</p>'; render(); grow(); say.focus({ preventScroll: true }); draw(true); }
   function fail(me, code, why) {
-    const [head, words] = FAILS[code], rest = code === 'timeout' && performance.now() - me.t0 > (LIMIT - 1) * 1000 ? words.replace('in time', `in ${LIMIT} seconds`) : words; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('fail'); render(); grow();
+    const [head, words] = FAILS[code], rest = code === 'timeout' && performance.now() - me.t0 > (LIMIT - 1) * 1000 ? words.replace('in time', `in ${LIMIT} seconds`) : words; over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('fail'); cue('no'); render(); grow();
     set(run, `<p class="lnote" role="alert"><span class="no">${esc(head)}</span> ${(code === 'bad_request' || code === 'said') && why ? esc(String(why).replace(/\s+/g, ' ').trim().slice(0, 160).replace(/([^.!?])$/, '$1.')) + ' ' : ''}${esc(rest)}</p><button class="btn alt" data-lamp="plan">Use the built-in planner</button>`); tall(); say.focus({ preventScroll: true }); draw(true);
   }
   function ready() { // the answer came while the visitor was somewhere else: nothing lands unseen
@@ -153,16 +153,17 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, worth,
   function opening(me) { const n = all(me); sec.textContent = `0 of ${n}`; note('<b>Changing the room.</b> One piece at a time.'); caption(`<p><b>${count(n, 'change')}</b>${me.ans.changes.some((c) => c.kind === 'swap') ? 'The old piece goes, the new one lands, and the lamps come back up last.' : 'One at a time, and the lamps come back up last.'}</p>`); }
   async function show(me) { // the visitor is in the room, or on the way into it
     req = me; waiting = null; const { V, H, room: r, ans } = me, n = all(me); H.drop(); H.hold(r.id, true); answer = { room: r, request: me.text, ans, by: me.by, V, H, upTo: 0, fresh: -1 };
-    if (!n) { while (!V.resting()) await tick(30); if (req !== me) return; over(me); V.glow(r.id, 1, 600); answer.sheet = true; mode('rest'); draw(); focus(); return; }
+    if (!n) { while (!V.resting()) await tick(30); if (req !== me) return; over(me); V.glow(r.id, 1, 600); answer.sheet = true; mode('rest'); cue('ready'); draw(); focus(); return; }
     mode('landing'); render(); opening(me); draw(); while (V.moving()) await tick(30); if (req !== me) return; V.glow(r.id, .42, 500);
     const every = new Map(ans.changes.filter((c) => c.to && c.to.id).map((c) => [c.to.id, c.to])); for (const i of ans.room.items) every.set(i.id, i); // also a piece that comes and goes again
     try { await Promise.all([V.prepare(r.id, { ...ans.room, items: [...every.values()] }, pairs(ans.changes)), still ? 0 : tick(900)]); } catch (e) { console.warn(e); if (req === me) { answer = null; fail(me, 'load'); } return; } if (req !== me) return; me.in = true;
     if (me.cam && !still) await home(V, me.cam); if (req !== me) return;
     const steps = [...new Set(ans.changes.map((c) => c.step))], gap = steps.length > 5 ? Math.max(760, Math.min(1000, 8000 / steps.length)) : 1400;
     if (still) land(me, ans.changes); else for (const s of steps) { const cs = ans.changes.filter((c) => c.step === s), c = cs[0]; answer.fresh = answer.upTo; answer.upTo += cs.length; land(me, cs); sec.textContent = `${answer.upTo} of ${n}`; caption(`${pic(c)}<p><b>${esc(c.name.split(',')[0])}</b>${esc(c.reason)}</p>${price(c.price)}`); draw(true); await tick(gap); if (req !== me) return; }
-    answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; done(me); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
+    answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; done(me); cue('done', null, still ? n * APART + .1 : 0); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
   }
-  function land(me, cs, now = false) { const { V, room: r } = me; V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, cs))); me.landed = (me.landed || 0) + cs.length; V.become(r.id, pairs(cs), { now }); }
+  const APART = .24; // seconds between the sounds of changes that land together: each is heard as one
+  function land(me, cs, now = false) { const { V, room: r } = me; V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, cs))); me.landed = (me.landed || 0) + cs.length; V.become(r.id, pairs(cs), { now }); if (!now) cs.forEach((c, k) => cue('change', c, k * APART)); }
   function done(me) { const { H, room: r, ans } = me; if (answer) answer.upTo = all(me); const step = H.whole({ room: r.id, before: me.before, after: C.holds(r), pairs: pairs(ans.changes) }); if (answer) { answer.step = step; answer.kept = keeps(); } over(me); }
   function finish() { // the visitor leaves while it lands: the rest of it at once. If its models are not in yet, it waits
     const me = req; if (!me.in) { req = null; answer = null; waiting = me; me.H.hold(me.room.id, false); mode('ready'); ready(); return; } const rest = me.ans.changes.slice(me.landed || 0); if (rest.length) land(me, rest, true); done(me); answer = null; mode('rest');
@@ -211,10 +212,10 @@ export function createLamp({ start, dock, at, draw, view, hands, catalog, worth,
   function speak() {
     if (mute()) { if (state === 'fail') mode('ask'); told = '<p class="lnote" role="status"><b>Speaking is off here.</b> You can type instead.</p>'; render(); return say.focus({ preventScroll: true }); }
     if (hear) return hear.stop(); const had = say.value.trim(), put = (w) => { say.value = [had, w].filter(Boolean).join(' ').slice(0, 600); render(); grow(); label(); }; if (state === 'fail') mode('ask'); told = '<p class="lnote" role="status"><b>One moment.</b> Your speech goes to AssemblyAI, which turns it into words.</p>'; mic.classList.add('on'); mic.setAttribute('aria-pressed', 'true'); mic.setAttribute('aria-label', 'Stop listening'); render();
-    const me = hear = listen({ token: () => live.voice(), ready: () => { if (hear !== me) return; told = '<p class="lnote" role="status"><b>Listening.</b> Your speech goes to AssemblyAI, which turns it into words. Press again when you are done.</p>'; mic.classList.add('hot'); render(); }, on: (w) => { if (hear === me) put(w); },
-      ended: (why, w) => { if (hear !== me && hear !== null) return; hear = null; mic.classList.remove('on', 'hot'); mic.setAttribute('aria-pressed', 'false'); mic.setAttribute('aria-label', 'Speak instead of typing. Speech goes to AssemblyAI'); if (state !== 'ask') return; told = why ? `<p class="lnote" role="status"><span class="no">${esc(why)}</span></p>` : w ? '<p class="lnote" role="status"><b>Check the words, then send.</b> You can change them first.</p>' : ''; if (w) put(w); render(); if (w || why) say.focus({ preventScroll: true }); } });
+    hush(true); const me = hear = listen({ token: () => live.voice(), ready: () => { if (hear !== me) return; told = '<p class="lnote" role="status"><b>Listening.</b> Your speech goes to AssemblyAI, which turns it into words. Press again when you are done.</p>'; mic.classList.add('hot'); render(); }, on: (w) => { if (hear === me) put(w); },
+      ended: (why, w) => { if (hear !== me && hear !== null) return; hear = null; hush(false); mic.classList.remove('on', 'hot'); mic.setAttribute('aria-pressed', 'false'); mic.setAttribute('aria-label', 'Speak instead of typing. Speech goes to AssemblyAI'); if (state !== 'ask') return; told = why ? `<p class="lnote" role="status"><span class="no">${esc(why)}</span></p>` : w ? '<p class="lnote" role="status"><b>Check the words, then send.</b> You can change them first.</p>' : ''; if (w) put(w); render(); if (w || why) say.focus({ preventScroll: true }); } });
   }
-  const deaf = () => { const h = hear; if (h) { hear = null; h.drop(); mic.classList.remove('on', 'hot'); mic.setAttribute('aria-pressed', 'false'); told = ''; } }; mic.addEventListener('click', speak); addEventListener('pagehide', deaf); document.addEventListener('visibilitychange', () => { if (document.hidden) deaf(); });
+  const deaf = () => { const h = hear; if (h) { hear = null; h.drop(); hush(false); mic.classList.remove('on', 'hot'); mic.setAttribute('aria-pressed', 'false'); told = ''; } }; mic.addEventListener('click', speak); addEventListener('pagehide', deaf); document.addEventListener('visibilitychange', () => { if (document.hidden) deaf(); });
 
   // ---------- keys and presses ----------
   orb.addEventListener('click', () => { if (state === 'rest') return open(); const hid = uncover(); if (state === 'working') (stopEl.contains(document.activeElement) ? stopEl : say).focus({ preventScroll: true }); else if (!hid) close(true); });

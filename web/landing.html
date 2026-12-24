@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HouseOS: scan your home, rearrange it in the browser</title>
-<meta name="description" content="HouseOS turns a phone scan of your home into a lit 3D model in your browser. Move the furniture, swap in pieces that fit, ask for a change.">
-<meta property="og:type" content="website"><meta property="og:title" content="HouseOS"><meta property="og:description" content="Your own house, small enough to rearrange. It starts with a scan from your phone.">
+<title>HouseOS: from an iPhone LiDAR scan to a house you can rearrange</title>
+<meta name="description" content="HouseOS turns an iPhone LiDAR scan of your home into a lit 3D model in your browser. Move the furniture, swap in pieces that fit, ask for a change.">
+<meta property="og:type" content="website"><meta property="og:title" content="HouseOS"><meta property="og:description" content="Your own house, small enough to rearrange. It starts with an iPhone LiDAR scan.">
 <meta property="og:image" content="landing/img/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#08090e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%230d0e16'/%3E%3Cpath d='M4.4 9.4 10 4.6l5.6 4.8v5.4a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1z' fill='none' stroke='%23f4ead9' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -57,6 +57,7 @@
 
   .say { position: absolute; z-index: 3; left: var(--gutter); top: 50%; translate: 0 -54%; width: min(520px, 40vw); }
   h1 { font-size: clamp(34px, 4.45vw, 66px); line-height: 1.02; font-weight: 650; letter-spacing: -.028em; text-wrap: balance; }
+  .brow { margin-bottom: 14px; font-size: 14px; line-height: 1.35; font-weight: 600; } /* 19: lit by the house as the headline is, and quieter */
   .say p.lede { margin-top: 22px; font-size: clamp(15.5px, 1.25vw, 18px); line-height: 1.5; color: var(--ink-2); max-width: 30em; text-wrap: pretty; }
   .say .row { margin-top: 30px; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
   .more { font-size: 14.5px; font-weight: 600; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line-2); } .more:hover { border-color: var(--ink); }
@@ -78,7 +79,7 @@
   .reel .note { grid-column: 2; font-size: 11.5px; color: var(--ink-3); line-height: 1.4; }
   .stage.rest .reel .pp .i-pause, .stage.playing .reel .pp .i-play, .stage.playing .reel .pp .i-again, .stage:not(.rest) .reel .pp .i-again, .stage.rest .reel .pp .i-play { display: none; }
   .stage:not(.playing):not(.rest) .reel .pp .i-pause { display: none; }
-  .reel.flat { display: block; } .reel.flat .note { margin-top: 6px; }
+  .reel.flat { display: block; } .reel.flat .note { margin-top: 6px; } .reel.flat .note[hidden] { display: block !important; } /* 19: only a still has a line under it (page.js, still()). With no script, or a broken one, there is only the still */
   .hint { position: absolute; z-index: 3; pointer-events: none; left: 0; top: 0; font-size: 12.5px; font-weight: 600; background: var(--glass-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 5px 11px 4px; white-space: nowrap; opacity: 0; transition: opacity var(--dur-quick) var(--ease-glide); } .hint.on { opacity: 1; }
 
   /* ---------- the sections under the stage ---------- */
@@ -134,7 +135,7 @@
     .does { grid-template-columns: 1fr; } .does .screen { order: -1; }
   }
   @media (max-width: 719px) {
-    body { font-size: 16px; } .top { height: 56px; } .say { top: 68px; }
+    body { font-size: 16px; } .top { height: 56px; } .say { top: 66px; } .brow { margin-bottom: 8px; font-size: 13px; }
     h1 { font-size: clamp(31px, 9vw, 40px); } .say p.lede .long { display: none; }
     .go { height: 48px; font-size: 15.5px; } .more { display: none; } .true { font-size: 12.5px; }
     .reel { grid-template-columns: 36px 1fr; column-gap: 10px; bottom: 12px; row-gap: 6px; } .reel .pp { width: 36px; height: 36px; } .reel .now { font-size: 13.5px; } .beat { font-size: 11.5px; }
@@ -163,6 +164,7 @@
   /* the cut between the lit house and the dark room: the lights have gone off, and night covers the picture for a moment */
   .cut { position: absolute; inset: 0; z-index: 1; background: var(--night); opacity: 0; pointer-events: none; }
   /* the headline is lit by the house: moonlit while the lamps are off, cream as they come on. --lit is how much of the house is lit (film.js, onLight) */
+  .brow { color: color-mix(in oklab, #ffb968 calc(var(--flash, 0) * 62%), color-mix(in oklab, #a7b4d8 calc((1 - var(--lit, 1)) * 88%), var(--ink))); opacity: .8; }
   h1, .chap .h, .chap h2 { color: color-mix(in oklab, #ffb968 calc(var(--flash, 0) * 62%), var(--ink)); } h1 { color: color-mix(in oklab, #ffb968 calc(var(--flash, 0) * 62%), color-mix(in oklab, #a7b4d8 calc((1 - var(--lit, 1)) * 88%), var(--ink))); } .lede { opacity: calc(.74 + .26 * var(--lit, 1)); }
   /* 18: a lamp that strikes throws a moment of warm light over the words and the night beside the house. --flash is 0 whenever the house rests */
   .spill { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: var(--flash, 0); will-change: opacity; background: radial-gradient(70% 90% at 72% 52%, rgba(255, 178, 92, .14), rgba(255, 160, 80, .07) 45%, rgba(255, 150, 70, 0) 100%); }
@@ -194,11 +196,15 @@
   .stage:not(.rest) canvas { pointer-events: none; } /* while the film has the camera a drag scrolls the page and turns nothing */
   .mark { position: relative; } .mark::after { content: ""; position: absolute; inset: -11px -8px; }
   @media (max-width: 1023px), (pointer: coarse) { .reel .pp { width: 44px; height: 44px; } .reel { grid-template-columns: 44px 1fr; } .beat::after { inset: -10px -2px -9px; } .go.small { height: 44px; } } /* 15's critic: nothing to press under 44 px where a finger presses it */
-  @media (max-width: 374px) { .mark { gap: 7px; } .go.small { padding: 0 12px 0 14px; font-size: 13px; gap: 4px; } }
+  @media (max-width: 374px) { .mark { gap: 9px; } .mark svg { margin-right: -3px; } .tools { gap: 0; margin-left: -2px; } .go.small { padding: 0 11px; font-size: 13px; } .go.small svg { display: none; } }
+  /* 19: the sound button. Pressed: waves; not pressed: a cross. A phone gets the speaker without its word */
+  .tools { display: flex; align-items: center; gap: 10px; } .snd { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; min-width: 38px; padding: 0 14px 0 11px; border-radius: var(--r-pill); font-size: 13.5px; font-weight: 600; color: var(--ink-2); transition: color var(--dur-quick) var(--ease-glide), background var(--dur-quick) var(--ease-glide); }
+  .snd:hover { color: var(--ink); background: rgba(244, 234, 217, .1); } .snd[aria-pressed="true"] { color: var(--ink); } .snd svg { width: 20px; height: 20px; flex: none; } .snd[aria-pressed="true"] .off, .snd:not([aria-pressed="true"]) .wave { display: none; }
+  @media (max-width: 1023px), (pointer: coarse) { .snd { height: 44px; min-width: 44px; } } @media (max-width: 599px) { .tools { gap: 2px; } .snd { padding: 0; } .snd span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
   html, body { overflow-x: clip; } /* 15's critic: 1 px of sideways scroll at 320. clip, not hidden: hidden would make body a scroller and the stage could not be held */
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 </style>
-<noscript><style>.reel { display: block; } .reel :is(.pp, .beats) { display: none; }</style></noscript>
+<noscript><style>.reel { display: block; } .reel .note[hidden] { display: block !important; } .reel :is(.pp, .beats), .snd { display: none; }</style></noscript>
 
 <a class="skip" href="#scan">Skip the film</a>
 
@@ -207,7 +213,8 @@
 <header class="stage" id="stage" aria-label="HouseOS">
   <div class="top">
     <a class="mark" href="#take" aria-label="HouseOS"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 9.2 10 3.4l6.8 5.8v6.6a1.2 1.2 0 0 1-1.2 1.2H4.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="6.6" y="12.4" width="6.8" height="2" rx="1" fill="currentColor"/></svg><b>House</b><span style="margin-left:-9px">OS</span></a>
-    <a class="go small" href="./?showroom">Open the showroom<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
+    <div class="tools"><button class="snd" id="sound" type="button" aria-pressed="false" title="Sound on or off"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8v4h2.8l3.7 3V5L6.3 8z"/><path class="wave" d="M12.8 7.6a3.4 3.4 0 0 1 0 4.8M15 5.4a6.5 6.5 0 0 1 0 9.2"/><path class="off" d="M13 8l4 4M17 8l-4 4"/></svg><span>Sound</span></button><script>try{if(localStorage.getItem('houseos-sound')==='on')document.getElementById('sound').setAttribute('aria-pressed','true')}catch{}</script>
+    <a class="go small" href="./?showroom">Open the showroom<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a></div>
   </div>
   <picture id="still"><img class="still" src="landing/img/rest-1600.jpg" srcset="landing/img/rest-800.jpg 800w, landing/img/rest-1600.jpg 1600w" sizes="(max-width: 1023px) 100vw, 60vw" width="1600" height="1600" fetchpriority="high" decoding="sync" alt="A small two-floor house at night, cut open and lit from inside by its own lamps."></picture>
   <canvas id="c" role="img" aria-label="An animation: a phone sweeps a living room, dots of light find its walls, floor and furniture, and the measurement becomes a small two-floor house lit from inside."></canvas>
@@ -216,8 +223,9 @@
   <div class="spill"></div>
   <div class="sizes" id="sizes" aria-hidden="true"></div>
   <div class="say" id="say">
+    <p class="brow">Built on iPhone LiDAR and Apple RoomPlan</p>
     <h1>Your own house, small enough to rearrange.</h1>
-    <p class="lede">HouseOS turns a phone scan of your home into a lit 3D model in your browser. <span class="long">Move the furniture, swap in pieces that fit, and ask for a change.</span></p>
+    <p class="lede">HouseOS turns an iPhone LiDAR scan of your home into a lit 3D model in your browser. <span class="long">Move the furniture, swap in pieces that fit, and ask for a change.</span></p>
     <div class="row">
       <a class="go" href="./?showroom">Open the showroom<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
       <a class="more" href="#scan">How a scan works</a>
@@ -234,12 +242,12 @@
     <div class="beats" id="beats" role="group" aria-label="Parts of the film">
       <button class="beat" data-at="0"><i></i>Sweep</button><button class="beat" data-at="1"><i></i>Measure</button><button class="beat" data-at="2"><i></i>Build</button><button class="beat" data-at="3"><i></i>Lights on</button>
     </div>
-    <p class="note" data-live="Drawn live from our sample scan. It is not a recording of a phone.">A picture of our sample house, as the showroom draws it.</p>
+    <p class="note" hidden>A picture of our sample house, as the showroom draws it.</p>
   </div>
   <span class="hint" id="hint" aria-hidden="true"></span>
   <!-- 17: the film's chapters while the scroll bar runs it. The same words are in #scan below for a reader that cannot see them -->
   <div class="chap" id="chap">
-    <div class="card" data-k="0" aria-hidden="true"><p class="h">How a scan works</p><p>Recent iPhone and iPad Pro models carry a LiDAR sensor: it times light to measure how far away things are. Scroll, and you are holding it.</p></div>
+    <div class="card" data-k="0" aria-hidden="true"><p class="h">How a scan works</p><p>Recent iPhone and iPad Pro models carry a LiDAR sensor: it times light to measure how far away things are. A camera sees a picture; LiDAR measures the room, with light of its own. Scroll, and you are holding it.</p></div>
     <div class="card" data-k="1" aria-hidden="true"><span class="n">1</span><p class="h">Dots</p><p>The sensor measures the distance to everything it can see, a few metres out. Glass sends nothing back, so windows stay dark.</p></div>
     <div class="card" data-k="2" aria-hidden="true"><span class="n">2</span><p class="h">Edges</p><p>Apple’s RoomPlan fits flat walls to the dots and finds the doors and windows in them. This wall is 5.40&nbsp;m long.</p></div>
     <div class="card" data-k="3" aria-hidden="true"><span class="n">3</span><p class="h">Boxes</p><p>Each piece of furniture gets a kind and a size. This sofa is 2.10&nbsp;×&nbsp;0.92&nbsp;m, so HouseOS knows what fits in its place.</p></div>
@@ -254,7 +262,7 @@
 <main>
 <section class="band" id="scan" aria-labelledby="scan-h">
   <h2 id="scan-h">How a scan works</h2>
-  <p class="intro">Recent iPhone and iPad Pro models carry a LiDAR sensor: it times light to measure how far away things are. Walk it slowly round a room and you get that room back as measurements.</p>
+  <p class="intro">Recent iPhone and iPad Pro models carry a LiDAR sensor: it times light to measure how far away things are. A camera sees a picture; LiDAR measures the room, with light of its own. Walk it slowly round a room and you get that room back as measurements.</p>
   <figure class="plate">
     <picture><source media="(max-width: 719px)" srcset="landing/img/measured-phone.jpg" width="1200" height="900">
     <img src="landing/img/measured-1600.jpg" srcset="landing/img/measured-800.jpg 800w, landing/img/measured-1600.jpg 1600w" sizes="(max-width: 1440px) 90vw, 1296px" width="1600" height="800" loading="lazy" decoding="sync" alt="The sample living room as a scan sees it: a grid of blue dots on two walls and the floor, pale lines along the edges and round the dark windows, and a box drawn round the sofa, the coffee table, the armchair, the bookshelf and the sideboard. The lamps and plants are loose clouds of dots."></picture>
@@ -307,5 +315,5 @@
 </main>
 <footer><span>HouseOS is a proof of concept.</span><span>The catalog and its prices are samples. The light is drawn, not measured.</span></footer>
 
-<script type="module" src="landing/page.js" onerror="document.getElementById('reel').classList.add('flat')"></script>
+<script type="module" src="landing/page.js" onerror="document.getElementById('reel').classList.add('flat');document.getElementById('sound').hidden=true"></script>
 </html>

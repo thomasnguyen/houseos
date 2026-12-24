@@ -111,6 +111,7 @@ Step 2 is optional. Without it there are no links, sharing or live sync, and the
 | `npm test` | The fit rules, the models, Ask, reading sizes and prices, merging two people's changes, and what an error report may hold |
 | `npm run test:convex` | The whole backend on a local Convex, with stand-ins for Firecrawl, Hedra and AssemblyAI |
 | `node tools/play-share.mjs` | Two browser windows in one house. Add `--real` for a real local Convex; the partners stay stand-ins |
+| `node tools/play-sound.mjs` | Listens to both pages: nothing before a tap, each cue once, muted, hidden and listening are silent |
 | `node tools/links-test.mjs` | The link test on a stand-in, to prove the tool. `--live` runs the real one |
 
 ## Your own catalog, and the iPhone scanner
@@ -128,6 +129,7 @@ Step 2 is optional. Without it there are no links, sharing or live sync, and the
 | [web/link.js](web/link.js), [web/live.js](web/live.js), [web/share.js](web/share.js) | The pasted link and its answer, the live house, the share button and who is here |
 | [web/house.js](web/house.js), [web/theme.js](web/theme.js) | The 3D house at night, and its colours and light |
 | [web/arrange.js](web/arrange.js), [web/dock.js](web/dock.js), [web/lamp.js](web/lamp.js) | Moving pieces, the bar at the bottom, and Ask |
+| [web/sound.js](web/sound.js), [web/landing/foley.js](web/landing/foley.js) | The sound: the engine, the showroom's cues and the button, and the landing film's. The button recordings are MIT (`THIRD-PARTY-NOTICES.md`) |
 | [web/landing.html](web/landing.html), [web/workbench.html](web/workbench.html) | The landing page, and the older one-room editor |
 | [server.js](server.js), [ask.js](ask.js) | The local web server, and the rules for an answer from Ask |
 | [tools/](tools) | Tests that play the app, and the tools that made the models and pictures |

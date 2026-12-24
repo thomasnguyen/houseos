@@ -23,7 +23,12 @@ for (const [, t] of said.matchAll(/<\/p><p>([^<]*)<\/p>/g)) if (/sensor measures
 
 // what it may not say
 for (const no of [/app store/i, /testflight/i, /\bdownload/i, /get the app/i, /available (now|on)/i, /google play/i]) assert(!no.test(page), `the page says ${no}`)
-has('has not been released'); has('there is nothing to install yet'); has('It is not a recording of a phone.'); has('its prices are made up')
+// 19: the owner took the line under the film away ("lets remove it plz"). These two carry what is true about the scanner now, word for word; play-landing sees that the first is on the first screen as it is painted
+has('<p class="true">The showroom is a sample house you can use now. The iPhone scanner is written and has not been released.</p>'); has('Our scanner for it is written and has never run on a phone, so there is nothing to install yet.'); // 19: LiDAR and iPhone in the first words, the previews and the film. What may not be said: that this house was scanned with one, how exact it is, or that it works in the dark (Apple gives no figure for the first and asks for 50 lux for RoomPlan)
+has('<p class="brow">Built on iPhone LiDAR and Apple RoomPlan</p>'); has('HouseOS turns an iPhone LiDAR scan of your home into a lit 3D model in your browser. <span'); assert.equal(page.split('A camera sees a picture; LiDAR measures the room, with light of its own.').length, 3, 'the sentence on LiDAR, in the section and in the chapter')
+for (const f of [page, front]) for (const m of ['name="description"', 'property="og:description"']) assert.equal((f.match(new RegExp(`<meta ${m} content="([^"]*)"`))[1].match(/iPhone LiDAR/g) || []).length, 1, `${m} says iPhone LiDAR once`); assert.match(page.match(/<title>(.*?)<\/title>/)[1], /iPhone LiDAR/)
+{ const reel = readFileSync(join(WEB, 'landing/film.js'), 'utf8'); assert(reel.includes("'Hold up your iPhone'") && reel.includes("'LiDAR measures as it turns'")); for (const no of [/scanned with an? (iphone|phone)/i, /centimet(re|er)/i, /in the dark/i]) assert(!no.test([page, front].map((f) => f.replace(/<(style|script)[\s\S]*?<\/\1>|<!--[\s\S]*?-->/g, '')).join('') + reel.match(/const caption = .*/)[0]), `the page says ${no}`) }
+assert(!/not a recording of a phone|Drawn live from/.test(page + script), 'the line under the film is back'); has('its prices are made up')
 
 // the models in one file are the models
 const raw = gunzipSync(readFileSync(join(WEB, 'landing/house.pack'))), cut = raw.indexOf(10), list = JSON.parse(raw.subarray(0, cut)); let at = cut + 1

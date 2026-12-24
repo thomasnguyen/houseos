@@ -18,7 +18,7 @@ export function three(t) {
   return { v: l.map((x) => (u === 'mm' ? x.v / 10 : x.v)), unit: !u ? null : u === 'mm' || u === 'cm' ? 'cm' : 'in' };
 }
 
-export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear, keys }) {
+export function createLink({ cue = () => {}, live, dock, at, draw, view, hands, esc, tell, clear, keys }) {
   const bar = $('#paste'), field = $('#url'), body = $('#link-body'), card = $('#linkcard'), title = $('#link-title'), line = $('#tagline'), tries = $('#tries'), marks = $('#marks'), still = matchMedia('(prefers-reduced-motion: reduce)').matches; let shown = false, front = false, some = [], tagged = ''; let job = null, unit = 'cm'; try { unit = localStorage.getItem('unit') === 'in' ? 'in' : 'cm'; } catch {}
   // job: { url, id, stop, state: reading | trying | size | which | fits | no | failed | locked, p: the product, room, old: the piece it would replace, v: core.js's verdict, step: the one step to undo }
   const now = (j) => job === j, busy = () => at().away || !view() || !!hands()?.held || !!view()?.held;
@@ -31,7 +31,7 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
   }
   function heard(j, g) {
     if (!j.id) { j.early = g; return; } if (g.product) j.p = g.product; if (j.state !== 'reading' && !(['size', 'sides'].includes(j.state) && j.sent)) return;
-    if (g.status === 'reading') return; clearTimeout(j.late); if (g.status === 'ready') { j.got = j.sent; j.sent = j.fixing = false; return judge(j); } if (g.status === 'needs_size') { if (j.sent) return; j.note = String(g.message || '').slice(0, 160); return state(j, g.product?.loose ? 'sides' : 'size'); }
+    if (g.status === 'reading') return; clearTimeout(j.late); if (g.status === 'ready') { j.got = j.sent; j.sent = j.fixing = false; return judge(j); } if (g.status === 'needs_size') { if (j.sent) return; j.note = String(g.message || '').slice(0, 160); cue('ready'); return state(j, g.product?.loose ? 'sides' : 'size'); }
     fail(j, 'That page couldn’t be read.', fresh(g.message) || 'Some shops don’t let their pages be read.', true);
   }
   // no page to read, or none we could: the size is typed, and core.js answers here. Such a piece has no record on the server; it is saved like one of your own, without a price
@@ -42,7 +42,7 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
   const fresh = (m) => String(m || '').replace(/^(That|The) page (couldn|can)[’']t be read( right now)?\.\s*/i, ''); // the card's heading has said that already
   const off = () => live.on && !live.status.firecrawl;
   const state = (j, s) => { j.state = s; draw(); card.closest('#slot').scrollTop = 0; if (document.activeElement === document.body || document.activeElement === field) $(s === 'size' ? 'input' : 'button.main', body)?.focus({ preventScroll: true }); };
-  const fail = (j, head, why, type = false) => { clearTimeout(j.late); Object.assign(j, { head, why, type }); state(j, 'failed'); };
+  const fail = (j, head, why, type = false) => { clearTimeout(j.late); Object.assign(j, { head, why, type }); cue('no'); state(j, 'failed'); };
 
   // ---------- which room, which piece, and does it fit ----------
   // core.js's whereFits answers for a room, or, from outside every room, for all that have such a piece: "doesn't fit" is then true of each of them
@@ -51,16 +51,16 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
     if (where || !j.room) j.all = !r; if (j.all) r = null;
     for (let tries = 0; ; tries++) { // the server runs the same check on the room it holds. When they differ, no is no, and the next room is asked for
       const rooms = at().rooms, look = () => C.whereFits(j.all ? rooms : [r], it, { no, want: j.all ? null : j.want }); plan = look(); while (j.id && plan[0]?.v?.fits) { const s = await live.fit(j.id, plan[0].room.id, plan[0].old.id); if (!now(j)) return; if (!s || s.fits !== false || no.has(plan[0].room.id)) break; no.set(plan[0].room.id, String(s.reason || 'It doesn’t fit there.').slice(0, 160)); plan = look(); }
-      if (j.all && !plan.length) { j.rooms = rooms.filter(C.furnishable); return state(j, 'which'); } if (j.all) r = plan[0].room; if ((V = view()).focus.room === r.id && V.resting()) break; if (tries > 3) break;
+      if (j.all && !plan.length) { j.rooms = rooms.filter(C.furnishable); cue('ready'); return state(j, 'which'); } if (j.all) r = plan[0].room; if ((V = view()).focus.room === r.id && V.resting()) break; if (tries > 3) break;
       j.room = r; j.going = true; j.state = 'trying'; if (V.focus.room !== r.id) V.focusRoom(r.id); while (V === view() && !V.resting()) await tick(30); if (!now(j)) return; if (V !== view() || V.focus.room !== r.id) return close(true); j.going = false; // and once more on arrival: someone else may have moved something meanwhile
     }
     j.room = r; j.plan = plan; o = plan[0]; j.old = j.v = j.spot = j.other = j.why = null; j.moved = false; const rest = () => C.whereFits(at().rooms.filter((q) => q !== r), it), best = () => { const b = rest()[0]; return b?.v?.fits ? b.room : null; };
-    if (!o) { j.other = best() || rest().find((q) => !q.locked)?.room || null; j.spot = C.placeNew(r, it); if (!j.spot) j.why = C.whyNowhere(r, it); return state(j, 'none'); } j.old = C.clone(o.old); if (o.locked) return state(j, 'locked'); j.v = o.v; j.many = o.many;
+    if (!o) { j.other = best() || rest().find((q) => !q.locked)?.room || null; j.spot = C.placeNew(r, it); if (!j.spot) j.why = C.whyNowhere(r, it); cue('ready'); return state(j, 'none'); } j.old = C.clone(o.old); if (o.locked) { cue('no'); return state(j, 'locked'); } j.v = o.v; j.many = o.many;
     if (o.v.fits) return put(j, o.v.room, [[o.old.id, it.id]]); j.spot = o.spot; if (!j.spot) j.why = C.whyNowhere(r, it, o.old.id); if (!j.all) j.other = best(); wrong(j);
   }
   const plain = (j) => { const { room: r, v } = j; return ofIt(v.said || C.reason(C.findRoom(at().house, r.id).floor.rooms, r, v.why, v.at)); };
   async function wrong(j) { // the thing itself where it would stand, and what it is in the way of
-    j.reason = plain(j); hands().drop(); state(j, 'no'); const { v, room: r } = j; try { await view().wrong(r.id, { at: v.at, old: j.old.id, door: v.why?.kind === 'door' ? C.doorIn(r, v.at) : null, other: v.why?.kind === 'overlap' ? v.why.other : null }); } catch (e) { console.warn(e); } if (!now(j) || j.state !== 'no') view()?.right(); else label();
+    j.reason = plain(j); hands().drop(); cue('no'); state(j, 'no'); const { v, room: r } = j; try { await view().wrong(r.id, { at: v.at, old: j.old.id, door: v.why?.kind === 'door' ? C.doorIn(r, v.at) : null, other: v.why?.kind === 'overlap' ? v.why.other : null }); } catch (e) { console.warn(e); } if (!now(j) || j.state !== 'no') view()?.right(); else label();
   }
   async function put(j, room, pairs) { // tried in the room at once, as one step to undo
     view().right(); const step = await hands().attempt(j.room, room, pairs, j.it.id); if (!now(j)) { return; } if (!step) return fail(j, 'The 3D shape didn’t load.', 'Nothing has changed. Check the connection and try again.'); j.step = step; tell(null); state(j, 'fits');

@@ -413,6 +413,29 @@ Grain, moonlight and the phone's own camera therefore start a quarter of a secon
 
 **Not checked:** a real phone (flicks were made by Chrome's own touch input), Safari, Firefox, a 120 Hz screen, a screen reader.
 
+## Sound, and a narrower moonbeam (brief 19-sound)
+
+Everything about the sound is in `docs/design/19-sound.md`: each cue with its trigger, level and length, the default and why, what it costs. The WAVs are in `docs/design/sound/`.
+
+- **`web/sound.js`** holds the engine, the showroom's cues and the button. **`web/landing/foley.js`** is the film's sound; `page.js` tells it where the film is in `tick()`, and `leap()`, `cross()` and `leave()` call its `cut()`.
+- **To add a cue:** a line in `CUES`, and `cue('name', what)` where it happens (`arrange.js`, `lamp.js` and `home.js` have `cue`). Without `sound.js` a call does nothing. Then `node tools/make-sound.mjs` and `node tools/play-sound.mjs`.
+- **The times in `CUES` repeat house.js's** (0.12 s to the floor, 0.156 for a swap, 0.5 for a turn). Change a move there, change its sound here.
+- **`film.marks()`** (film.js) lists when each thing in the film happens. A new part of the film is silent until it is in there and in `foley.js`.
+- **A button gets its recording by what it is** (`PRESS` in home.js): `aria-expanded` opens or closes, `aria-pressed` toggles, `.x` closes, anything else is a tap.
+- `server.js` knows `.m4a`. `make-public.mjs` needed nothing: it copies all of `web/`, and `play-sound` checks that the new files are in the copy and sound from a plain file server.
+
+**The moonlight** (`light.js`, `beam()`) is one narrow beam from the lower half of the window to its patch on the floor, with a faint second one, and 250 specks of dust inside it. It was a broad smoky shape that stood behind the phone at 390.
+Pictures: `docs/design/pictures/19-moonlight-before-after.jpg`. At rest the house is still main's: 0 values differ at 2880x1800 and at 780x1688.
+
+**The words on the landing page, two decisions of the owner's (23 December)**
+
+- **The line under the film is gone** ("Drawn live from our sample scan…"). The line by the button and "What you will need" say what is true of the scanner. The film's label and bar moved down into its place, and under 1024 px the film has that height. A visitor who gets a still still reads that it is a picture. No shipped picture or clip had the line in it; the pictures of briefs 15 to 18 in `docs/design/pictures/` do, as a record.
+- **iPhone LiDAR is on the first screen:** a small line over the headline (`.brow`, lit as the headline is), the first sentence, two of the film's labels, the title, the previews of both pages and the share picture (`make-landing.mjs share`). "How a scan works" and the first chapter say "A camera sees a picture; LiDAR measures the room, with light of its own."
+  Not "to about a centimetre", because Apple publishes no such figure. Not "even in the dark" either: Apple asks for 50 lux or more for RoomPlan, which our scanner uses and which needs the camera too (WWDC22 session 10127, WWDC23 session 10192).
+
+**Checks changed.** `npm test` and `play-landing` asked for the line under the film. They now ask that it is gone, and that "The iPhone scanner is written and has not been released." is in the window, whole and uncovered, at the first paint at 360, 390, 768 and 1440, with the LiDAR line on one row, the new sentence and the button.
+`npm test` also refuses "scanned with an iPhone", a centimetre and "in the dark". The Tab key makes 13 stops, not 12, and "Sound" must be the third. Nothing else changed.
+
 ## The mark in the dock: a pendant over the word "Ask" (brief 16)
 
 Spec: `docs/design/16-orb.md`. Built pictures: `docs/design/pictures/16-b-*`, named like the designer's `16-pick-*`.

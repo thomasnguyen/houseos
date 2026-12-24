@@ -30,9 +30,9 @@
 - **The light in an opened scan:** a scan says nothing about lighting. A lamp or TV it found is lit; every room without a lamp gets a ceiling light we add, at
   the middle of the room. Such a light is tagged "added", not "yours", and is not counted among the pieces: "Moving 50 pieces in" is the 50 the sample scan has, and its 13 ceiling lights come in with them.
 - **The film on the landing page:** an illustration of a scan, drawn live from the sample scan. No phone measured the dots: we place them on the surfaces the scan describes and on our own
-  furniture models. The scanner has never run on a device, and the phone in the film is our own slab with a picture we draw on it. The page says beside the film that it is not a recording. The sizes
+  furniture models. The scanner has never run on a device, and the phone in the film is our own slab with a picture we draw on it. The page no longer says so beside the film (the owner took that line away on 23 December). It says by the button that the scanner has not been released, and under "What you will need" that it has never run on a phone. The sizes
   on the labels are the file's own. The scroll bar runs this same illustration; nobody's scan is being replayed.
-- **The light in the landing film** (`web/landing/light.js`): the phone's metal and glass, what its glass reflects, the shaft of moonlight, the dust in it and the flare of a lamp as it strikes are drawn in code to look good, not measured. The glass reflects a window we made up. Two small textures, the haze and the page's grain, are generated (Astra). None is a picture of the product or of a home.
+- **The light in the landing film** (`web/landing/light.js`): the phone's metal and glass, what its glass reflects, the beam of moonlight, the dust in it and the flare of a lamp as it strikes are drawn in code to look good, not measured. The glass reflects a window we made up. Two small textures, the haze and the page's grain, are generated (Astra). None is a picture of the product or of a home.
 - **The house carried from the landing page into the showroom:** for a moment the showroom shows the landing page's last frame, a picture of the same house from the same place, until its own is drawn.
 - **The three clips on the landing page:** the real showroom, driven by a script with AI off. The pointer in them is drawn for the camera, and the answer in the third is the built-in planner's, not an AI's.
 - **The picture a shared link shows** (`web/landing/img/share.jpg`): the house is ours, the dark backdrop behind it is a generated picture (Astra), an empty table at night, toned down until little of it shows. There is no hand, phone or person in it, and it is not on the page itself.
@@ -44,10 +44,11 @@
 - **A piece you typed the size of, without a link the server could read:** there is no product behind it. It is a plain box of that size, shown as our nearest model stretched
   to it, called "Sofa, size you typed", with no price. It counts as 0 in every sum. In a shared house it is saved like a piece of your own.
 - **Three numbers with no labels on a shop's page:** they are shown as the page prints them and the visitor says which is which. We never guess, and the card then says "You gave the size".
-- **Example links on the first screen** (`web/examples.json`): only links somebody has tried go in there. The list is empty until then and shows nothing.
+- **Example links on the first screen** (`web/examples.json`): real pages of real shops, each read right once by the live test (`docs/links.md`). The answer is worked out when one is pressed, and the chip does not say what it will be. An empty list shows nothing.
 - **A piece from a shop's link that is not priced in dollars** shows its price and counts as 0 in every sum. The card says it is in no sum.
 - **People in a shared house:** the names (Maple, Juniper and so on) and colours are made up by the server. Nobody has signed in.
 - **Fits by a hair:** an answer trusts the scan and the shop to the centimetre. Measure before buying.
 - **Tests and pictures of the shared house:** `tools/convex-stub.mjs` plays Convex, the shops, the AI and the speech service inside the test. `tools/play-share.mjs --real` and
   `tools/play-convex.mjs` use a real Convex on this computer, with a stand-in for Firecrawl, Hedra and AssemblyAI. Firecrawl, AssemblyAI and Sentry have each
   answered for real, on 23 December 2026 (`docs/live-runs.md`). Hedra has not: it has no key, so every answer from Ask through Convex so far is a stand-in's.
+- **The sound:** the buttons are recordings of real keyboards and switches, not of ours: Button Sounds by Josh W. Comeau (MIT, `THIRD-PARTY-NOTICES.md`). Furniture, lamps, dots and the rest are made in code to sound right. None is a recording of a room, a piece of furniture or a phone.
