@@ -149,8 +149,3 @@ sends (`convex/utils/access.ts`, `web/share.js`). One test lists every function
 a browser can call and fails when a new one isn't marked as looking or editing
 (`test/access.test.mjs`). Tested with two windows on a local Convex, then live:
 five forged calls were refused, and an edit showed up for the viewer.
-
-### 2026-12-24 - 3f64a5a
-Three friends of the builder, not independent testers, tried it, one on a phone:
-a sofa's price and width matched the shop's page, and a wall changed by voice.
-The other two want their own home in it (`docs/testers.md`).
