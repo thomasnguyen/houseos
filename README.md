@@ -2,29 +2,33 @@
 
 **Paste a sofa link. See if it fits your house.**
 
-![The sample house at night, cut open. A long table from a shop's page stands in the kitchen in outline, and the doorway it would block glows red. The card says: Doesn't fit. It blocks the door to the living room.](docs/design/pictures/build-break-1440-door.jpg)
+![The sample house at night. A real IKEA sofa stands in the living room, and the card says: Fits in the living room. KIVIK Sofa, 227 × 94.9 cm, 82.9 cm high, $1,299, ikea.com.](docs/shot.jpg)
 
-*A picture from our own test. The shop, the table and its price are made up. The room, the size check and the reason are the app's own.*
+*The real page, with a real shop's sofa. Its size and price were read from the shop's page. The 3D shape is our nearest model, stretched to that size.*
 
 Shops tell you a sofa is 228 cm wide. They can't tell you it blocks your kitchen door. HouseOS puts the piece in a 3D house at its real size, says yes or no, and shows you what is in the way.
 
-**Live app:** TODO: address, once it is deployed · [Build log](hackathon.md) · [What is faked](docs/FAKED.md) · [The link test](docs/links.md)
+**Live app:** not deployed yet · [The film, 59 seconds, no sound needed](docs/demo.mp4) · [Build log](hackathon.md) · [What is faked](docs/FAKED.md) · [The link test](docs/links.md)
 
 Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://www.convex.dev), [Firecrawl](https://firecrawl.dev), [AssemblyAI](https://www.assemblyai.com), [Sentry](https://sentry.io) and [Hedra](https://www.hedra.com).
 
 ## Where it stands
 
+On 23 December 2026:
+
 - The app runs on one computer, against a local Convex. It is not deployed yet.
-- **No partner service has been called with a real key.** Firecrawl, AssemblyAI, Sentry and Hedra are wired, not yet run against the live service. Our tests use stand-ins and say so.
-- How often it reads a shop's page right is **not yet measured**. [The test is ready](#the-test-of-real-links).
+- **Firecrawl has read real shop pages.** On 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. [The test, and its limits](#the-test-of-real-links).
+- **AssemblyAI has turned one spoken test phrase into words.** A Mac's voice said it, not a person at a microphone.
+- **Sentry has accepted one error report.**
+- **Hedra is wired, not yet run against the live service.** We have no key, so no answer from Ask has come from Hedra.
 
 ## One minute with it
 
 1. **Look.** A sample house is there, lit, with one box at the top. No sign-up.
-2. **Paste a link** to a sofa, a table or a bed from a shop. The app looks for its name, price and size.
-3. **Get an answer.** "Fits", and the piece stands in the room. Or "Doesn't fit", with the reason: "It blocks the door to the living room."
+2. **Paste a link** to a sofa, a table or a bed from a shop. The app looks for its name, price and size. Three examples from real shops are under the box: two that fit and one that doesn't.
+3. **Get an answer.** "Fits", and the piece stands in the room. Or "Doesn't fit", with the reason: "The paper shade floor lamp is in the way." If there is another spot for it in the room, one press tries it there.
 4. **Share the house.** One button copies a link. Whoever opens it is in the same house, and a move in one window shows in the other.
-5. **Ask for a change**, by typing or by voice: "Swap the sofa for a smaller one."
+5. **Ask for a change:** "Swap the sofa for a smaller one." With no Hedra key, a simple built-in planner answers instead of an AI.
 
 If the page doesn't give a size we can trust, the app asks you for it. You can also type a size without any link.
 
@@ -35,9 +39,9 @@ Your own house works too. Open a scan file from "Your own scan". The house build
 | Partner | Its job here | State | Where to look |
 | --- | --- | --- | --- |
 | Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Two components: the rate limiter, and static hosting to serve the site | Runs on a local Convex. Not deployed | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
-| Firecrawl | Opens the shop's page and copies out the lines with its name, price and size | Wired, not yet run against the live service | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
-| AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Wired, not yet run against the live service | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
-| Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house link, the shop's link or what you asked | Wired, not yet run against the live service | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
+| Firecrawl | Opens the shop's page and copies out the lines with its name, price and size | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
+| AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one phrase: "Make the walls green." | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
+| Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house link, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is now switched off, and no report has been sent since | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
 | Hedra | Runs the language model behind Ask | Wired, not yet run against the live service | [hedra.ts](convex/hedra.ts), [ask.js](ask.js) |
 
 Every key is optional. Without one, that feature says it is off and the rest works.
@@ -58,20 +62,18 @@ Every key is optional. Without one, that feature says it is off and the rest wor
 
 ## The test of real links
 
-**Not yet measured.** The app has not read any of these pages.
+Twenty product links from eight shops were chosen before the app had read one: 12 to develop with and 8 held out. The list has a published fingerprint, and the test refuses to run if the list changes. All were read live through Firecrawl on 23 December 2026.
 
-Twenty product links from eight shops were chosen before the app had read one: 12 to develop with and 8 held out. The list has a published fingerprint, and the test refuses to run if the list changes.
+| Held-out links | Read right | Asked for the size | Failed | Wrong |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 5 | 2 | 0 | 1 |
 
-- **8 of the 20 have a truth to check against.** An agent read those pages in a browser. No person has checked them. All 8 come from two shops, IKEA and Article.
-- **The other 12 are unknown.** Those six shops refuse automated visits, and we didn't work around that. An answer for one of them will count as "unchecked", never as right.
-- **Only 5 of the 8 give all three sizes.** For the other 3, the right answer is to ask.
+- **An AI agent checked these, not a person.** It compared each answer with the page's text as Firecrawl returned it. A page Firecrawl misread would pass.
+- **The wrong one** was an Amazon sofa. The page gives two sizes that disagree, and the app filled in a depth and a height from the wrong one. Now it fills in neither and asks. The 8 links were not run again, so we claim no better number.
+- **The script alone can't see that mistake.** Its own line has no "wrong" in it, because it had no truth for that page. Don't quote that line without this table.
+- **Readings vary.** While filming, we had two pages read afresh that had been read right before, three readings in all. One was right. Two asked for the size.
 
-| | Links | Truth known | Read right | Asked for a size | Failed | Wrong | Unchecked |
-| --- | ---: | ---: | --- | --- | --- | --- | --- |
-| Held out | 8 | 2 | TODO | TODO | TODO | TODO | TODO |
-| Development | 12 | 6 | TODO | TODO | TODO | TODO | TODO |
-
-Every link, the rules and the full table with its failures: [docs/links.md](docs/links.md).
+Every link, the rules and the full tables: [docs/links.md](docs/links.md).
 
 ## What is faked
 
@@ -85,10 +87,11 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 
 - It checks whether a piece fits where it stands. It doesn't know if it gets through the front door or up the stairs.
 - It treats every piece as a plain box. An L-shaped sofa takes up the whole rectangle.
-- Many shops may refuse to be read. Then you type the size.
+- A page read right once can come back without its size the next time. Then you type the size. An answer is kept for a day.
+- A shop can refuse to be read. None of our 20 links was refused through Firecrawl that day.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. Anyone with a house's link can change the house.
-- Not yet tried: a real shop's page, a real voice, and this version on a real phone.
+- Not yet tried: Ask through Hedra, a person speaking into a microphone, this version on a real phone, and Convex in the cloud.
 
 ## Run it yourself
 
@@ -112,7 +115,7 @@ Step 2 is optional. Without it there are no links, sharing or live sync, and the
 | `npm run test:convex` | The whole backend on a local Convex, with stand-ins for Firecrawl, Hedra and AssemblyAI |
 | `node tools/play-share.mjs` | Two browser windows in one house. Add `--real` for a real local Convex; the partners stay stand-ins |
 | `node tools/play-sound.mjs` | Listens to both pages: nothing before a tap, each cue once, muted, hidden and listening are silent |
-| `node tools/links-test.mjs` | The link test on a stand-in, to prove the tool. `--live` runs the real one |
+| `node tools/links-test.mjs` | The link test on a stand-in, to prove the tool. `--live` runs the real one, which costs money |
 
 ## Your own catalog, and the iPhone scanner
 

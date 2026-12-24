@@ -1,39 +1,37 @@
-# The demo film: 60 seconds, muted
+# The demo film: 59 seconds, muted
 
-It must make sense with the sound off, on a phone, watched once. The words on screen are the only words. `tools/film-demo.mjs` plays and films this script.
-
-**Not filmed yet.** The film waits for partner keys, a real run and the last fixes.
+`docs/demo.mp4`, 1920x1080, 5.3 MB, no sound track. Filmed on 23 December 2026 by `tools/film-demo.mjs`. The words on screen are the only words.
 
 | Seconds | What you see | Words on screen |
 | --- | --- | --- |
-| 0 to 5 | The sample house at night, whole and lit. The pointer moves to the box at the top | The app's own line: "Paste a sofa link. See if it fits your house." |
-| 5 to 23 | A real shop's link goes into the box. The app reads the page, the view moves into the living room, and the sofa lands at its real size. The card: "Fits", name, price, size | "A sofa from a real shop." Then, once the answer is there: "Its size, read from the page. It fits." |
-| 23 to 33 | A second real link, too big. The piece stands there in outline, with a red mark on what is in the way. The card: "Doesn't fit", and the reason | "Now a bigger one." Then: "It doesn't fit. The app says why, and shows where." |
-| 33 to 47 | Two windows side by side, on one link. The left one drags the armchair. It moves in the right one, with the other person's name on it | "Two browsers, one link. A move in one shows in the other." |
-| 47 to 56 | Ask opens. "Swap the sofa for a smaller one" is typed, and the sofa changes | "Or ask for a change. Whatever the AI suggests has to fit too." |
-| 56 to 60 | A plain dark card | "Paste a sofa link. See if it fits your house." Under it, the held-out line from `docs/links.md`, word for word. TODO: not yet measured |
+| 0 to 4 | The sample house at night. The pointer moves to the box at the top | "Will that sofa fit? Find out before you buy it." Above the box, the app's own line: "Paste a sofa link. See if it fits your house." |
+| 4 to 18 | IKEA's KIVIK link goes in. The view moves into the living room and the sofa lands. The card: "Fits", 227 × 94.9 cm, 82.9 cm high, $1,299. "Keep it" is pressed | "Paste a link from a real shop." Then: "Firecrawl got its size and price from the page. It fits." |
+| 18 to 33 | A Crate & Barrel sectional, 317.5 × 162.6 cm. It stands there in outline, with the lamp it hits marked red. Then "Try another spot", where it fits | "Now a bigger one." "It doesn't fit. The app says why, and shows where." "Is there another spot for it?" "Yes. This one works." |
+| 33 to 41 | An IKEA bed whose page gives no overall height. The card asks "How big is it?" with that box empty | "And if the page leaves a size out?" "The app asks you. It doesn't guess." |
+| 41 to 53 | Two windows on one link. The left one drags the armchair, and it moves in the right one, under the other person's name | "Share the link. Move a chair in one window…" "…and it moves in the other. Convex keeps them in step." |
+| 53 to 59 | A plain dark card | The pitch, then the held-out result: 8 links, 5 right, 2 asked for the size, 1 wrong; an AI agent checked; the fault was fixed and the test not run again. Then: "Filmed 23 December 2026 on one computer. Convex runs locally; the shop pages are real." |
 
-## Rules for the film
+## What is real in it, and what isn't
 
-- **Real or not at all.** The final film uses the live app, two real shop pages and the real AI. A stand-in is never filmed as if it were live.
-- **Reading links is off?** The sizes are typed instead, and the words say so: "Reading links is off here, so type the size."
-- **Ask is off?** That shot is left out, and the film is about 9 seconds shorter.
-- **Waits are cut, and the picture says how long they were:** "14 seconds of waiting, shortened".
-- **The pointer is drawn for the film.** The windows are real browsers with no person at them. `docs/FAKED.md` should say so when the film is published.
-- **No voice shot.** Speaking to Ask has not been tried with a real voice. Add it only after it has.
-- **A link that turns out otherwise stops the film.** It is not cut to look right.
+- **The app, Convex and the shop pages are real.** Convex runs on the same computer, not in the cloud.
+- **The three pages were read live through Firecrawl earlier the same day.** The app keeps an answer for a day and gave that one, so there is no waiting to see. The picture says "This page was read live earlier today" each time.
+- **We did try to film fresh readings.** The app read KIVIK right once, then asked for its size the next time. The sectional, read afresh once, asked for its size too. Filming until one came out well would have been a lucky take, so the film uses the day's first test instead.
+- **No waits were cut or sped up.** The tool would say so on screen if it had.
+- **Ask is left out.** Hedra is wired, not yet run against the live service. The Ask button can be seen, and nobody presses it.
+- **The pointer is drawn for the film.** Both windows are real browsers played by a script, with no person at them.
 
-## Making it
+## Making it again
 
 A rehearsal is free and sends nothing out. Every frame carries a yellow "Rehearsal" label, and it can't be written into `docs/`:
 
     node tools/film-demo.mjs --out /tmp/film
 
-The real one spends a little money: two page reads and one question to Ask. It writes `docs/demo.mp4`, 1920x1080, under 10 MB:
+The real one writes `docs/demo.mp4` and `docs/shot.jpg`:
 
-    node tools/film-demo.mjs --live --app <address> --fits <link> --no <link>
+    node tools/film-demo.mjs --live --app <address> --fits <link> --no <link> --ask <link> --read <new readings, 0 to 3> --words "<small line on the last card>"
 
-TODO before filming: the live address, and two links. Take one that was read right and fits the sample living room, and one that was read right and doesn't.
-Before filming, check that no `*_BASE_URL` variable is set on that deployment. The tool can't see a stand-in behind it.
-
-Afterwards, watch it once with the sound off, then look at six frames at full size. TODO: `docs/shot.jpg`, 1600x1000, the moment the sofa has landed and the card says "Fits".
+- A link the app hasn't read in the last day costs one page read. Say how many with `--read`; they are written down before anything is asked.
+- A link that turns out otherwise than promised stops the film.
+- If Ask is on, a shot of it is added by itself, for one question, and the film gets about 9 seconds longer.
+- Check first that no `*_BASE_URL` variable is set on that deployment. The tool can't see a stand-in behind it.
+- **After the app is deployed, film it again** on the live address, and drop the words about one computer.

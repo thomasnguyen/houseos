@@ -1,12 +1,12 @@
 # Three summaries for the submit form
 
-Each is at most 280 characters, spaces included. The count is in brackets. They hold no numbers, because the link test is not yet measured. They describe what the app is built to do: **use one only after a real shop's page has been read on the live site.**
+Each is at most 280 characters, spaces included. The count is in brackets. What they say has been seen working on one computer, with real shop pages and a local Convex. **The app is not deployed yet: check the same things on the live site before you use one.**
 
 **1. The plain one**
 
-> Paste a sofa link. See if it fits your house. HouseOS reads the real product's size from the shop's page, stands it in a 3D house and says yes, or what's in the way. Share one link and rearrange the house together, live. If a size isn't on the page, it asks. It never guesses.
+> Paste a sofa link. See if it fits your house. HouseOS reads the real product's size from the shop's page, stands it in a 3D house and says yes, or what's in the way. Share one link and rearrange the house together, live. If it can't read a size, it asks you.
 
-(276 characters)
+(258 characters)
 
 **2. The one about trust**
 
@@ -14,10 +14,10 @@ Each is at most 280 characters, spaces included. The count is in brackets. They 
 
 (255 characters)
 
-**3. The one with every partner**
+**3. The one with the test**
 
-> Paste a sofa link. See if it fits your house. Firecrawl reads the real product's size, Convex checks the fit and keeps everyone on the link in sync, live. Ask for changes through Hedra, by voice with AssemblyAI. Sentry gets the errors, cleaned first.
+> Paste a sofa link. See if it fits your house, and share the house live. On 8 real shop links chosen beforehand: 5 sizes read right, 2 asked for, 1 wrong. An agent checked them. We fixed the fault and haven't re-run the set. Built on Convex and Firecrawl.
 
-(250 characters)
+(254 characters)
 
-Suggested: the first. TODO: if the held-out result is good, add its line from `docs/links.md` word for word, and count again.
+Suggested: the first. None names Hedra or speaking to Ask: Hedra is wired, not yet run against the live service, and speaking has not been tried by a person. The numbers in the third are the hand-checked held-out line of `docs/links.md`. Never use the script's own line there by itself.
