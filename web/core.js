@@ -169,10 +169,10 @@
       openings = openings.map(o => { const e = old[o.edge]; return e ? { ...o, edge: (2 * n - 2 - o.edge) % n, start: e.len - num(o.start, 0) - num(o.width, .8) } : o; });
     }
     const es = edges(poly), height = clamp(num(r.height, 2.5), 1.8, 6);
-    openings = openings.filter(o => es[o.edge]).map(o => {
+    openings = openings.filter(o => es[o.edge]).map(o => { // a wall's number may come as text, and shareDoors compares numbers
       const len = es[o.edge].len, width = clamp(num(o.width, .8), .2, len), win = o.type === 'window';
       const y = clamp(num(o.y, win ? .9 : 0), 0, height - .2);
-      return { id: String(o.id || uid('o')), type: win ? 'window' : o.type === 'opening' ? 'opening' : 'door', edge: o.edge, width, start: clamp(num(o.start, 0), 0, len - width), y, h: clamp(num(o.h, win ? 1.2 : 2.03), .2, height - y) };
+      return { id: String(o.id || uid('o')), type: win ? 'window' : o.type === 'opening' ? 'opening' : 'door', edge: +o.edge, width, start: clamp(num(o.start, 0), 0, len - width), y, h: clamp(num(o.h, win ? 1.2 : 2.03), .2, height - y) };
     });
     const ids = new Set();
     const items = (r.items || []).filter(i => i && typeof i === 'object').slice(0, 80).map(i => {
