@@ -143,3 +143,7 @@ Its tests need no device: `cd ios && xcodebuild test -project RoomMakeover.xcode
 | [server.js](server.js), [ask.js](ask.js) | The local web server, and the rules for an answer from Ask |
 | [tools/](tools) | Tests that play the app, and the tools that made the models and pictures |
 | [HANDOFF.md](HANDOFF.md), [DESIGN.md](DESIGN.md) | How the parts work, and how it should look. Paths in them, and in code comments, under `docs/design/`, `.design/` and `factory/` are working notes that are not in this repository |
+
+## Licence
+
+Our code is under the [MIT licence](LICENSE). Work by others keeps its own: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

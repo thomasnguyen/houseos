@@ -1,6 +1,7 @@
 {
   "name": "house-makeover",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "start": "node --env-file-if-exists=.env.local server.js",
     "test": "node test/core.test.js && node test/models.test.mjs && node test/ask.test.js && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/relay.test.mjs && node test/landing.test.mjs && node test/public.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/sizes.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/page.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/shapes.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/access.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/links/score.test.mjs",
