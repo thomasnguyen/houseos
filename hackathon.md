@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** glm-5.3 (through Hedra, behind Ask); assemblyai-stt-3-7-realtime-agent (speech to text); without Convex, the local server's Ask can use @cf/openai/gpt-oss-120b, @cf/meta/llama-4-scout-17b-16e-instruct or claude-opus-5-6
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** TODO
+- **Last updated:** 2026-12-24T01:26:30Z
 
 ## Partner evidence
 
@@ -63,7 +63,7 @@ without a jump, and its light was reworked (`web/landing/film.js`,
 `web/landing/light.js`, `web/landing/page.js`).
 
 ### 2026-12-24 - working tree
-Convex and the four other partners, all in one uncommitted session. Paste a
+Convex and the four other partners, not committed yet. Paste a
 shop's link and get the piece at its real size, a yes, or a no with the reason
 (`web/link.js`, `convex/products.ts`). Share a house by link and work in it
 together (`web/share.js`, `web/live.js`, `convex/rooms.ts`,

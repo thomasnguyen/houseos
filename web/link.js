@@ -7,6 +7,8 @@ const word = (t) => (t === 'tv' ? 'TV' : t), a = (t) => (/^[aeiou]/.test(t) ? 'a
 const OUT = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4.5h4.5V9M15 5l-6 6"/></svg>';
 export const price = (p) => { if (!p || p.price == null) return ''; try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: p.currency, maximumFractionDigits: Number.isInteger(p.price) ? 0 : 2 }).format(p.price); } catch { return `${p.price} ${p.currency}`; } };
 // what someone pasted → a https address, or null. A shop's name without the first part is fine
+// core.js talks about a piece in the hand ("That blocks..."); here it is the one on the card. The server's sentence goes through the same words
+export const ofIt = (s) => String(s).replace(/^That[’']s through the wall/, 'It would go through the wall').replace(/^That /, 'It ');
 export function address(t) { t = String(t).trim(); const m = /https?:\/\/\S+/i.exec(t); t = m ? m[0] : t; if (!/^[a-z][a-z\d+.-]*:/i.test(t)) t = 'https://' + t; try { const u = new URL(t.replace(/^http:/i, 'https:')); return u.protocol === 'https:' && !u.username && !u.password && /^([a-z\d-]+\.)+[a-z]{2,}$/i.test(u.hostname) && u.href.length <= 2000 ? u.href : null; } catch { return null; } }
 
 // three numbers someone copied from the shop's page, "228 x 95 x 83 cm" → the three boxes, in this order unless the text names them. They are shown before they are used
@@ -52,7 +54,7 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
     if (best.v.fits && j.id) { const s = await live.fit(j.id, r.id, best.old.id); if (!now(j)) return; if (s && s.fits === false) { j.v = { ...best.v, fits: false, said: String(s.reason || '').slice(0, 160) }; } } // the server runs the same check on the room it holds. When they differ, no is no
     if (j.v.fits) return put(j, best.v.room, [[best.old.id, it.id]]); j.spot = C.placeNew(r, it, best.old.id); wrong(j);
   }
-  const plain = (j) => { if (j.v.said) return j.v.said; const { room: r, v } = j, s = C.reason(C.findRoom(at().house, r.id).floor.rooms, r, v.why, v.at); return v.why.kind === 'wall' ? 'It would go through the wall.' : s.replace(/^That would/, 'It would').replace(/^That /, 'It '); };
+  const plain = (j) => { const { room: r, v } = j; return ofIt(v.said || C.reason(C.findRoom(at().house, r.id).floor.rooms, r, v.why, v.at)); };
   async function wrong(j) { // the thing itself where it would stand, and what it is in the way of
     j.reason = plain(j); hands().drop(); state(j, 'no'); const { v, room: r } = j; try { await view().wrong(r.id, { at: v.at, old: j.old.id, door: v.why?.kind === 'door' ? C.doorIn(r, v.at) : null, other: v.why?.kind === 'overlap' ? v.why.other : null }); } catch (e) { console.warn(e); } if (!now(j) || j.state !== 'no') view()?.right(); else label();
   }
@@ -74,8 +76,8 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
   }
   // The page gave three numbers and not which is which: they are shown as they stand there, and the person says. Two taps, and the third is what is left
   const SIDES = [['w', 'width', 'side to side'], ['d', 'depth', 'front to back'], ['h', 'height', 'floor to top']], METRES = { mm: .001, cm: .01, m: 1, in: .0254, ft: .3048 }, IN = { in: 'in', ft: 'ft' };
-  function sides(j) {
-    const l = j.p.loose, u = l.unit || j.unit, got = j.got3 ||= [], [, side, how] = SIDES[got.length] || SIDES[2], said = (n) => `${l.n[n]}${u ? ' ' + (IN[u] || u) : ''}`;
+  function sides(j) { // kept on the job: the server lets go of the page's numbers as soon as it is told which is which, and that news can come before the answer
+    const l = j.loose ||= j.p.loose, u = l.unit || j.unit, got = j.got3 ||= [], [, side, how] = SIDES[got.length] || SIDES[2], said = (n) => `${l.n[n]}${u ? ' ' + (IN[u] || u) : ''}`;
     if (!u) return ['Which unit is it?', `<p class="named">${esc(j.p.name)}</p><p class="lead">The page says “${esc(l.text)}”, with no unit.</p><div class="picks two-up">${[['cm', 'cm'], ['in', 'inches']].map(([k, t]) => `<button class="btn" data-link="unit3" data-k="${k}">${t}</button>`).join('')}</div>${two(btn('byhand', 'Type them instead'))}`];
     return [`Which is the ${side}?`, `<p class="named">${esc(j.p.name)}</p><p class="lead">The page says “${esc(l.text)}”, but not which is which. ${side[0].toUpperCase()}${side.slice(1)} is ${how}.</p><div class="picks">${l.n.map((_, n) => { const at = got.indexOf(n); return `<button class="btn" data-link="side" data-n="${n}"${at < 0 ? '' : ' disabled'}><b>${said(n)}</b>${at < 0 ? '' : `<small>${SIDES[at][1]}</small>`}</button>`; }).join('')}</div>${two((got.length ? btn('unside', 'Start again') : '') + btn('byhand', 'Type them instead'))}`];
   }
@@ -106,7 +108,7 @@ export function createLink({ live, dock, at, draw, view, hands, esc, tell, clear
     unlock() { const j = job; for (const i of C.group(j.room, j.old.id).items) i.locked = false; judge(j); },
     another() { close(); field.value = ''; paint(); field.focus({ preventScroll: true }); }, type() { typeIt(job); },
     byhand() { state(job, 'size'); $('.dims input', body)?.focus({ preventScroll: true }); }, unside() { job.got3 = []; draw(); }, unit3(b) { job.unit = b.dataset.k; draw(); $('.picks .btn', body)?.focus({ preventScroll: true }); },
-    side(b) { const j = job, l = j.p.loose, m = METRES[l.unit || j.unit]; j.got3.push(Number(b.dataset.n)); if (j.got3.length < 2) { draw(); return $('.picks .btn:not([disabled])', body)?.focus({ preventScroll: true }); } j.got3.push([0, 1, 2].find((n) => !j.got3.includes(n))); const o = Object.fromEntries(['w', 'd', 'h'].map((k, n) => [k, Math.round(l.n[j.got3[n]] * m * 1e4) / 1e4])); draw(); j.got3 = []; if (!j.p.type) { Object.assign(j.p, o); return state(j, 'size'); } settle(j, j.p.type, o, (why) => { Object.assign(j.p, o); state(j, 'size'); say(why); }); },
+    side(b) { const j = job, l = j.loose, m = METRES[l.unit || j.unit]; j.got3.push(Number(b.dataset.n)); if (j.got3.length < 2) { draw(); return $('.picks .btn:not([disabled])', body)?.focus({ preventScroll: true }); } j.got3.push([0, 1, 2].find((n) => !j.got3.includes(n))); const o = Object.fromEntries(['w', 'd', 'h'].map((k, n) => [k, Math.round(l.n[j.got3[n]] * m * 1e4) / 1e4])); draw(); j.got3 = []; if (!j.p.type) { Object.assign(j.p, o); return state(j, 'size'); } settle(j, j.p.type, o, (why) => { Object.assign(j.p, o); state(j, 'size'); say(why); }); },
     async fix() { const j = job; view().right(); if (j.step) { j.step = null; await hands().takeBack(); if (!now(j)) return; } j.fixing = true; j.was = j.old?.id || j.want; state(j, 'size'); $('input', body)?.focus({ preventScroll: true }); }, close() { close(); },
   };
   async function sizes(f) {

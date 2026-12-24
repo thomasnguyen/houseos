@@ -88,7 +88,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - Many shops may refuse to be read. Then you type the size.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. Anyone with a house's link can change the house.
-- Nobody has tried it with a real voice, on a real phone, or with a real shop's page.
+- Not yet tried: a real shop's page, a real voice, and this version on a real phone.
 
 ## Run it yourself
 

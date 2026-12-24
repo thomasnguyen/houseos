@@ -4,7 +4,7 @@
 import { env, mutation, query } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
-import { fitInPlaceOf, toHouse, Core } from './core';
+import { fitInPlaceOf, toHouse } from './core';
 import { cleanUrl } from './page.ts';
 import { GONE, houseBySlug, isVisitor, no, roomsIn } from './utils/access';
 import { slow, spend } from './utils/limits';
@@ -52,7 +52,8 @@ export const fit = query({
   handler: async (ctx, args) => {
     const house = await houseBySlug(ctx, args.slug); if (!house) return { fits: false, reason: GONE.message };
     const p = await linkIn(ctx, house, args.productId); if (p?.status !== 'ready') return { fits: false, reason: 'We don’t know the size of this piece yet.' };
-    return fitInPlaceOf(Core.roomsOf(toHouse(house, await roomsIn(ctx, house))), args.roomId, args.pieceId, asCatalog(p));
+    const { floors } = toHouse(house, await roomsIn(ctx, house)), floor = floors.find((f) => f.rooms.some((r) => r.id === args.roomId)); // only this floor's rooms: the one below lies in the same place on the plan
+    return fitInPlaceOf(floor?.rooms ?? [], args.roomId, args.pieceId, asCatalog(p));
   },
 });
 

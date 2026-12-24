@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 const C = createRequire(import.meta.url)('../web/core.js'), read = (f) => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8'), json = (f) => JSON.parse(read(f))
 Object.assign(globalThis, { window: { Core: C }, document: { querySelector: () => null }, matchMedia: () => ({ matches: false }), innerWidth: 1440 }); const mod = (f) => import('data:text/javascript,' + encodeURIComponent(read(f).replace(/^import .*$/gm, ''))) // web/ is served as modules and has no package.json saying so
-const { address, three, price } = await mod('link.js'), { hush, scrub, clean } = await mod('errors.js')
+const { address, three, price, ofIt } = await mod('link.js'), { hush, scrub, clean } = await mod('errors.js')
 
 const catalog = C.loadCatalog(json('catalog.json')), house = C.furnish(C.load(json('sample-scan.json')), json('showroom.json'), catalog), room = C.roomsOf(house).find((r) => r.name === 'Living room'), base = C.holds(room), is = (h, t) => h.items.find((i) => i.type === t), edit = (f) => { const h = C.clone(base); f(h); return h }
 // two people, one room
@@ -18,6 +18,7 @@ assert(!C.sameRoom(base, mine) && C.sameRoom(base, C.clone(base))); { const agai
 const thing = (type, w, d, h = .8) => C.asItem({ sku: 'link-1', name: 'From a shop', type, w, d, h, price: 1, color: '#aaaaaa' }), sofa = is(room, 'sofa').id, yes = C.tryHere(room, sofa, thing('sofa', 2.28, .95)), no = C.tryHere(room, sofa, thing('sofa', 3.4, 1.6)); assert(yes.fits); assert.deepEqual(C.check({ ...room, ...yes.room }, { baseline: room }), []); assert.equal(no.fits, false); assert.equal(no.why.kind, 'overlap'); assert(C.sameRoom(base, room), 'trying changes nothing')
 const kitchen = C.roomsOf(house).find((r) => r.name === 'Kitchen'), long = C.tryHere(kitchen, is(kitchen, 'dining table').id, thing('dining table', 3, 1, .75)); assert.equal(long.why.kind, 'door'); assert.equal(C.doorIn(kitchen, long.at).length, 4, 'the doorway to show'); const spot = C.placeNew(kitchen, thing('sofa', 1.6, .8)); if (spot) assert.deepEqual(C.check({ ...kitchen, ...spot.room }, { baseline: kitchen }), []); assert.equal(C.placeNew(kitchen, thing('sofa', 6, 3)), null)
 
+assert.deepEqual(["That's through the wall.", 'That blocks the door to the living room.', 'That would cut the desk off from the door.', 'The sofa is in the way.'].map(ofIt), ['It would go through the wall.', 'It blocks the door to the living room.', 'It would cut the desk off from the door.', 'The sofa is in the way.'])
 // links
 for (const [t, u] of [['https://shop.com/a?b=1', 'https://shop.com/a?b=1'], ['shop.com/a', 'https://shop.com/a'], ['http://shop.com/a', 'https://shop.com/a'], ['Look: https://shop.com/sofa nice', 'https://shop.com/sofa']]) assert.equal(address(t), u); for (const t of ['', 'sofa', 'a nice sofa', 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'https://me:pw@shop.com/', 'https://localhost/x', 'https://127.0.0.1/x', 'ftp://shop.com/x', 'https://shop.com/' + 'x'.repeat(2100)]) assert.equal(address(t), null, t)
 // sizes
