@@ -28,8 +28,8 @@
 
 ### 2026-12-22 - d296d8f
 Started from a first working version in the first commit: a room editor with a
-fit check, a scan file format, a makeover planner, and an iPhone scanner that
-has never been built or run (`web/core.js`, `server.js`, `ios/`). Then our own
+fit check, a scan file format, a makeover planner, and an iPhone scanner, so
+far run only in a simulator (`web/core.js`, `server.js`, `ios/`). Then our own
 3D models: a catalog of 35 pieces, plus kitchens, baths and stairs
 (`web/models/`, `tools/make-models.mjs`). The catalog's names and prices are
 made up. No Convex yet.

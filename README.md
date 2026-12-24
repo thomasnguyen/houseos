@@ -82,7 +82,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 
 - **The 3D shape is not the product.** It is our nearest model of that type, stretched to the real size. The card says so.
 - **The sample house and its catalog are made up**, prices included. The app labels them as samples.
-- **The scan on the landing page is an illustration.** The iPhone scanner is written but has never been built or run.
+- **The scan on the landing page is an illustration.** The iPhone scanner builds and has run in a simulator. It has never run on a real iPhone or scanned a real room.
 
 ## What it can't do yet
 
@@ -123,7 +123,11 @@ Step 2 is optional. Without it there are no links, sharing or live sync, and the
 
 **Catalog.** Replace `web/catalog.json`. Each item needs `sku`, `name`, `type`, `price`, `w`, `d`, `h` (metres). Optional: `color` (#rrggbb), `tags`, `url` (https) and `model` (a GLB inside `web/`, facing +Z). Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shelf, sideboard, bed, lamp, rug, tv, plant. The sample's 35 pieces are at `/catalog-sheet.html`. After changing a shape in `tools/models/pieces.mjs`, run `npm run models`, `node tools/make-cards.mjs` and `node tools/make-landing.mjs pack`.
 
-**Scanner.** Written, never built or run. It needs a Mac with Xcode and a LiDAR iPhone or iPad on iOS 17 or later. `brew install xcodegen`, then `cd ios && xcodegen && open RoomMakeover.xcodeproj`. Pick your team, change the bundle ID, run it on the device, and enter the address `npm start` prints for the iPhone app.
+**Scanner.** It builds with Xcode 27.3 and has run in an iPhone simulator, which has no LiDAR. It has never run on a real device or scanned a real room. Tested: rooms in RoomPlan's own format, made up by us, go through the export and open in the web app with the right walls, doors, windows and furniture.
+
+It needs a Mac with Xcode and an iPhone Pro (12 Pro or later) or a LiDAR iPad Pro, on iOS 17 or later. `brew install xcodegen`, then `cd ios && xcodegen && open RoomMakeover.xcodeproj`. Pick your team, change the bundle ID and run it on the device. It offers the live site; for your own computer, enter the address `npm start` prints for the iPhone app. Running `xcodegen` again clears the team and bundle ID you picked.
+
+Its tests need no device: `cd ios && xcodebuild test -project RoomMakeover.xcodeproj -scheme RoomMakeover -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`. With `TEST_RUNNER_HOUSEOS_URL='http://localhost:8787/?showroom'` in front and `npm start` running, they also open a scan in the real page.
 
 ## Find your way around
 

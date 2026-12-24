@@ -25,7 +25,7 @@
 - **The showroom is a dressed copy:** the 16 catalog pieces, wall colours and lamps are added for show, and the basement is left out. The
   sample scan is the measurement itself: three floors, 13 rooms, nothing added but the ceiling lights below. Whichever house you are looking at is the
   one the numbers and the lamp are about.
-- **Scan with your phone:** no phone is used. It replays the sample scan room by room. It asks for no camera, and carries the tag "Sample" all the way through.
+- **Scan with your phone:** in a browser no phone is used. It replays the sample scan room by room. It asks for no camera, and carries the tag "Sample" all the way through. Inside our iPhone app the same button starts the real scanner. That app builds and has run in a simulator, never on a real device, and nobody has made a real scan with it. The three rooms in `test/iphone-scan.json` are made up, in the format RoomPlan writes.
 - **The build sequence:** the order and timing are staged. The rooms, sizes and pieces are the file's own.
 - **The light in an opened scan:** a scan says nothing about lighting. A lamp or TV it found is lit; every room without a lamp gets a ceiling light we add, at
   the middle of the room. Such a light is tagged "added", not "yours", and is not counted among the pieces: "Moving 50 pieces in" is the 50 the sample scan has, and its 13 ceiling lights come in with them.
