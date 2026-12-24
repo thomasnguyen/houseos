@@ -4,7 +4,7 @@
 //   node tools/make-landing.mjs sofa            web/landing/img/sofa-*: one real sofa followed through the app, drawn by the showroom itself from the kept readings in convex/utils/examples.ts
 //   node tools/make-landing.mjs share           web/landing/img/share.jpg, the picture a shared link shows (after stills)
 //   node tools/make-landing.mjs tex             web/landing/tex: the haze in the film's light, copied from where it was delivered, and the page's grain, baked on the night colour
-//   node tools/make-landing.mjs clips [room,swap,ask] [wide,phone]    web/landing/clips: the showroom, recorded. AI off, so the built-in planner answers (needs ffmpeg)
+//   node tools/make-landing.mjs clips [room,swap] [wide,phone]    web/landing/clips: the showroom, recorded, AI off (needs ffmpeg). The third, ask, is filmed by tools/hands.mjs film: "clips ask" here would put back the older one, with the built-in planner
 //   node tools/make-landing.mjs strip,pages     docs/design/pictures/18-build-*: the film in 24 frames, the page at five widths as a visitor passes through it, and its stills
 //   node tools/make-landing.mjs scroll,leave    the track under a fast wheel and a thumb, and the way into the showroom, from the frames the browser showed
 //   node tools/make-landing.mjs light           the phone turning and the lamps striking, close, one frame after another. BEFORE=http://localhost:8718 (another copy of the site, running) adds the side by side with it
