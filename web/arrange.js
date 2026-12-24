@@ -8,14 +8,14 @@ const ICON = { turn: '<path d="M13 8a5 5 0 1 1-1.7-3.8M13 2.5v3h-3"/>', lock: '<
 const SWAP = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11.5M12.5 4l3 3-3 3M16 13H4.5M7.5 10l-3 3 3 3"/></svg>';
 const svg = (k) => `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
-// dock: the bar's place (fit) and which card the slot holds (kind).
-export function createArranger({ view, house, catalog, look, draw, dock, set, money, esc, worth, extra = () => [], changed = () => {}, cue = () => {} }) { // cue: a sound, if there is any (sound.js)
+// dock: the bar's place (fit) and which card the slot holds (kind). locked(): this house came by a view-only link. A piece can be picked, to read what it is, and that is all.
+export function createArranger({ view, house, catalog, look, draw, dock, set, money, esc, worth, extra = () => [], changed = () => {}, cue = () => {}, locked = () => false }) { // cue: a sound, if there is any (sound.js)
   const log = C.makeHistory(50), cards = new Map(), pictures = new Map(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let sel = null, trying = null, hand = null, note = null, busy = false, blocked = new Set(), offer = null, shown = null, picks = 0, held = null, trial = null; // trial: the step that put in a piece from a shop's link, until it is kept or put back. picks: counts every new pick, so the bar arrives once for each
   const room = () => { const id = view.focus.room; return id ? C.findRoom(house, id)?.room : null; }, inRoom = (r, id) => r && (r.items.find((i) => i.id === id) || (r.fittings || []).find((i) => i.id === id)), inHold = () => !!held && view.focus.room === held.id, item = () => (inHold() ? null : inRoom(room(), sel));
   // held: { id, all }: a request is out for this room, or its answer waits there. Nothing in it can be picked, moved or undone until
   // that is over; `all`: no step can be taken back anywhere meanwhile. ask: what lamp.js wants to hear
-  const ask = { peeking: () => false, look() {}, stepped() {}, spent: () => false }, stuck = (way) => { const s = log.peek(way); return !s || (!!held && (held.all || s.room === held.id)); };
+  const ask = { peeking: () => false, look() {}, stepped() {}, spent: () => false }, stuck = (way) => { const s = log.peek(way); return !s || locked() || (!!held && (held.all || s.room === held.id)); };
   const near = () => C.findRoom(house, view.focus.room).floor.rooms, lockedOne = (r, id) => C.group(r, id)?.items.find((i) => i.locked), price = (i) => (i.sku ? i.price : 0);
   const light = (i) => (i.locked && C.movable(i) ? { colour: look.light, gain: look.locked } : trying && i.sku ? { colour: look.amber, gain: look.amberGain } : { colour: look.light, gain: look.gain });
   const mark = () => { const i = item(); view.mark(i ? i.id : null, i ? light(i) : {}); };
@@ -25,7 +25,7 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
   function sub() {
     const i = item(), el = $('#line'), say = $('#bubble'); if (!i) return; const was = el.textContent; el.className = note ? note.cls : ''; say.className = 'bubble ' + (note ? note.cls : '');
     const text = note ? note.text : C.movable(i) ? '' : i.added ? 'We added this light. It stays where it is.' : 'Part of the house. It stays where it is.'; say.textContent = text; // the phone's bar has no words of its own: these show by it
-    if (text) el.textContent = text; else el.innerHTML = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m · ${i.sku ? `<span class="new">${esc(worth(i))}</span>` : /^typed-/.test(i.id) ? 'size you typed' : 'yours'}${C.group(room(), i.id).fittings.some((f) => f.kind !== 'laptop') ? ' · carries its lamp' : ''}`;
+    if (text) el.textContent = text; else el.innerHTML = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m · ${i.sku ? `<span class="new">${esc(worth(i))}</span>` : /^typed-/.test(i.id) ? 'size you typed' : locked() ? 'already here' : 'yours'}${C.group(room(), i.id).fittings.some((f) => f.kind !== 'laptop') ? ' · carries its lamp' : ''}`;
     if (el.textContent !== was) { el.title = text; if (!still) for (const e of [el, say]) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }); dock.fit(); }
   }
   const lockedNote = (i) => { cue('no'); say(`The ${C.inWords(i.name)} is locked. Unlock it to move it.`, 'soft'); };
@@ -39,12 +39,12 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
   function commit(r, out, from, to) { const was = C.holds(r); Object.assign(r, C.holds(out)); log.push({ room: r.id, from, to, before: was, after: C.holds(r) }); blocked.clear(); offer = null; }
 
   view.onTap = (i) => { if (busy) return true; if (inHold()) return !!i; if (ask.peeking()) { const now = ask.look(i && i.id); i = i && inRoom(room(), now); if (!i) return true; } if (i) { select(i.id); return true; } if (!sel) return ask.spent(); select(null); return true; };
-  view.mayGrab = (i, touch) => (busy || inHold() || ask.peeking() || !C.movable(i) || lockedOne(room(), i.id) ? null : touch && i.id !== sel ? 'rest' : 'now');
+  view.mayGrab = (i, touch) => (busy || locked() || inHold() || ask.peeking() || !C.movable(i) || lockedOne(room(), i.id) ? null : touch && i.id !== sel ? 'rest' : 'now');
   view.onStuck = (i) => { const l = i.id === sel && C.movable(i) && lockedOne(room(), i.id); if (l) lockedNote(l); };
 
   // ---------- holding ----------
   view.onGrab = (i) => {
-    if (busy || inHold()) return null; const r = room(); trial = null; if (sel !== i.id) select(i.id, true); else if (trying) trying = null;
+    if (busy || locked() || inHold()) return null; const r = room(); trial = null; if (sel !== i.id) select(i.id, true); else if (trying) trying = null;
     const at = view.lift(i.id); hand = { r, id: i.id, start: at, last: at, key: '' }; mark(); say(null); body.classList.add('held'); draw(); cue('lift', i); return at;
   };
   view.onAsk = (to) => { if (hand) follow(C.slide(hand.r, hand.id, to, hand.last)); };
@@ -62,12 +62,12 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
   // ---------- the buttons ----------
   let leaving = false; const diffs = () => [...document.querySelectorAll('.diff')]; // the difference beside the room's sum
   function turn() {
-    const i = item(), r = room(); if (!i || busy || !C.movable(i)) return; const l = lockedOne(r, i.id); if (l) return lockedNote(l);
+    const i = item(), r = room(); if (!i || busy || locked() || !C.movable(i)) return; const l = lockedOne(r, i.id); if (l) return lockedNote(l);
     if (hand) { const p = C.turnAt(r, i.id, hand.last); if (p) { hand.no = null; hand.last = { x: p.x, z: p.z, rot: p.rot }; view.hold(hand.last); } else { cue('no'); say(C.reason(near(), r, { kind: 'turn' }, i)); } return; }
     if (trying) keep(); const out = C.turnPiece(r, i.id); if (out.why) { view.noTurn(i.id); cue('no'); return say(C.reason(near(), r, out.why, i)); }
     say(null); commit(r, out.room, i.id, i.id); view.turn(i.id, light(item()).gain); cue('turn', item()); draw(); warm();
   }
-  function lock() { const i = item(); if (!i || hand || busy || !C.movable(i)) return; if (trying) keep(); i.locked = !i.locked; cue('lock', i.locked); say(null); mark(); draw(); }
+  function lock() { const i = item(); if (!i || hand || busy || locked() || !C.movable(i)) return; if (trying) keep(); i.locked = !i.locked; cue('lock', i.locked); say(null); mark(); draw(); }
   function keep() { if (!trying) return; trying = null; const ds = diffs(); if (ds[0].textContent && !still) { leaving = true; Promise.allSettled(ds.map((d) => d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }).finished)).then(() => { leaving = false; draw(); }); } mark(); draw(); }
   // Show `next` where the selected piece was. The model is in before anything changes, so a file that fails changes nothing.
   async function change(r, from, next, out, step, wanted = () => true) {
@@ -76,7 +76,7 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
     step(); if (sel === from) sel = next.id; const l = inRoom(r, next.id); view.swap(from, l, light(l)); busy = false; return true;
   }
   async function tryOne(key) {
-    const i = item(), r = room(), next = offer && [offer.mine, ...offer.list].find((o) => o && (o.sku || o.id) === key); if (!i || !next || busy || hand || blocked.has(key)) return; const l = lockedOne(r, i.id); if (l) return lockedNote(l);
+    const i = item(), r = room(), next = offer && [offer.mine, ...offer.list].find((o) => o && (o.sku || o.id) === key); if (!i || !next || busy || hand || locked() || blocked.has(key)) return; const l = lockedOne(r, i.id); if (l) return lockedNote(l);
     if (trying && next.id === trying.old.id) return putBack();
     const out = C.swapPiece(r, i.id, next); if (out.why) { blocked.add(key); cue('no'); say(out.why.kind === 'path' ? C.reason(near(), r, out.why, next).replace('That would', 'That one would') : C.reason(near(), r, out.why, next)); return draw(); }
     if (await change(r, i.id, next, out, () => { if (sel === i.id) trying ??= { old: C.clone(i), before: C.holds(r) }; commit(r, out.room, i.id, next.id); }, () => sel === i.id)) { cue('swap', item()); say(null); draw(); warm(); }
@@ -114,7 +114,7 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
     const [u, d] = $('#hist').children; u.setAttribute('aria-disabled', String(stuck('undo'))); d.setAttribute('aria-disabled', String(stuck('redo')));
     const kept = !!r && inHold(), i = r && !kept && inRoom(r, sel), on = !!i; if (!on && !kept) { sel = null; shown = null; } body.classList.toggle('trying', !!trying);
     if (trying || !leaving) { const n = trying && on ? price(i) - price(trying.old) : 0; for (const d of diffs()) d.textContent = n ? `${n > 0 ? '+' : '−'}${money(Math.abs(n))}` : ''; }
-    if (!on) return; const list = $('#list'), no = $('#nofit'), move = C.movable(i), isLocked = move && !!lockedOne(r, i.id); $('#bar').classList.toggle('fixed', !move); $('#piece').textContent = i.name.split(',')[0]; $('#piece').title = i.name; sub();
+    if (!on) return; const list = $('#list'), no = $('#nofit'), move = C.movable(i) && !locked(), isLocked = move && !!lockedOne(r, i.id); $('#bar').classList.toggle('fixed', !move); $('#piece').textContent = i.name.split(',')[0]; $('#piece').title = i.name; sub();
     set($('#acts'), !move ? '' : trying ? button('keep', 'Keep it') + button('back', `Put the ${word(trying.old.type)} back`)
       : button('turn', 'Turn', 'turn', `aria-disabled="${isLocked}"`) + button('lock', i.locked ? 'Locked' : 'Lock', i.locked ? 'locked' : 'lock', `aria-pressed="${!!i.locked}"`) + `<button class="act" id="swap" data-do="slot" aria-controls="slot" aria-expanded="${dock.kind === 'fit'}">${SWAP}Swap</button>`);
     if (!move) { list.replaceChildren(); no.hidden = true; return; } if (hand && offer && shown === sel) return;
@@ -134,7 +134,7 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
   // ---------- a piece from a shop's link (link.js), and other people in the same house (live.js) ----------
   // `out`: the whole room with the piece in it, already passed by core.js. One step to undo, and the piece is picked. → the step, or null when its model did not load
   async function attempt(r, out, pairs, id) {
-    if (busy || hand || inHold()) return null; if (trying) keep(); trial = null; const before = C.holds(r), after = C.holds(out); busy = true; try { await view.prepare(r.id, after, pairs); } catch (e) { console.warn(e); busy = false; return null; } busy = false; if (!C.sameRoom(C.holds(r), before) || view.focus.room !== r.id) return null;
+    if (busy || hand || locked() || inHold()) return null; if (trying) keep(); trial = null; const before = C.holds(r), after = C.holds(out); busy = true; try { await view.prepare(r.id, after, pairs); } catch (e) { console.warn(e); busy = false; return null; } busy = false; if (!C.sameRoom(C.holds(r), before) || view.focus.room !== r.id) return null;
     view.drawnAs(r.id); Object.assign(r, C.clone(after)); const s = { room: r.id, from: id, to: id, before, after, pairs, whole: true }; log.push(s); settle(r); view.become(r.id, pairs); cue('swap', r.items.find((i) => i.id === id)); sel = id; picks++; trial = s; view.mark(id, { colour: look.amber, gain: look.amberGain }); draw(); return s;
   }
   const engaged = (id, asking) => busy || (!!hand && hand.r.id === id) || (!!trying && view.focus.room === id) || trial?.room === id || ask.peeking() || (!asking && held?.id === id); // this room is not to be saved or changed from outside just now

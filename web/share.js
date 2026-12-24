@@ -3,21 +3,29 @@
 const $ = (s, el = document) => el.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createShare({ live, at, view, dock, esc, C }) {
-  const button = $('#share'), card = $('#sharecard'), link = $('#sharelink'), copy = $('#copy'), said = $('#share-said'), who = $('#who'), list = $('#people'), told = $('#told'), tags = $('#others'); let open = false, state = '', timer = 0, act = null, shown = '', copied = 0;
+  const button = $('#share'), card = $('#sharecard'), link = $('#sharelink'), copy = $('#copy'), said = $('#share-said'), who = $('#who'), list = $('#people'), kinds = $('#sharekind'), told = $('#told'), tags = $('#others'); let open = false, state = '', kind = 'edit', made = '', retry = null, timer = 0, act = null, shown = '', copied = 0;
   // A house gets a link of its own to have a shop's page read. Until someone asks for that link, or comes in by it, nothing has been shared
   const OWN = 'house-link-unshared', mem = (f) => { try { return f(); } catch { return null; } }; let given = ''; const share = () => { given = live.slug; mem(() => localStorage.getItem(OWN) === given && localStorage.removeItem(OWN)); }, shared = (people) => given === live.slug || people.length > 0 || (mem(() => localStorage.getItem(OWN)) ?? unshared) !== live.slug; let unshared = '';
   const say = (t, bad = false) => { said.textContent = t; said.classList.toggle('no', bad); };
+  // Two links to one house: one can edit, one can only look. Whoever came by the second has only that one to give on
+  const only = () => live.locked(at().house), address = () => (kind === 'look' && !only() ? made : live.link()), can = () => (only() || kind === 'look' ? 'look at this house, but not change it' : 'see this house and change it');
+  const early = async (link) => { try { if (window.ClipboardItem && navigator.clipboard?.write) { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((t) => new Blob([t], { type: 'text/plain' })) })]); return true; } } catch {} return false; }; // asked for while the press still counts, or Safari says no
+  async function choose(to) {
+    if (state === 'saving' || (to === kind && state === 'ready')) return; kind = to; if (to === 'edit') { state = 'ready'; paint(); return put(); }
+    state = 'saving'; say('Making a link that can only look.'); paint(); const link = live.viewLink(), done = await early(link); try { made = await link; } catch (e) { state = 'failed'; retry = () => choose('look'); say(e.said || 'The link could not be made. Check the connection and try again.', true); return paint(); }
+    state = 'ready'; paint(); if (done) ok(); else put();
+  }
   async function press() {
-    if (open) return shut(true); open = true; card.hidden = false; button.setAttribute('aria-expanded', 'true'); dock.quiet(); if (live.slug && live.house === at().house) { share(); state = 'ready'; paint(); return put(); }
-    state = 'saving'; say('Making a private link for this house.'); paint(); const made = live.ensure().then((s) => live.link(s)); let done = false; // asked for while the press still counts, or Safari says no
-    try { if (window.ClipboardItem && navigator.clipboard?.write) { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': made.then((t) => new Blob([t], { type: 'text/plain' })) })]); done = true; } } catch {}
-    try { await made; } catch (e) { state = 'failed'; say(e.said || 'The house could not be saved. Check the connection and try again.', true); return paint(); }
+    if (open) return shut(true); open = true; kind = 'edit'; retry = null; card.hidden = false; button.setAttribute('aria-expanded', 'true'); dock.quiet(); if (live.slug && live.house === at().house) { share(); state = 'ready'; paint(); return put(); }
+    state = 'saving'; say('Making a private link for this house.'); paint(); const link = live.ensure().then((s) => live.link(s)), done = await early(link);
+    try { await link; } catch (e) { state = 'failed'; say(e.said || 'The house could not be saved. Check the connection and try again.', true); return paint(); }
     share(); state = 'ready'; paint(); if (done) ok(); else put();
   }
-  const ok = () => { say('Link copied. Whoever has it can see this house and change it.'); copy.textContent = 'Copied'; clearTimeout(copied); copied = setTimeout(() => { copy.textContent = 'Copy'; }, 2400); };
-  async function put() { try { await navigator.clipboard.writeText(live.link()); ok(); } catch { say('Copy the link above. Whoever has it can see this house and change it.'); if (open) { link.focus({ preventScroll: true }); link.select(); } } }
+  const ok = () => { say(`Link copied. Whoever has it can ${can()}.`); copy.textContent = 'Copied'; clearTimeout(copied); copied = setTimeout(() => { copy.textContent = 'Copy'; }, 2400); };
+  async function put() { try { await navigator.clipboard.writeText(address()); ok(); } catch { say(`Copy the link above. Whoever has it can ${can()}.`); if (open) { link.focus({ preventScroll: true }); link.select(); } } }
   function shut(back) { if (!open) return; const had = card.contains(document.activeElement); open = false; card.hidden = true; button.setAttribute('aria-expanded', 'false'); if (back || had) button.focus({ preventScroll: true }); }
-  button.addEventListener('click', press); copy.addEventListener('click', () => (state === 'failed' ? (open = false, press()) : put())); link.addEventListener('focus', () => link.select());
+  button.addEventListener('click', press); copy.addEventListener('click', () => (state !== 'failed' ? put() : retry ? retry() : (open = false, press())));
+  kinds.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.link); }); link.addEventListener('focus', () => link.select());
   document.addEventListener('pointerdown', (e) => { if (open && !e.target.closest('#sharecard, #share')) shut(false); }, true); addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopImmediatePropagation(); shut(true); } }, true);
 
   // ---------- the notice: one line, and sometimes one thing to do about it ----------
@@ -30,13 +38,13 @@ export function createShare({ live, at, view, dock, esc, C }) {
   $('.btn', told).addEventListener('click', () => { const f = act; tell(''); f?.(); }); $('.x', told).addEventListener('click', () => tell(''));
 
   // ---------- who is here ----------
-  const where = (o) => { const f = o.roomId && C.findRoom(at().house, o.roomId), r = f && f.room, i = r && o.pieceId && r.items.find((i) => i.id === o.pieceId); return !r ? 'Looking at the whole house' : i ? `${r.name}, at the ${C.inWords(i.name)}` : r.name; };
+  const spot = (o) => { const f = o.roomId && C.findRoom(at().house, o.roomId), r = f && f.room, i = r && o.pieceId && r.items.find((i) => i.id === o.pieceId); return !r ? 'Looking at the whole house' : i ? `${r.name}, at the ${C.inWords(i.name)}` : r.name; }, where = (o) => spot(o) + (o.looking ? ' · only looking' : '');
   function paint() {
-    const w = at(), mine = !!live.slug && live.house === w.house, people = mine ? live.people() : [], on = mine && shared(people); $('.t', button).textContent = on ? 'Shared' : 'Share this house'; button.classList.toggle('on', on); button.setAttribute('aria-label', on ? `Shared house${people.length ? `. ${people.map((o) => o.name).join(', ')} ${people.length === 1 ? 'is' : 'are'} here too` : ''}. Show the link` : 'Share this house');
-    const html = people.slice(0, 3).map((o) => `<i style="--c:${o.colour}"></i>`).join('') + (people.length ? `<b>${people.length === 1 ? esc(people[0].name) + ' is here' : `${people.length} others here`}</b>` : ''); if (who._h !== html) { who._h = html; who.innerHTML = html; }
-    if (open) { link.hidden = copy.hidden = state !== 'ready'; if (state === 'failed') { copy.hidden = false; copy.textContent = 'Try again'; } else if (copy.textContent === 'Try again') copy.textContent = 'Copy'; if (state === 'ready') link.value = live.link(); const l = people.map((o) => `<li style="--c:${o.colour}"><i></i><b>${esc(o.name)}</b><span>${esc(where(o))}</span></li>`).join(''); if (list._h !== l) { list._h = l; list.innerHTML = l; } }
+    const w = at(), mine = !!live.slug && live.house === w.house, people = mine ? live.people() : [], on = mine && shared(people), look = only(); $('.t', button).textContent = look ? 'View only' : on ? 'Shared' : 'Share this house'; button.classList.toggle('on', on); button.setAttribute('aria-label', on ? `${look ? 'View-only' : 'Shared'} house${people.length ? `. ${people.map((o) => o.name).join(', ')} ${people.length === 1 ? 'is' : 'are'} here too` : ''}. Show the link` : 'Share this house');
+    const html = people.slice(0, 3).map((o) => `<i style="--c:${o.colour}"></i>`).join('') + (people.length ? `<b>${people.length === 1 ? esc(people[0].name) + (people[0].looking ? ' is looking' : ' is here') : `${people.length} others here`}</b>` : ''); if (who._h !== html) { who._h = html; who.innerHTML = html; }
+    if (open) { $('b', card).textContent = look ? 'This link is view-only' : 'Share this house'; kinds.hidden = look || !(state === 'ready' || kind === 'look'); for (const b of kinds.children) b.setAttribute('aria-pressed', String(b.dataset.link === kind)); link.hidden = copy.hidden = state !== 'ready'; if (state === 'failed') { copy.hidden = false; copy.textContent = 'Try again'; } else if (copy.textContent === 'Try again') copy.textContent = 'Copy'; if (state === 'ready') link.value = address(); const l = people.map((o) => `<li style="--c:${o.colour}"><i></i><b>${esc(o.name)}</b><span>${esc(where(o))}</span></li>`).join(''); if (list._h !== l) { list._h = l; list.innerHTML = l; } }
     // the piece someone else has picked, in this room: their name rides on it
-    const here = w.level === 'room' && w.room ? people.filter((o) => o.roomId === w.room.id && o.pieceId && w.room.items.some((i) => i.id === o.pieceId)) : [], key = here.map((o) => o.visitor + o.name + o.pieceId).join(); if (key !== shown) { shown = key; tags.innerHTML = here.map((o) => `<span class="other" data-id="${esc(o.pieceId)}" style="--c:${o.colour}"><i></i>${esc(o.name)}</span>`).join(''); } place();
+    const here = w.level === 'room' && w.room ? people.filter((o) => o.roomId === w.room.id && o.pieceId && w.room.items.some((i) => i.id === o.pieceId)) : [], key = here.map((o) => o.visitor + o.name + o.pieceId + o.looking).join(); if (key !== shown) { shown = key; tags.innerHTML = here.map((o) => `<span class="other" data-id="${esc(o.pieceId)}" style="--c:${o.colour}"><i></i>${esc(o.name)}${o.looking ? ', looking' : ''}</span>`).join(''); } place();
   }
   function place() { // in the house's own frames, and once when the names change
     if (!shown) return; const v = view(); for (const t of tags.children) { try { const [x, y] = v.whereIs(t.dataset.id, 1); t.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.max(60, y - 12))}px) translate(-50%, -100%)`; t.hidden = false; } catch { t.hidden = true; } }

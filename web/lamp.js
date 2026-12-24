@@ -105,7 +105,7 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
   function label() { orb.setAttribute('aria-label', state === 'working' ? 'Ask: working. Show what was asked' : waiting ? `Ask: the ${low(waiting.room)} is ready` : name(at().house ? aim() : {})); }
   const uncover = () => { const over = dock.sheetOpen && dock.kind !== 'answer'; if (over) dock.toggle(false); return over; }; // under 1024 the list and the things that fit lie where the line opens: one sheet at a time, and the one asked for last
   function open() {
-    if (state !== 'rest' || start.busy || !view() || view().held) return; uncover(); if (waiting) return ready(); { const here = at().room; if (kept && here !== kept.room && here && C.furnishable(here)) kept = null; } health(); team(); mode('ask'); cue('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
+    if (state !== 'rest' || start.busy || at().look || !view() || view().held) return; uncover(); if (waiting) return ready(); { const here = at().room; if (kept && here !== kept.room && here && C.furnishable(here)) kept = null; } health(); team(); mode('ask'); cue('ask'); render(); grow(); say.focus({ preventScroll: true }); try { localStorage.setItem('showroom-asked', '1'); } catch {} draw(true);
   }
   function close(back) { if (state === 'rest' || state === 'working' || state === 'landing') return; if (state === 'answered') return dismiss(back); mode('rest'); chosen = null; picking = false; if (back) rest(); draw(true); } // the words stay for the next time
   const rest = () => { orb.classList.add('soft'); orb.focus({ preventScroll: true }); }; // the focus comes back to the lamp, and shows once the keyboard is used
@@ -296,7 +296,7 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
   let shift = false; say.addEventListener('beforeinput', (e) => { if (!['insertLineBreak', 'insertParagraph'].includes(e.inputType) || shift || e.isComposing) return; e.preventDefault(); send(); });
   addEventListener('keyup', (e) => { shift = e.shiftKey; }, true); addEventListener('keydown', (e) => {
     shift = e.shiftKey; const typing = e.target === say, eg = e.target.matches?.('.eg') && line.contains(e.target); if (e.isComposing || e.keyCode === 229) return; // 229: an input method has the key, also just after it is done
-    if (e.key === '/' && !e.target.matches?.('textarea, input') && !e.metaKey && !e.ctrlKey && !e.altKey && state === 'rest' && !start.busy) { e.preventDefault(); open(); }
+    if (e.key === '/' && !at().look && !e.target.matches?.('textarea, input') && !e.metaKey && !e.ctrlKey && !e.altKey && state === 'rest' && !start.busy) { e.preventDefault(); open(); }
     else if (e.key === 'Escape' && due) { e.preventDefault(); e.stopImmediatePropagation(); hold(); }
     else if (e.key === 'Escape' && state !== 'rest') { if ((state === 'working' || state === 'landing') && (view()?.held || hands()?.selected)) return; if (state === 'answered' && carded()) { e.preventDefault(); e.stopImmediatePropagation(); return does.close(); } e.preventDefault(); e.stopImmediatePropagation(); close(true); } // one thing at a time: a picked piece stays picked. Stopping is a button, never an accident
     else if (e.key === 'Escape' && carded() && !hands()?.selected && !view()?.held && !dock.menuOpen) { e.preventDefault(); e.stopImmediatePropagation(); does.close(); } // the card first, then the room
