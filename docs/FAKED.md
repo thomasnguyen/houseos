@@ -19,8 +19,9 @@
 - **"Things that fit here":** real fit, sample products. `core.js` tries every catalog piece of the same type at that spot, but the
   products and prices are made up. The pictures are renders of our own models (`tools/make-cards.mjs`), not photographs. Your own
   piece is drawn as its nearest lookalike.
-- **Arranging lasts for the visit:** moves, turns, locks and swaps are kept in memory, in the sample house and in an opened scan alike.
+- **Arranging lasts for the visit, unless the house is shared:** moves, turns, locks and swaps are kept in memory, in the sample house and in an opened scan alike.
   A reload brings the showroom back as it was and your scan back as it was opened, and the workbench doesn't know about them.
+  A shared house is different: every kept change is saved on Convex and is there for whoever opens the link. There are no accounts, so whoever has the link can change it.
 - **The showroom is a dressed copy:** the 16 catalog pieces, wall colours and lamps are added for show, and the basement is left out. The
   sample scan is the measurement itself: three floors, 13 rooms, nothing added but the ceiling lights below. Whichever house you are looking at is the
   one the numbers and the lamp are about.
@@ -35,3 +36,12 @@
 - **The house carried from the landing page into the showroom:** for a moment the showroom shows the landing page's last frame, a picture of the same house from the same place, until its own is drawn.
 - **The three clips on the landing page:** the real showroom, driven by a script with AI off. The pointer in them is drawn for the camera, and the answer in the third is the built-in planner's, not an AI's.
 - **The picture a shared link shows** (`web/landing/img/share.jpg`): the house is ours, the dark backdrop behind it is a generated picture (Astra), an empty table at night, toned down until little of it shows. There is no hand, phone or person in it, and it is not on the page itself.
+- **A piece from a shop's link:** its name, price, size and shop come from the shop's page as it was read, at most a day earlier; nothing is filled in. A size the page doesn't
+  give clearly is asked for, and the card then says "You typed the size". The 3D shape is not the product: it is our nearest model of the same type, stretched to the real size
+  as far as it takes, in the colour named on the page or a plain one. The card says so. No picture from the shop is shown. Whether it fits is worked out from the footprint and the
+  height as a plain box, in the browser and again on the server. It does not know if the piece gets through the front door or up the stairs.
+- **A piece from a shop's link that is not priced in dollars** shows its price and counts as 0 in every sum. The card says it is in no sum.
+- **People in a shared house:** the names (Maple, Juniper and so on) and colours are made up by the server. Nobody has signed in.
+- **Fits by a hair:** an answer trusts the scan and the shop to the centimetre. Measure before buying.
+- **Tests and pictures of the shared house:** `tools/convex-stub.mjs` plays Convex, the shops, the AI and the speech service inside the test. `tools/play-share.mjs --real` and
+  `tools/play-convex.mjs` use a real Convex on this computer, with a stand-in for Firecrawl, Hedra and AssemblyAI. None of these three, nor Sentry, has been called with a real key yet.

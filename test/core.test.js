@@ -206,5 +206,5 @@ for (const base of [room, rect]) for (const q of ['movie nights', 'work from hom
   assert.equal(calls.length, 3); assert(calls[2].issues.some(i => /budget/.test(i))); assert.equal(out[0].title, 'Good'); assert(out[0].room.items.some(i => i.id === shelf.id)); assert.deepEqual(out[0].issues, []);
   const est = C.fromEstimate({ poly: [[0, 0], [4, 0], [4, 3], [0, 3]], items: [{ type: 'sofa', x: 2, z: 0, rot: 0, w: 2, d: .9, h: .8 }] }); assert.deepEqual(C.check(est), []); near(C.scale(est, 1.5).poly[1][0], 6);
   assert.throws(() => C.load('{"a":1}')); assert.throws(() => C.load({ walls: [] }));
-  console.log('all checks passed');
-})();
+  console.log('all checks passed'); await import('./live.test.mjs'); // the shared house and the shop's link
+})().catch((e) => { console.error(e); process.exit(1); });

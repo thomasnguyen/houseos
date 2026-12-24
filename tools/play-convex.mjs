@@ -1,0 +1,126 @@
+// Plays the whole backend on this computer: npm run test:convex. About a minute and a half.
+// It copies convex/ to an empty folder and runs a local, anonymous Convex there, so your own local data, keys and .env.local stay as they are.
+// Firecrawl, Hedra and AssemblyAI are a STAND-IN server in this file. What passes here shows our side works; it says nothing about the partners themselves.
+import assert from 'node:assert';
+import http from 'node:http';
+import { spawn, spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ConvexClient, ConvexHttpClient } from 'convex/browser';
+import { anyApi as api } from 'convex/server';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))), need = createRequire(import.meta.url), C = need('../web/core.js'), json = (f) => JSON.parse(readFileSync(path.join(ROOT, f), 'utf8')), t0 = Date.now();
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(5)}s  ${s}`);
+const until = async (what, f, ms = 20000) => { for (const end = Date.now() + ms; ;) { const v = await f(); if (v) return v; if (Date.now() > end) throw new Error('waited too long for ' + what); await wait(150); } };
+
+// ---------- the stand-in for the three partners ----------
+const KEYS = { FIRECRAWL_API_KEY: 'standin-firecrawl-k3y', HEDRA_API_KEY: 'standin-hedra-k3y', ASSEMBLYAI_API_KEY: 'standin-assembly-k3y' }, heard = [];
+let hedraSays = () => ({}), tokenMode = 'ok';
+const page = (name, lines, price) => ({ markdown: `# ${name}\n\n${price}\n\n${lines.join('\n')}`, json: { is_furniture_product: true, name, kind: 'sofa', size_lines: lines, price_text: price }, metadata: { title: name, statusCode: 200 } });
+const PAGES = {
+  '/small-sofa': page('Small sofa, rust', ['Overall: 62"W x 33"D x 32"H'], '$649.00'), '/big-sofa': page('Endless sofa', ['Width: 460 cm', 'Depth: 180 cm', 'Height: 90 cm'], '$2,999.00'),
+  '/no-depth': page('Mystery sofa', ['Width: 180 cm', 'Height: 80 cm'], '1.299,00 €'), '/liar': { ...page('Quiet sofa', ['Free delivery'], '$10.00'), json: { is_furniture_product: true, name: 'Quiet sofa', kind: 'sofa', size_lines: ['Width: 200 cm', 'Depth: 90 cm', 'Height: 80 cm'], price_text: '$1.00' } },
+  '/article': { markdown: '# Ten nice sofas', json: { is_furniture_product: false, name: 'Ten nice sofas', size_lines: [] }, metadata: { statusCode: 200 } },
+};
+const standIn = http.createServer(async (q, r) => {
+  let raw = ''; for await (const d of q) raw += d; const body = JSON.parse(raw || '{}'), send = (code, o) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); }; heard.push({ path: q.url, auth: q.headers.authorization, body });
+  if (q.url === '/v2/scrape') { const p = new URL(body.url).pathname; return p === '/down' ? send(500, { success: false, error: 'LEAK-ME from outside' }) : send(200, { success: true, data: PAGES[p] || PAGES['/article'] }); }
+  if (q.url === '/chat/completions') { const s = hedraSays(body); return s.status ? send(s.status, { error: { message: 'LEAK-ME from outside' } }) : send(200, { choices: [{ message: { role: 'assistant', content: typeof s === 'string' ? s : JSON.stringify(s), reasoning_content: 'hm' }, finish_reason: 'stop' }] }); }
+  if (q.url === '/v1/token') return tokenMode === 'hang' ? undefined : send(200, { token: 'short-lived-token', expires_in_seconds: body.expires_in_seconds });
+  send(404, {});
+});
+
+// ---------- a Convex of our own ----------
+const dir = mkdtempSync(path.join(tmpdir(), 'houseos-convex-')); let convex, log = '', client; const clients = [];
+const env = { ...process.env, CONVEX_AGENT_MODE: 'anonymous' }; for (const k of Object.keys(env)) if (/^CONVEX_(DEPLOY|URL|SITE|SELF)/.test(k)) delete env[k];
+const cli = (args, input) => { const r = spawnSync('npx', ['convex', ...args], { cwd: dir, env, input, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+const setEnv = (o) => { writeFileSync(path.join(dir, 'vars'), Object.entries(o).map(([k, v]) => `${k}=${v}`).join('\n')); cli(['env', 'set', '--force', '--from-file', 'vars']); };
+async function stop() {
+  clients.forEach((c) => c.close()); standIn.closeAllConnections(); standIn.close();
+  if (convex?.exitCode === null) { const ended = new Promise((ok) => convex.once('exit', ok)); process.kill(-convex.pid, 'SIGINT'); await Promise.race([ended, wait(5000)]); try { process.kill(-convex.pid, 'SIGKILL'); } catch {} }
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
+async function main() {
+  mkdirSync(path.join(dir, 'web')); for (const f of ['convex', 'convex.json', 'package.json', 'ask.js', 'web/core.js', 'web/catalog.json']) cpSync(path.join(ROOT, f), path.join(dir, f), { recursive: true }); symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
+  await new Promise((ok) => standIn.listen(0, '127.0.0.1', ok)); const base = `http://127.0.0.1:${standIn.address().port}`;
+  convex = spawn('npx', ['convex', 'dev', '--typecheck', 'disable'], { cwd: dir, env, detached: true }); for (const s of [convex.stdout, convex.stderr]) s.on('data', (d) => { log += d; });
+  await until('Convex to start', () => { assert(convex.exitCode === null, 'Convex stopped:\n' + log); return /functions ready/.test(log); }, 90000);
+  const at = Object.fromEntries(readFileSync(path.join(dir, '.env.local'), 'utf8').split('\n').filter((l) => /^CONVEX_\w+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/\s*#.*$/, '').replace(/"/g, '')]));
+  assert.match(at.CONVEX_URL, /^http:\/\/(127\.0\.0\.1|localhost):/, 'only ever a local Convex'); client = new ConvexHttpClient(at.CONVEX_URL); say('a local Convex is up');
+
+  const q = (f, a) => client.query(f, a), m = (f, a) => client.mutation(f, a), no = async (p, kind, words) => { const r = await p; assert.equal(r.ok, false); assert.equal(r.kind, kind, JSON.stringify(r)); if (words) assert.match(r.message, words); return r; };
+  const ann = 'ann-secret-visitor-1', ben = 'ben-secret-visitor-2';
+
+  // ---------- a house ----------
+  const catalog = C.loadCatalog(json('web/catalog.json')), made = C.furnish(C.load(json('web/sample-scan.json')), json('web/showroom.json'), catalog), created = await m(api.houses.create, { house: made, visitor: ann }), slug = created.slug;
+  assert(created.ok); assert.match(slug, /^[\w-]{24}$/); const got = await q(api.houses.get, { slug }), plain = (o) => JSON.parse(JSON.stringify(o));
+  assert.deepEqual(got.house.floors.map((f) => f.rooms.map((r) => [r.name, r.items, r.fittings, r.wall, r.floor])), plain(made.floors.map((f) => f.rooms.map((r) => [r.name, r.items, r.fittings, r.wall, r.floor]))), 'the house comes back as it went in, lamps too');
+  assert.equal(await q(api.houses.get, { slug: 'x'.repeat(24) }), null); await no(m(api.houses.create, { house: { floors: [] }, visitor: ann }), 'bad'); await no(m(api.houses.create, { house: null, visitor: ann }), 'bad'); await no(m(api.houses.create, { house: { x: 'y'.repeat(2.1e6) }, visitor: ann }), 'bad', /too big/);
+  say('a house is saved and opened again');
+
+  // ---------- no keys ----------
+  const living = got.house.floors.flatMap((f) => f.rooms).find((r) => r.name === 'Living room'), roomId = living.id, link = (p) => `https://www.nice-sofas.example.com${p}`, readLink = (p, more) => m(api.products.read, { slug, url: link(p), visitor: ann, ...more });
+  assert.deepEqual(await q(api.status.get, {}), { firecrawl: false, hedra: false, assemblyai: false, sentryDsn: null }); await no(readLink('/small-sofa'), 'off'); await no(m(api.asks.start, { slug, roomId, request: 'hello', visitor: ann }), 'off'); await no(client.action(api.voice.token, { slug, visitor: ann }), 'off'); assert.equal(heard.length, 0);
+  say('without keys: links, Ask and speaking say they are off, the rest works');
+  setEnv({ ...KEYS, FIRECRAWL_BASE_URL: base, HEDRA_BASE_URL: base, ASSEMBLYAI_BASE_URL: base }); await until('the keys', async () => (await q(api.status.get, {})).hedra);
+
+  // ---------- two people ----------
+  const bens = new ConvexClient(at.CONVEX_URL); clients.push(bens); let seen = null; bens.onUpdate(api.houses.get, { slug }, (h) => { seen = h; });
+  const a1 = await m(api.presence.beat, { slug, visitor: ann, roomId, pieceId: null }), b1 = await m(api.presence.beat, { slug, visitor: ben, roomId }), people = await q(api.presence.list, { slug }), beaten = Date.now();
+  assert.equal(people.length, 2); assert.notEqual(people[0].name, people[1].name); assert(people.some((p) => p.visitor === a1.visitor) && people.some((p) => p.visitor === b1.visitor)); assert(!/secret|_id|houseId/.test(JSON.stringify(people)), 'nobody sees a secret id');
+  const save = (items, baseVersion, more = {}) => m(api.rooms.save, { slug, roomId, items, fittings: living.fittings, baseVersion, visitor: ann, ...more }), sofa = living.items.find((i) => i.type === 'sofa'), change = (id, o) => living.items.map((i) => (i.id === id ? { ...i, ...o } : i));
+  const turned = C.turnPiece(living, living.items.find((i) => i.type === 'plant').id).room.items, s1 = await save(turned, 1, { wall: '#112233' }); assert.deepEqual(s1, { ok: true, version: 2 });
+  await until('Ben to see it', () => seen?.versions[roomId] === 2 && seen.house.floors.flatMap((f) => f.rooms).find((r) => r.id === roomId).wall === '#112233'); await no(save(living.items, 1, { visitor: ben }), 'stale');
+  await no(save(change(sofa.id, { x: sofa.x + 40 }), 2), 'fit', /wall/); const big = living.items.find((i) => i.type !== 'rug' && i.id !== sofa.id && i.type !== 'lamp' && i.type !== 'fixture'); await no(save(change(sofa.id, { x: big.x, z: big.z }), 2), 'fit');
+  await no(save([...living.items, { ...sofa, id: 'new', sku: 'XX-1' }], 2), 'bad'); await no(save('nope', 2), 'bad'); await no(save(living.items, 2, { roomId: 'none' }), 'missing'); await no(save(living.items, 2, { slug: 'none' }), 'missing');
+  const cheap = turned.map((i) => (i.sku ? { ...i, price: 1, w: 0.1, name: 'Free!' } : i)); assert((await save(cheap, 2)).ok); const kept = (await q(api.houses.get, { slug })).house.floors.flatMap((f) => f.rooms).find((r) => r.id === roomId); assert.deepEqual(kept.items.map((i) => [i.price, i.w, i.name]), living.items.map((i) => [i.price, i.w, i.name]), 'prices and sizes come from our own catalog');
+  assert.equal((await save(living.items, 3)).version, 4); const fixed = got.house.floors.flatMap((f) => f.rooms).find((r) => r.items.some((i) => i.type === 'fixture')); await no(m(api.rooms.save, { slug, roomId: fixed.id, items: fixed.items.filter((i) => i.type !== 'fixture'), fittings: [], baseVersion: 1, visitor: ann }), 'fit', /built in/);
+  const race = await Promise.all([save(turned, 4), save(living.items, 4, { visitor: ben })]); assert.deepEqual(race.map((r) => r.ok).sort(), [false, true], 'of two saves at once, one wins and the other hears about it'); assert.equal(race.find((r) => !r.ok).kind, 'stale');
+  { const box = { ...got.house.floors[0].rooms[0], id: 'box', name: 'Box', poly: [[0, 0], [6, 0], [6, 6], [0, 6]], openings: [], fittings: [] }, p = (id, x) => ({ id, type: 'armchair', name: id, x, z: 3, rot: 0, w: 0.8, d: 0.8, h: 0.8, color: '#aaaaaa', price: 0, locked: false }), put = (one, two, baseVersion) => m(api.rooms.save, { slug: tangle, roomId: 'box', items: [p('one', one), p('two', two)], fittings: [], baseVersion, visitor: ann });
+    const tangle = (await m(api.houses.create, { house: { name: 'T', floors: [{ id: 'f', name: 'F', rooms: [{ ...box, items: [p('one', 2), p('two', 2.4)] }] }] }, visitor: ann })).slug; assert((await put(2, 4, 1)).ok); assert((await put(2, 2.4, 2)).ok, 'undo may go back to how the scan was'); await put(2, 4, 3); await no(put(2, 2.2, 4), 'fit', /overlaps/); }
+  say('two people: live update, stale save, refused fit, made-up price and a race');
+
+  // ---------- links ----------
+  const settled = async (r) => { assert(r.ok, JSON.stringify(r)); return until('the page', async () => { const p = await q(api.products.get, { slug, productId: r.productId }); return p.status !== 'reading' && { ...p, id: r.productId }; }); };
+  const [small, large, noDepth, liar, article, down] = await Promise.all(['/small-sofa', '/big-sofa', '/no-depth', '/liar', '/article', '/down'].map(async (p) => settled(await readLink(p))));
+  assert.equal(small.status, 'ready'); assert.deepEqual([small.product.name, small.product.type, small.product.price, small.product.currency, small.product.w, small.product.sizeFrom, small.product.shop, small.product.sku], ['Small sofa, rust', 'sofa', 649, 'USD', 1.575, 'page', 'nice-sofas.example.com', 'link-' + small.id]);
+  assert.equal(noDepth.status, 'needs_size'); assert.match(noDepth.message, /how deep/); assert.deepEqual([noDepth.product.w, noDepth.product.d, noDepth.product.price, noDepth.product.currency], [1.8, null, 1299, 'EUR']);
+  assert.equal(liar.status, 'needs_size', 'a size the page does not hold is not believed'); assert.deepEqual([liar.product.w, liar.product.price], [null, null]); assert.equal(article.status, 'failed'); assert.equal(down.status, 'failed'); assert(!/LEAK/.test(JSON.stringify(down)));
+  assert.equal((await readLink('/small-sofa?utm_source=ad', { visitor: ben })).productId, small.id, 'the same link is not read twice'); await no(m(api.products.read, { slug, url: 'http://127.0.0.1/x', visitor: ann }), 'bad');
+  const size = { slug, productId: noDepth.id, type: 'sofa', w: 1.8, d: 0.9, h: 0.8, visitor: ann }; await no(m(api.products.setSize, { ...size, d: 90 }), 'bad', /metres/); assert((await m(api.products.setSize, size)).ok); assert.equal((await q(api.products.get, { slug, productId: noDepth.id })).product.sizeFrom, 'you');
+  const fit = (p) => q(api.products.fit, { slug, productId: p.id, roomId, pieceId: sofa.id }); assert.deepEqual(await fit(small), { fits: true, reason: null }); const tooBig = await fit(large); assert.equal(tooBig.fits, false); assert.match(tooBig.reason, /\w+\.$/); say(`links: read, asked for, refused. The big sofa: "${tooBig.reason}"`);
+  const other = (await m(api.houses.create, { house: made, visitor: ben })).slug; assert.equal((await q(api.products.get, { slug: other, productId: small.id })).status, 'failed', 'another house can’t see it'); assert.deepEqual(await q(api.products.list, { slug: other }), []); assert.equal((await q(api.products.list, { slug })).length, 3);
+  const scrape = heard.find((h) => h.path === '/v2/scrape'); assert.equal(scrape.auth, 'Bearer ' + KEYS.FIRECRAWL_API_KEY);
+
+  // ---------- Ask ----------
+  const ask = async (request, says, more) => { hedraSays = says; const r = await m(api.asks.start, { slug, roomId, request, visitor: ann, ...more }); assert(r.ok, JSON.stringify(r)); return until('the answer', async () => { const a = await q(api.asks.get, { slug, askId: r.askId }); return a.status !== 'thinking' && { ...a, id: r.askId }; }, 30000); };
+  let seat = sofa.id; const swap = (p, why = 'Leaves more floor.') => ({ reply: 'A smaller sofa.', changes: [{ do: 'swap', id: seat, sku: p.product?.sku ?? p, why }], cannot: [] });
+  const nice = await ask('Swap the sofa for the one I linked', () => swap(small), { selected: sofa.id }); assert.equal(nice.status, 'ready'); assert.equal(nice.answer.status, 'done'); assert.deepEqual([nice.answer.changes[0].sku, nice.answer.changes[0].to.w, nice.answer.changes[0].price], [small.product.sku, 1.575, 649 - (sofa.price || 0)]);
+  { const now = (await q(api.houses.get, { slug })).house.floors.flatMap((f) => f.rooms).find((r) => r.id === roomId), v = (await q(api.houses.get, { slug })).versions[roomId], page = C.takeAnswer(now, nice.answer, [...catalog, small.product], ''); assert(page, 'the page takes this answer'); assert((await save(page.room.items, v)).ok, 'and the room with the linked sofa can be saved'); seat = nice.answer.changes[0].to.id; }
+  await no(m(api.products.setSize, { ...size, productId: small.id }), 'bad', /stands in a room/);
+  const sent = heard.filter((h) => h.path === '/chat/completions').at(-1); assert.equal(sent.auth, 'Bearer ' + KEYS.HEDRA_API_KEY); assert.equal(sent.body.model, 'glm-5.3'); assert(sent.body.messages[1].content.includes(small.product.sku) && sent.body.messages[1].content.includes(sofa.id));
+  const euro = await ask('Use the mystery sofa', () => swap({ product: { sku: 'link-' + noDepth.id } })); assert.equal(euro.answer.changes[0].to.price, 0); assert.equal(euro.answer.total.change, -649, 'a price in euros is in no sum');
+  await ask('Something under $500', () => ({ reply: 'No.', changes: [], cannot: [] })); assert(!heard.at(-1).body.messages[1].content.includes('link-' + noDepth.id), 'nor can it be held to a limit, so it is not offered');
+  let tries = 0; const huge = await ask('Use the big one', () => { tries++; return swap(large); }); assert.equal(huge.answer.status, 'none'); assert.equal(tries, 3, 'told why, and asked again'); const junk = await ask('Anything', () => 'I would rather chat'); assert.equal(junk.status, 'failed');
+  const broken = await ask('Anything', () => ({ status: 503 })); assert.equal(broken.status, 'failed'); assert.match(broken.message, /busy/); await no(m(api.asks.start, { slug, roomId, request: ' ', visitor: ann }), 'bad'); await no(m(api.asks.start, { slug, roomId, request: 'x'.repeat(601), visitor: ann }), 'bad'); assert.equal((await q(api.asks.get, { slug: other, askId: nice.id })).status, 'failed', 'another house can’t read it');
+  say('Ask: a linked sofa placed, one that doesn’t fit refused, nonsense and a busy partner told plainly');
+
+  // ---------- speaking ----------
+  const voice = await client.action(api.voice.token, { slug, visitor: ann }); assert.equal(voice.token, 'short-lived-token'); assert.match(voice.url, /^wss:\/\/streaming\.assemblyai\.com\/v3\/ws\?/); const minted = heard.at(-1); assert.equal(minted.auth, KEYS.ASSEMBLYAI_API_KEY); assert(minted.body.expires_in_seconds <= 60); await no(client.action(api.voice.token, { slug: 'none', visitor: ann }), 'missing');
+  tokenMode = 'hang'; const t = Date.now(), slow = no(client.action(api.voice.token, { slug, visitor: ann }), 'failed').then(() => { const s = (Date.now() - t) / 1000; assert(s > 9 && s < 14, `gave up after ${s} s`); });
+
+  // ---------- limits, the site, people who leave ----------
+  let turns = 0, end; for (; turns < 30; turns++) { end = await readLink('/more-' + turns); if (!end.ok) break; } assert.equal(end.kind, 'busy'); assert.equal(turns, 6, 'twelve new links an hour for one house, six used above'); assert((await m(api.products.read, { slug: other, url: link('/other'), visitor: ben })).ok, 'another house still can');
+  const health = await fetch(at.CONVEX_SITE_URL + '/api/health'); assert.equal(health.status, 200); assert.equal((await health.json()).claude, false); const lost = await fetch(at.CONVEX_SITE_URL + '/api/nothing'), root = await fetch(at.CONVEX_SITE_URL + '/'); assert.equal(lost.status, 404); assert.notEqual(root.status, 500); say(`the limit holds; /api/health answers beside static hosting, which has no files yet (${root.status})`);
+  await slow; await until('Ann to be taken off the list', async () => { await m(api.presence.beat, { slug, visitor: ben }); const l = await q(api.presence.list, { slug }); return l.length === 1 && l[0].visitor === b1.visitor; }, 75000); assert(Date.now() - beaten > 29000); say('someone who left is off the list, someone who stayed is on it');
+
+  const everything = log + JSON.stringify([got, seen, people, small, down, nice, broken, voice, await q(api.houses.get, { slug })]); for (const s of [...Object.values(KEYS), ann, ben, 'LEAK-ME']) assert(!everything.includes(s), 'leaked: ' + s);
+  assert(!/Uncaught|Server Error/.test(log), log.slice(-3000)); say('no key, secret id or outside error text in any answer or in the log');
+}
+let failed = false; process.on('SIGINT', () => stop().then(() => process.exit(1)));
+try { await main(); console.log('convex: all good, against stand-ins for the three partners'); } catch (e) { failed = true; console.error(e); console.error(log.slice(-2500)); } finally { await stop(); }
+process.exit(failed ? 1 : 0);

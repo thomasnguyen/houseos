@@ -3,9 +3,12 @@
   "private": true,
   "scripts": {
     "start": "node --env-file-if-exists=.env.local server.js",
-    "test": "node test/core.test.js && node test/models.test.mjs && node test/ask.test.js && node test/landing.test.mjs",
+    "test": "node test/core.test.js && node test/models.test.mjs && node test/ask.test.js && node test/landing.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/sizes.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/page.test.mjs",
     "shots": "node tools/shoot.mjs --out /tmp/house-shots",
-    "models": "node tools/make-models.mjs"
+    "models": "node tools/make-models.mjs",
+    "test:convex": "tsc -p convex/tsconfig.json && node tools/play-convex.mjs",
+    "convex": "CONVEX_AGENT_MODE=anonymous convex dev",
+    "vendor": "node tools/vendor.mjs"
   },
   "dependencies": {
     "@convex-dev/rate-limiter": "^0.5.0",
@@ -16,6 +19,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "esbuild": "0.27.0",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2"
   }

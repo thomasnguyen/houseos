@@ -148,5 +148,13 @@
   {"name": "landing-arrive", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}, {"click": ".say .go", "wait": 100}, {"waitFor": "body.ready canvas[data-settled='1']", "wait": 700}]},
   {"name": "landing-film", "path": "/landing.html?t=0", "sizes": ["1440x900", "390x844"], "film": 15.4, "play": [{"click": "#pp", "wait": 0}]},
   {"name": "landing-track", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}], "film": 12, "play": [{"eval": "(async () => { const go = (a, b, ms) => new Promise((ok) => { const t0 = performance.now(), f = (n) => { const u = Math.min(1, (n - t0) / ms); __scrub.at(a + (b - a) * u); u < 1 ? requestAnimationFrame(f) : ok() }; requestAnimationFrame(f) }); await go(0, 1, 8000); await go(1, 0, 3000) })()", "wait": 0}]},
-  {"name": "landing-leave", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}], "film": 2.4, "play": [{"click": ".say .go", "wait": 0}]}
+  {"name": "landing-leave", "path": "/landing.html?end", "sizes": ["1440x900", "390x844"], "steps": [{"waitFor": "canvas[data-settled='1']"}], "film": 2.4, "play": [{"click": ".say .go", "wait": 0}]},
+  {"name": "link-ready", "path": "/", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}]},
+  {"name": "link-fits", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "fits"}]},
+  {"name": "link-no", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "huge"}]},
+  {"name": "link-door", "path": "/?focus=room:Kitchen", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "table"}]},
+  {"name": "link-size", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "bare"}]},
+  {"name": "link-failed", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#paste"}, {"waitFor": "canvas[data-settled='1']"}, {"paste": "nope"}]},
+  {"name": "share", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {}, "steps": [{"waitFor": "#share"}, {"click": "#share", "wait": 900}]},
+  {"name": "speak", "path": "/?focus=room:Living%20room", "sizes": ["1440x900", "768x1024", "390x844"], "live": {"status": {"hedra": true, "assemblyai": true}}, "steps": [{"waitFor": "#share"}, {"click": "#orb", "wait": 700}]}
 ]

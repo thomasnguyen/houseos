@@ -1,0 +1,29 @@
+// The shared house and the shop's link, without a browser: merging two people's changes, trying a piece from outside the catalog, what counts as a
+// link, three numbers pasted at once, and what an error report may say. core.test.js runs this, so it is part of npm test.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+const C = createRequire(import.meta.url)('../web/core.js'), read = (f) => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8'), json = (f) => JSON.parse(read(f))
+Object.assign(globalThis, { window: { Core: C }, document: { querySelector: () => null }, matchMedia: () => ({ matches: false }), innerWidth: 1440 }); const mod = (f) => import('data:text/javascript,' + encodeURIComponent(read(f).replace(/^import .*$/gm, ''))) // web/ is served as modules and has no package.json saying so
+const { address, three, price } = await mod('link.js'), { hush, scrub, clean } = await mod('errors.js')
+
+const catalog = C.loadCatalog(json('catalog.json')), house = C.furnish(C.load(json('sample-scan.json')), json('showroom.json'), catalog), room = C.roomsOf(house).find((r) => r.name === 'Living room'), base = C.holds(room), is = (h, t) => h.items.find((i) => i.type === t), edit = (f) => { const h = C.clone(base); f(h); return h }
+// two people, one room
+const mine = edit((h) => { is(h, 'armchair').x -= .3 }), theirs = edit((h) => { is(h, 'sofa').locked = true; h.items = h.items.filter((i) => i.type !== 'plant') }), both = C.merge(base, mine, theirs)
+assert.deepEqual(both.clashes, []); assert.equal(is(both.room, 'armchair').x, is(mine, 'armchair').x); assert.equal(is(both.room, 'sofa').locked, true); assert.equal(is(both.room, 'plant'), undefined, 'what they took away stays away')
+assert(C.sameRoom(C.merge(base, base, theirs).room, theirs)); assert(C.sameRoom(C.merge(base, mine, base).room, mine)); assert(C.sameRoom(C.merge(base, mine, mine).room, mine))
+const other = edit((h) => { is(h, 'armchair').x -= .1 }), clash = C.merge(base, mine, other); assert.equal(clash.clashes.length, 1); assert.equal(is(clash.room, 'armchair').x, is(other, 'armchair').x, 'theirs wins'); assert.equal(is(C.merge(base, mine, other, 'mine').room, 'armchair').x, is(mine, 'armchair').x)
+assert(!C.sameRoom(base, mine) && C.sameRoom(base, C.clone(base))); { const again = C.openHouse(JSON.parse(JSON.stringify(house))); for (const [k, r] of C.roomsOf(again).entries()) assert(C.sameRoom(r, C.roomsOf(house)[k]), r.name + ' comes back as it was saved') }
+// a piece from a shop
+const thing = (type, w, d, h = .8) => C.asItem({ sku: 'link-1', name: 'From a shop', type, w, d, h, price: 1, color: '#aaaaaa' }), sofa = is(room, 'sofa').id, yes = C.tryHere(room, sofa, thing('sofa', 2.28, .95)), no = C.tryHere(room, sofa, thing('sofa', 3.4, 1.6)); assert(yes.fits); assert.deepEqual(C.check({ ...room, ...yes.room }, { baseline: room }), []); assert.equal(no.fits, false); assert.equal(no.why.kind, 'overlap'); assert(C.sameRoom(base, room), 'trying changes nothing')
+const kitchen = C.roomsOf(house).find((r) => r.name === 'Kitchen'), long = C.tryHere(kitchen, is(kitchen, 'dining table').id, thing('dining table', 3, 1, .75)); assert.equal(long.why.kind, 'door'); assert.equal(C.doorIn(kitchen, long.at).length, 4, 'the doorway to show'); const spot = C.placeNew(kitchen, thing('sofa', 1.6, .8)); if (spot) assert.deepEqual(C.check({ ...kitchen, ...spot.room }, { baseline: kitchen }), []); assert.equal(C.placeNew(kitchen, thing('sofa', 6, 3)), null)
+
+// links
+for (const [t, u] of [['https://shop.com/a?b=1', 'https://shop.com/a?b=1'], ['shop.com/a', 'https://shop.com/a'], ['http://shop.com/a', 'https://shop.com/a'], ['Look: https://shop.com/sofa nice', 'https://shop.com/sofa']]) assert.equal(address(t), u); for (const t of ['', 'sofa', 'a nice sofa', 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'https://me:pw@shop.com/', 'https://localhost/x', 'https://127.0.0.1/x', 'ftp://shop.com/x', 'https://shop.com/' + 'x'.repeat(2100)]) assert.equal(address(t), null, t)
+// sizes
+const cm = { v: [228, 95, 83], unit: 'cm' }; for (const t of ['228 x 95 x 83 cm', 'H 83 cm, W 228 cm, D 95 cm', '2280 × 950 × 830 mm']) assert.deepEqual(three(t), cm, t); assert.deepEqual(three('62"W x 33"D x 32"H'), { v: [62, 33, 32], unit: 'in' }); assert.equal(three('228x95x83').unit, null); for (const t of ['228', '1 2', '1 2 3 4', 'x', '0 x 1 x 2', 'W 200, 90, 80']) assert.equal(three(t), null, t)
+assert.equal(price({ price: 799, currency: 'USD' }), '$799'); assert.match(price({ price: 4995, currency: 'SEK' }), /SEK.4,995/); assert.equal(price({ price: null }), '')
+// error reports
+const slug = 'mzrHVLKjhwFAXGvckh-lv-07'; hush(slug, 'a den for Petunia', 'https://shop.com/sofa'); const dirty = `at https://x.y/?house=${slug} a den for Petunia “Big sofa for us” me@home.com https://shop.com/sofa ${slug}`, said = scrub(dirty); for (const s of [slug, 'Petunia', 'shop.com', 'x.y', 'Big sofa', 'me@home']) assert(!said.includes(s), said)
+const e = clean({ event_id: '1', request: { url: 'https://x.y/?house=' + slug }, user: { id: 'me' }, breadcrumbs: [{ message: dirty }], extra: { dirty }, contexts: { dirty }, exception: { values: [{ type: 'TypeError', value: dirty, stacktrace: { frames: [{ filename: `https://x.y/home.js?house=${slug}`, function: 'draw', lineno: 3, vars: { slug } }] } }] } }); assert.deepEqual(Object.keys(e).sort(), ['environment', 'event_id', 'exception', 'level', 'platform', 'tags', 'timestamp']); assert(!JSON.stringify(e).includes(slug)); assert.equal(e.exception.values[0].stacktrace.frames[0].filename, 'app:///home.js'); assert.equal(clean({ type: 'transaction' }), null)
+console.log('live: two people merged, shop pieces tried, links and sizes read, error reports hold nothing private')

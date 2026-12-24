@@ -1,0 +1,46 @@
+// Stands in for Convex in played tools: one house server in this process, shared by every page it is given to, that follows the contract in
+// docs/build-break.md and lets core.js decide. No request leaves this computer. What is shown from here is not a live result: the shops,
+// the speech and the AI's answer are made up or saved. tools/play-share.mjs --real plays the same flow against a real local Convex.
+import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
+import { savedAnswer } from './ask-stub.mjs'
+const need = createRequire(import.meta.url), C = need('../web/core.js'), Ask = need('../ask.js'), catalog = C.loadCatalog(JSON.parse(readFileSync(new URL('../web/catalog.json', import.meta.url), 'utf8'))), wait = (ms) => new Promise((r) => setTimeout(r, ms)), id = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+const PAGE = `class ConvexClient { constructor() { window.__subs = new Map(); window.__push = (n, v) => window.__subs.get(n)?.(v); this.n = 0; window.__convex = this; this.state = []; window.__fake('hello', '', {}, 0); }
+  subscribeToConnectionState(f) { this.state.push(f); return () => {}; } online(on) { this.cut = !on; for (const f of this.state) f({ isWebSocketConnected: on }); if (on) for (const f of (this.held || []).splice(0)) f(); }
+  onUpdate(name, args, cb, no) { const n = ++this.n; window.__subs.set(n, cb); window.__fake('sub', String(name), args, n).catch((e) => no?.(e)); const stop = () => { if (!window.__subs.has(n)) throw new Error('stopped twice'); window.__subs.delete(n); window.__fake('unsub', '', {}, n).catch(() => {}); }; stop.unsubscribe = stop; return stop; }
+  async mutation(name, args) { if (this.cut) await new Promise((ok) => (this.held ??= []).push(ok)); return window.__fake('call', String(name), JSON.parse(JSON.stringify(args)), 0); } action(n, a) { return this.mutation(n, a); } query(n, a) { return this.mutation(n, a); } async close() {} }
+const anyApi = new Proxy({}, { get: (_, a) => new Proxy({}, { get: (_, b) => a + '.' + String(b) }) }); window.__sentry = { sent: [] };
+const init = (o) => { window.__sentry.options = o; }, captureException = (e) => { const o = window.__sentry.options, ev = o?.beforeSend?.({ event_id: 'x', exception: { values: [{ type: e.name, value: e.message, stacktrace: { frames: [{ filename: location.href, function: 'f', lineno: 1 }] } }] }, request: { url: location.href }, breadcrumbs: [{ message: location.href }] }); if (ev) window.__sentry.sent.push(ev); };
+export { ConvexClient, anyApi, init, captureException };`
+
+export const SHOP = { // what the made-up shop's pages say
+  fits: { name: 'Three-seat sofa, dark green', type: 'sofa', price: 799, currency: 'USD', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
+  huge: { name: 'Grand corner sofa, grey', type: 'sofa', price: 2499, currency: 'USD', w: 3.4, d: 1.6, h: .85, color: '#7f868c', shop: 'shop.example' },
+  bare: { name: 'Sofa with no size <b>on</b> its page', type: 'sofa', price: null, currency: 'USD', w: null, d: null, h: null, color: '#b0603a', shop: 'shop.example' },
+  crowns: { name: 'Soffa, blå', type: 'sofa', price: 4995, currency: 'SEK', w: 1.8, d: .88, h: .8, color: '#5f7ea3', shop: 'butik.example' },
+  table: { name: 'Long oak table for ten', type: 'dining table', price: 1290, currency: 'USD', w: 3, d: 1, h: .75, color: '#b98a5a', shop: 'shop.example' },
+  desk: { name: 'Oak desk', type: 'desk', price: 340, currency: 'USD', w: 1.3, d: .65, h: .74, color: '#c79a68', shop: 'shop.example' },
+}
+// answer: the name of a saved conversation, or a function of the room that gives the model's reply
+export function fakeConvex({ status = {}, slow = 500, answer = 'Movie nights under $1,500', voice } = {}) {
+  const houses = new Map(), pages = new Set(), log = [], on = { firecrawl: true, hedra: false, assemblyai: false, sentryDsn: null, ...status }, no = (kind, message) => ({ ok: false, kind, message }); let products = 0
+  const people = [['Maple', '#e07a5f'], ['Juniper', '#6fb98f'], ['Indigo', '#7b7fe0']], room = (h, r) => C.roomsOf(h.house).find((o) => o.id === r), item = (p) => C.asItem({ ...p, price: p.currency === 'USD' ? p.price || 0 : 0 })
+  const does = {
+    'status.get': () => on, 'houses.create': ({ house }) => { const slug = id(), h = C.normaliseHouse(house); C.roomsOf(h).forEach((r) => { const was = C.roomsOf(house).find((o) => o.id === r.id); r.fittings = was.fittings; r.items = was.items }); houses.set(slug, { house: C.clone(h), versions: Object.fromEntries(C.roomsOf(h).map((r) => [r.id, 1])), people: new Map(), products: new Map(), asks: new Map() }); return { ok: true, slug } },
+    'houses.get': ({ slug }) => { const h = houses.get(slug); return h ? { name: h.house.name, house: h.house, versions: h.versions } : null },
+    'rooms.save': ({ slug, roomId, items, fittings, wall, floor, baseVersion }) => { const h = houses.get(slug), r = room(h, roomId); if (baseVersion !== h.versions[roomId]) return no('stale', 'Someone else just changed this room.'); const next = { ...r, items, fittings, wall: wall ?? r.wall, floor: floor ?? r.floor }, bad = C.check(next, { baseline: r })[0]; if (bad) return no('fit', bad.text + '.'); for (const i of items) if (/^link-/.test(i.sku || '') && !h.products.has(i.sku.slice(5))) return no('bad', 'Unknown piece.'); Object.assign(r, C.clone({ items, fittings, wall: next.wall, floor: next.floor })); return { ok: true, version: ++h.versions[roomId] } },
+    'presence.beat': ({ slug, visitor, roomId, pieceId }) => { const h = houses.get(slug), p = h.people.get(visitor) || { visitor: id().slice(0, 12), name: people[h.people.size % 3][0], colour: people[h.people.size % 3][1] }; h.people.set(visitor, { ...p, roomId: roomId || null, pieceId: pieceId || null }); return { ok: true, visitor: p.visitor } },
+    'presence.list': ({ slug }) => [...(houses.get(slug)?.people.values() || [])],
+    'products.read': ({ slug, url, type }) => { const h = houses.get(slug), n = String(++products), what = SHOP[url.split('/').pop()]; h.products.set(n, { status: 'reading' }); setTimeout(() => { h.products.set(n, !what ? { status: 'failed', message: 'That shop doesn’t let its pages be read. Type the size instead.' } : { status: what.w ? 'ready' : 'needs_size', product: { ...what, ...(type ? { type } : {}), url, shop: new URL(url).hostname.replace(/^www\./, ''), sku: 'link-' + n, sizeFrom: 'page' } }); push() }, slow); return { ok: true, productId: n } },
+    'products.get': ({ slug, productId }) => houses.get(slug).products.get(productId) || null, 'products.list': ({ slug }) => [...houses.get(slug).products.values()].filter((p) => p.status === 'ready').map((p) => p.product),
+    'products.setSize': ({ slug, productId, type, w, d, h }) => { const l = houses.get(slug).products, p = l.get(productId); l.set(productId, { status: 'ready', product: { name: 'Sofa from a link', price: null, currency: 'USD', color: '#b9aea4', url: 'https://shop.example/x', shop: 'shop.example', sku: 'link-' + productId, ...p.product, type, w, d, h, sizeFrom: 'you' } }); return { ok: true } },
+    'products.fit': ({ slug, productId, roomId, pieceId }) => { const h = houses.get(slug), r = room(h, roomId), v = C.tryHere(r, pieceId, item(h.products.get(productId).product)); return { fits: v.fits, reason: v.why ? C.reason([], r, v.why, v.at) : null } },
+    'asks.start': ({ slug, roomId, request, selected }) => { const h = houses.get(slug), n = id(), { fittings, ...r } = C.clone(room(h, roomId)); h.asks.set(n, { status: 'thinking' }); (typeof answer === 'function' ? Ask.ask({ room: r, request, selected, catalog, send: async () => JSON.stringify(answer(r)) }).then((a) => ({ ...a, seconds: 1 })) : savedAnswer({ room: r, request, selected }, answer)).then(async (a) => { await wait(slow); h.asks.set(n, { status: 'ready', answer: a }); push() }, () => { h.asks.set(n, { status: 'failed', message: 'The AI had a problem. Try again.' }); push() }); return { ok: true, askId: n } },
+    'asks.get': ({ slug, askId }) => houses.get(slug).asks.get(askId), 'voice.token': () => voice || no('off', 'Speaking is off on this server.'),
+  }
+  function push() { for (const p of pages) for (const [n, s] of p.subs) { let v; try { v = does[s.name](s.args) } catch { continue } const j = JSON.stringify(v); if (j === s.last) continue; s.last = j; p.page.evaluate(([n, v]) => window.__push?.(n, v), [n, v]).catch(() => {}) } }
+  return { houses, log, on, push, room: (slug, name) => C.roomsOf(houses.get(slug).house).find((r) => r.name === name), does,
+    async give(page) { const me = { page, subs: new Map() }; pages.add(me); page.on('close', () => pages.delete(me));
+      await page.exposeFunction('__fake', async (kind, name, args, n) => { if (kind === 'hello') return void me.subs.clear(); if (kind === 'sub') { me.subs.set(n, { name, args }); setTimeout(push, 5); return } if (kind === 'unsub') return void me.subs.delete(n); log.push({ name, args }); const v = await does[name](args); setTimeout(push, 5); return v })
+      await page.route('**/live.json', (r) => r.fulfill({ json: { convexUrl: 'http://127.0.0.1:9' } })); await page.route('**/vendor/live.js', (r) => r.fulfill({ contentType: 'text/javascript', body: PAGE })) } }
+}

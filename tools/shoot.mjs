@@ -8,6 +8,7 @@
 // lets go; {carry: [..., "hold"]} keeps it in the hand.
 // "ask": a request to the lamp is answered in the browser's place by tools/ask-stub.mjs: {"name": a saved conversation}, {"error": [status, code, words]}, {"offline": true}, "ms": wait first,
 // "ai": false for a server without AI. {send: words} opens the lamp, types and sends; {answered: true} waits until the answer is in and the house stands still.
+// "live": a house that can be shared and links that can be read, played by tools/convex-stub.mjs: {} or {"status": {...}}. {paste: which of its pages} asks about a link and waits for the answer.
 // "touch": the page is held in a hand. "blocked": the browser keeps nothing (no localStorage).
 // "no3d": a browser that cannot draw the house. "nojs": one that runs no scripts.
 // "block": a pattern of addresses that fail to load, for pictures of what happens then.
@@ -20,6 +21,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { stub } from './ask-stub.mjs'
+import { fakeConvex } from './convex-stub.mjs'
 import { evenly, film } from './film.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -28,7 +30,7 @@ const out = resolve(arg('out') ?? '/tmp/house-shots'), only = arg('only')?.split
 mkdirSync(out, { recursive: true })
 const port = await new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) })
 // AI is off here, so pictures never cost money or wait on a network. --ai turns it on for a film of a real request.
-const srv = spawn('node', ['--env-file-if-exists=.env.local', 'server.js'], { cwd: ROOT, env: { ...process.env, PORT: port, ...(process.argv.includes('--ai') ? {} : { AI: 'off' }) }, stdio: 'ignore' })
+const srv = spawn('node', ['--env-file-if-exists=.env.local', 'server.js'], { cwd: ROOT, env: { ...process.env, PORT: port, CONVEX_URL: '', ...(process.argv.includes('--ai') ? {} : { AI: 'off' }) }, stdio: 'ignore' })
 const base = `http://localhost:${port}`, bad = [], t0 = Date.now(), min = () => ((Date.now() - t0) / 6e4).toFixed(1), busy = new Set()
 let browser, left = 0
 // Stopped from outside: the factory gives this check so many minutes, then sends SIGTERM. Left to itself Playwright answers that by closing Chrome, and every shot after it fails with "browser has been closed", as if a page had killed it.
@@ -45,6 +47,7 @@ try {
     const [width, height] = s.size.split('x').map(Number)
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1, ...(s.nojs ? { javaScriptEnabled: false } : {}), ...(s.touch && width < 1024 ? { hasTouch: true } : {}) })
     if (s.ask) await stub(page, () => s.ask, { ai: s.ask.ai !== false })
+    if (s.live) await fakeConvex({ slow: 300, ...s.live }).give(page)
     if (s.blocked) await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError') } }))
     page.on('pageerror', (e) => bad.push(`${s.name}: ${e.message}`))
     if (s.reduced) await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -66,6 +69,7 @@ try {
         if (t.drag) { const [a, b, c, d, ms = 190] = t.drag, k = Math.round(ms / 16), t0 = Date.now(); await page.mouse.move(a, b); await page.mouse.down(); for (let j = 1; j <= k; j++) { await page.mouse.move(a + (c - a) * j / k, b + (d - b) * j / k); await page.waitForTimeout(Math.max(0, t0 + ms * j / k - Date.now())) } await page.mouse.up() }
         if (t.send) { if (!await page.locator('#say').isVisible()) await page.locator('#orb').click(); await page.locator('#say').fill(t.send); await page.waitForTimeout(150); await page.locator('#go').click() }
         if (t.answered) { await page.waitForFunction(() => { const on = (e) => !!e && e.checkVisibility({ visibilityProperty: true }); return document.querySelector('#lampline.fail') || on(document.querySelector('.lways')) || (on(document.querySelector('#anscard')) && /^(Changed|Nothing)/.test(document.querySelector('#ans-title').textContent)) }, null, { timeout: 60000 }); await page.waitForTimeout(400); await page.locator("canvas[data-settled='1']").waitFor({ timeout: 30000 }) }
+        if (t.paste) { await page.locator('#url').fill('https://www.nice-sofas.example.com/p/' + t.paste); await page.locator('.go-fit').click(); await page.waitForFunction(() => { const c = document.querySelector('#linkcard'); return c.checkVisibility() && !/^Reading/.test(c.innerText.trim()) }, null, { timeout: 20000 }); await page.waitForTimeout(400); await page.locator("canvas[data-settled='1']").waitFor({ timeout: 30000 }) }
         if (t.waitFor) await page.locator(t.waitFor).first().waitFor({ timeout: 90000 })
         if (t.eval) await page.evaluate(t.eval)
         if (t.shot) await page.screenshot({ path: join(out, `${s.name}-${t.shot}.png`) })
