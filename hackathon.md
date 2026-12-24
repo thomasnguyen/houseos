@@ -4,7 +4,7 @@
 - **Event:** Build Break
 - **What it does:** Paste a sofa link. See if it fits your house. HouseOS reads the size on a shop's page, stands the piece in a 3D house at that size, and says whether it fits or what is in the way. Everyone on its link sees changes live.
 - **Live app:** https://determined-okapi-225.convex.site/?showroom
-- **Repo:** none
+- **Repo:** https://github.com/thomasnguyen/houseos
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://determined-okapi-225.convex.cloud
 - **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
@@ -107,7 +107,7 @@ tried.
 Moved here from the private repository it was built in. Commits and dates are
 real. Private notes and reference pictures were left out of every commit, vague
 messages were rewritten, and the two largest commits were split by subject:
-those parts share one time and say so. Old versions were started again and
+those parts share one time and say so. Old versions were rerun and
 photographed (`docs/progress.md`).
 
 ### 2026-12-24 - 2583fc5
