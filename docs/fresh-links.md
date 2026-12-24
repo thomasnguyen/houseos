@@ -1,4 +1,29 @@
-# Fresh shop-link test, not yet run
+# Fresh shop-link test
+
+## Result, 24 December 2026
+
+Run once, live through Firecrawl, on a local Convex with the code of commit `1659fb9`. Eight links chosen beforehand, eight page reads, 67 on the project's ledger in all. The full answers are in `test/links/fresh-results/fresh-1.json`.
+
+**By our rule: 5 right, 1 wrong, 1 failed, 1 answered but unchecked.** An agent checked the pages, not a person.
+
+| Link | Shop | By our rule | Size | Price |
+|---|---|---|---|---|
+| `fresh-ikea-sofa` | IKEA | right | right | right, $499 |
+| `fresh-article-coffee` | Article | right | right | right, $899 |
+| `fresh-wayfair-desk` | Wayfair | right | right | right, $156.99 |
+| `fresh-pottery-table` | Pottery Barn | right | right | right, $1,699 |
+| `fresh-burrow-chair` | Burrow | right | right | not read; the page says $839 |
+| `fresh-westelm-chair` | West Elm | **wrong** | right, of one chair | **wrong**: $1,998 buys a set of two, and the app showed it as one chair's price |
+| `fresh-target-bed` | Target | failed | none | none: the page no longer exists, and the app refused it instead of inventing a piece |
+| `fresh-cb2-sofa` | CB2 | unchecked | not checked | not checked: the app read it, but the shop blocked our own check |
+
+- **Sizes:** right on all 6 pages we could check independently. **Prices:** of those 6, 4 right, 1 not read, 1 wrong.
+- **The tool's own output says "6 read right".** It compares numbers and can't tell a set from one chair. Before the run we had written down that this answer counts as a fault (below), so it does. Don't quote the tool's line alone.
+- This is a small set, separate from the older one, where 5 of 8 were right (`docs/links.md`). The two don't add up to one figure.
+
+What follows was written before the run.
+
+## The plan
 
 Selected 24 December 2026 before asking the app or Firecrawl to read these links. `test/links/fresh.json` SHA-256: `bde061dd28d4892043a5cc324f22ba9dcd9737f37467cb165a6f1a1e3cfd8b53`. The original development and held-out lists and their results remain separate.
 

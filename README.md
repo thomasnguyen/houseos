@@ -17,7 +17,7 @@ Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://ww
 On 24 December 2026:
 
 - **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house. It has not been tried on a real phone.
-- **Firecrawl has read real shop pages.** On 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. [The test, and its limits](#the-test-of-real-links).
+- **Firecrawl has read real shop pages.** On 23 December, of 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. On 24 December, of 8 new ones: 5 right, 1 wrong, 1 failed, 1 unchecked. [The tests, and their limits](#the-test-of-real-links).
 - **AssemblyAI has turned one computer-spoken test phrase into words.** On 24 December 2026, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed.
 - **Sentry has accepted one error report.**
 - **Ask answers with a real AI on the live site:** gpt-oss-120b on Cloudflare Workers AI. Of 11 requests on 24 December, 9 changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers. [What happened](docs/live-runs.md#ask-on-the-live-site).
@@ -72,7 +72,9 @@ Twenty product links from eight shops were chosen before the app had read one: 1
 - **The script alone can't see that mistake.** Its own line has no "wrong" in it, because it had no truth for that page. Don't quote that line without this table.
 - **Readings used to vary.** Of three fresh readings made for the film, one was right and two asked for the size: a language model chose the lines, and chose differently each time. Now plain code finds them. Eight fresh readings since, of the app's three example links, were all right. That is a check of the repair, not a new score.
 
-Every link, the rules and the full tables: [docs/links.md](docs/links.md).
+**Eight new links, 24 December 2026.** Also chosen beforehand, with sofas, tables, a desk, chairs and a bed. The sizes were right on all 6 pages we could check independently. Of their prices, 4 were right, 1 was not read and 1 was wrong: $1,998 at West Elm buys a set of two chairs, and the app showed it as the price of one. By our rule that is 5 right, 1 wrong, 1 failed (Target's page no longer exists, and the app said it couldn't read it) and 1 unchecked (CB2 blocked our check). An agent checked them, not a person.
+
+Every link, the rules and the full tables: [docs/links.md](docs/links.md) and [docs/fresh-links.md](docs/fresh-links.md).
 
 ## What is faked
 
@@ -87,7 +89,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - It checks whether a piece fits where it stands. It doesn't know if it gets through the front door or up the stairs.
 - It treats every piece as a plain box. An L-shaped sofa takes up the whole rectangle.
 - A shop can change its page, or write a size in a way our code doesn't know. Then you type the size. An answer is kept for a day; the three example links keep a reading of 23 December 2026 until 15 January 2027, and the card gives that date.
-- A shop can refuse to be read. None of our 20 links was refused through Firecrawl that day.
+- A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. Anyone with a house's link can change the house.
 - Not yet tried: this version on a real phone.
