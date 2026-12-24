@@ -10,7 +10,7 @@ Shops tell you a sofa is 228 cm wide. They can't tell you it blocks your kitchen
 
 **Live app:** [determined-okapi-225.convex.site](https://determined-okapi-225.convex.site/?showroom) · [The film, 59 seconds, no sound needed](docs/demo.mp4) · [Build log](hackathon.md) · [How it changed, in pictures](docs/progress.md) · [What is faked](docs/FAKED.md) · [The link test](docs/links.md)
 
-Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://www.convex.dev), [Firecrawl](https://firecrawl.dev), [AssemblyAI](https://www.assemblyai.com), [Sentry](https://sentry.io) and [Hedra](https://www.hedra.com).
+Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://www.convex.dev), [Firecrawl](https://firecrawl.dev), [AssemblyAI](https://www.assemblyai.com) and [Sentry](https://sentry.io).
 
 ## Where it stands
 
@@ -20,7 +20,7 @@ On 24 December 2026:
 - **Firecrawl has read real shop pages.** On 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. [The test, and its limits](#the-test-of-real-links).
 - **AssemblyAI has turned one spoken test phrase into words.** A Mac's voice said it, not a person at a microphone.
 - **Sentry has accepted one error report.**
-- **Hedra is wired, not yet run against the live service.** We have no key, so no answer from Ask has come from Hedra.
+- **Ask answers with a real AI on the live site:** gpt-oss-120b on Cloudflare Workers AI. Of 11 requests on 24 December, 9 changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers. [What happened](docs/live-runs.md#ask-on-the-live-site).
 
 ## One minute with it
 
@@ -28,7 +28,7 @@ On 24 December 2026:
 2. **Paste a link** to a sofa, a table or a bed from a shop. The app looks for its name, price and size. Three examples from real shops are under the box: two that fit and one that doesn't.
 3. **Get an answer.** "Fits", and the piece stands in the room. Or "Doesn't fit", with the reason: "The paper shade floor lamp is in the way." If there is another spot for it in the room, one press tries it there.
 4. **Share the house.** One button copies a link. Whoever opens it is in the same house, and a move in one window shows in the other.
-5. **Ask for a change:** "Swap the sofa for a smaller one." With no Hedra key, a simple built-in planner answers instead of an AI.
+5. **Ask for a change:** "Swap the sofa for a smaller one." Most answers take 4 to 25 seconds; the slowest of 11 took 58. With no AI set up, a simple built-in planner answers.
 
 If the page doesn't give a size we can trust, the app asks you for it. You can also type a size without any link.
 
@@ -42,7 +42,6 @@ Your own house works too. Open a scan file from "Your own scan". The house build
 | Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
 | AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one phrase: "Make the walls green." | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
 | Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house link, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is now switched off, and no report has been sent since | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
-| Hedra | Runs the language model behind Ask | Wired, not yet run against the live service | [hedra.ts](convex/hedra.ts), [ask.js](ask.js) |
 
 Every key is optional. Without one, that feature says it is off and the rest works.
 
@@ -91,7 +90,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl that day.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. Anyone with a house's link can change the house.
-- Not yet tried: Ask through Hedra, a person speaking into a microphone, and this version on a real phone.
+- Not yet tried: a person speaking into a microphone, and this version on a real phone.
 
 ## Run it yourself
 
@@ -103,7 +102,7 @@ You need Node 22.9 or later.
 
 Step 2 is optional. Without it there are no links, sharing or live sync, and the house works as before. On the bare address, a first visit shows the landing page.
 
-**Partner keys** live in Convex, never in this repo or a browser. With step 2 running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `HEDRA_API_KEY`, `ASSEMBLYAI_API_KEY` and `SENTRY_DSN`.
+**Partner keys** live in Convex, never in this repo or a browser. With step 2 running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `ASSEMBLYAI_API_KEY` and `SENTRY_DSN`. Ask uses `AI_PROXY_URL` and `AI_PROXY_TOKEN`: any address that speaks the OpenAI chat format. [model.ts](convex/model.ts) can also use Hedra, if `HEDRA_API_KEY` is set; that has never been run.
 
 **Ask without Convex.** Put `AI_PROXY_URL` and `AI_PROXY_TOKEN`, or `ANTHROPIC_API_KEY`, in `.env.local`, which git ignores. If both are set, the proxy is used; `AI=claude` switches and `AI=off` turns it off. With neither, a simple built-in planner answers. That local server has no login, so keep it on a private network: whoever reaches it can spend your credit.
 
@@ -112,7 +111,7 @@ Step 2 is optional. Without it there are no links, sharing or live sync, and the
 | Command | What it checks |
 | --- | --- |
 | `npm test` | The fit rules, the models, Ask, reading sizes and prices, merging two people's changes, and what an error report may hold |
-| `npm run test:convex` | The whole backend on a local Convex, with stand-ins for Firecrawl, Hedra and AssemblyAI |
+| `npm run test:convex` | The whole backend on a local Convex, with stand-ins for Firecrawl, the AI and AssemblyAI |
 | `node tools/play-share.mjs` | Two browser windows in one house. Add `--real` for a real local Convex; the partners stay stand-ins |
 | `node tools/play-sound.mjs` | Listens to both pages: nothing before a tap, each cue once, muted, hidden and listening are silent |
 | `node tools/links-test.mjs` | The link test on a stand-in, to prove the tool. `--live` runs the real one, which costs money |

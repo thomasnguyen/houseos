@@ -8,10 +8,10 @@
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://determined-okapi-225.convex.cloud
 - **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
-- **Partner stack:** convex, firecrawl, assemblyai, sentry, hedra
+- **Partner stack:** convex, firecrawl, assemblyai, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions, crons, scheduled functions, realtime queries, registered components
 - **Auth:** none
-- **AI models:** glm-5.3 (through Hedra, behind Ask; wired, switched off on the live site until it has a key); assemblyai-stt-3-7-realtime-agent (speech to text); without Convex, the local server's Ask can use @cf/openai/gpt-oss-120b, @cf/meta/llama-4-scout-17b-16e-instruct or claude-opus-5-6
+- **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
 - **Last updated:** 2026-12-24T17:01:09Z
 
@@ -21,7 +21,7 @@
 - **Firecrawl:** reads a shop's page with one scrape call from a scheduled action. Plain code finds the name, price and size in the page's text; what it can't find, the person is asked for (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links use a dated reading kept in `convex/utils/examples.ts`. Live on 2026-12-24: of 8 real shop links chosen beforehand, 5 read right, 2 asked for the size, 1 wrong. An agent checked them, not a person; the fault was fixed afterwards and the set was not run again (`docs/links.md`).
 - **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). Live on 2026-12-24: one phrase, spoken by a computer's voice, came back right (`docs/live-runs.md`). Not yet tried with a person at a microphone.
 - **Sentry:** errors from visitors' browsers, started only when the backend holds `SENTRY_DSN`. Each report is rebuilt from a short list of fields before it leaves (`convex/status.ts`, `web/errors.js`, `tools/vendor.mjs`). Live on 2026-12-24: it accepted one report, without the house's link in it (`docs/live-runs.md`).
-- **Hedra:** the language model behind Ask, called from a scheduled action. It only suggests; `ask.js` and `web/core.js` throw out what doesn't fit and ask again, three tries at most (`convex/hedra.ts`, `convex/asks.ts`, `ask.js`). Wired, not yet run against the live service.
+- **Not a partner, the model behind Ask:** called from a scheduled action. It only suggests; `ask.js` and `web/core.js` throw out what doesn't fit and ask again, three tries at most (`convex/model.ts`, `convex/asks.ts`, `ask.js`). Live on 2026-12-24: 11 requests, all answered (`docs/live-runs.md`). The code can use Hedra instead, but that is switched off and has never run, so Hedra is not in our stack.
 
 ## Log
 
@@ -116,3 +116,11 @@ their dates are the real ones. Private working notes and reference pictures
 were left out of every commit, vague messages were rewritten, and the two
 largest commits were split by subject: those parts share one time and say so.
 Old versions were started again and photographed (`docs/progress.md`).
+
+### 2026-12-24 - 2583fc5
+Ask works on the live site. Hedra asks for $20 up front, so the model is the one
+our local server already used: gpt-oss-120b on Cloudflare Workers AI, with a
+quicker one standing by (`convex/model.ts`, `convex/status.ts`). Of 11 requests on
+the live site, all were answered, in 4 to 58 seconds; an agent read them, and
+two were weak: one said the catalog had no plant to add, one called a side
+table a matching nightstand (`docs/live-runs.md`).

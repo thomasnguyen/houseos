@@ -20,4 +20,4 @@ Each is at most 280 characters, spaces included. The count is in brackets. What 
 
 (254 characters)
 
-Suggested: the first. None names Hedra or speaking to Ask: Hedra is wired, not yet run against the live service, and speaking has not been tried by a person. The numbers in the third are the hand-checked held-out line of `docs/links.md`. Never use the script's own line there by itself.
+Suggested: the first. None names speaking to Ask: it has not been tried by a person. The numbers in the third are the hand-checked held-out line of `docs/links.md`. Never use the script's own line there by itself.

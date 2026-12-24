@@ -50,7 +50,7 @@
 - **People in a shared house:** the names (Maple, Juniper and so on) and colours are made up by the server. Nobody has signed in.
 - **Fits by a hair:** an answer trusts the scan and the shop to the centimetre. Measure before buying.
 - **Tests and pictures of the shared house:** `tools/convex-stub.mjs` plays Convex, the shops, the AI and the speech service inside the test. `tools/play-share.mjs --real` and
-  `tools/play-convex.mjs` use a real Convex on this computer, with a stand-in for Firecrawl, Hedra and AssemblyAI. Firecrawl, AssemblyAI and Sentry have each
-  answered for real, on 23 December 2026 (`docs/live-runs.md`). Hedra is wired, not yet run against the live service: it has no key, so every answer from Ask through Convex so far is a stand-in's.
+  `tools/play-convex.mjs` use a real Convex on this computer, with a stand-in for Firecrawl, the AI and AssemblyAI. Firecrawl, AssemblyAI and Sentry have each
+  answered for real, on 23 December 2026 (`docs/live-runs.md`). Ask is answered by a real model on the live site since 24 December (Cloudflare Workers AI). Hedra can be switched on in the code, and has never run.
 - **The sound:** the buttons are recordings of real keyboards and switches, not of ours: Button Sounds by Josh W. Comeau (MIT, `THIRD-PARTY-NOTICES.md`). Furniture, lamps, dots and the rest are made in code to sound right. None is a recording of a room, a piece of furniture or a phone.
 - **The demo film** (`docs/demo.mp4`): the real app on a local Convex, with three real shop pages. They had been read live earlier that day, and the film says so on screen. The pointer is drawn for the film, and a script plays both windows: there is no second person. Ask is not shown. The picture `docs/shot.jpg` was made the same way.

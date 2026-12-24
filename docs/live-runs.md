@@ -21,7 +21,7 @@ As of 24 December 2026. The tests use stand-ins on this computer, and a stand-in
 |---|---|---|---|
 | Convex | **live, 24 December 2026,** at https://determined-okapi-225.convex.site. A script in Chrome used the three examples, one fresh IKEA link (right: 224.2 × 92.1 × 92.1 cm, $899) and two windows in one house | `npm run test:convex` | nothing |
 | Firecrawl | **live, 23 December 2026.** The probe's IKEA sofa came back as on its page: 207 × 85.1 × 94 cm, $799. Twenty shop links after that, one of them with a wrong size: `docs/links.md` | `node tools/probe-partners.mjs firecrawl` | 1 page read: 5 credits |
-| Hedra | wired, not yet run against the live service: no key | `node tools/probe-partners.mjs hedra` | 1 question, 1 to 3 model calls |
+| The AI behind Ask (Cloudflare Workers AI) | **live, 24 December 2026.** 11 requests on the live site, all answered: see below. Hedra is an unused switch in the code | none; ask in the page | 1 question, 1 to 3 model calls, more if the backup steps in |
 | AssemblyAI | **live, 23 December 2026.** A Mac's voice said "make the walls green", and "Make the walls green." came back; the same again through the live site's backend on 24 December. No real microphone or person yet | `node tools/probe-partners.mjs assemblyai` | 1 session of a few seconds |
 | Sentry | **live, 23 December 2026, with one fault, since fixed in the code.** It accepted one report, without the house's link in it. But that report asked Sentry to note the visitor's internet address. The repair has not been sent live: see below | `node tools/probe-partners.mjs sentry` (needs `npm start` too) | 1 event |
 
@@ -44,7 +44,7 @@ Each house has its own limit, and the whole site has two, one for the hour and o
 | | One house, an hour | Whole site, an hour | Whole site, a day | The worst day |
 |---|---|---|---|---|
 | Firecrawl | 12 links | 40 links | 200 links | 200 page reads, 1,000 credits |
-| Hedra | 20 questions | 80 questions | 400 questions | 1,200 model calls, 3 per question |
+| The AI behind Ask | 20 questions | 80 questions | 400 questions | 1,200 model calls, 3 per question, and a few more when the backup steps in |
 | AssemblyAI | 20 sessions | 40 sessions | 200 sessions | 200 minutes, 1 per session |
 
 - The hour's limits can be used all at once and then fill up again over an hour, so 60 minutes can hold up to twice the number. A day here is a fixed 24 hours that starts at an hour of its own;
@@ -65,3 +65,21 @@ The live project is `houseos` on Convex. `.env.local` here points at the local o
     npx convex deploy
     node tools/make-public.mjs <new folder> https://determined-okapi-225.convex.site --convex https://determined-okapi-225.convex.cloud
     npx @convex-dev/static-hosting upload --dist <new folder> --prod --no-spa
+
+## Ask on the live site
+
+24 December 2026, the sample house, https://determined-okapi-225.convex.site. Ten requests went straight to the backend and one was typed into the page. An agent read the answers, not a person.
+
+| Room | Request | Seconds | What came back |
+| --- | --- | ---: | --- |
+| Living room | Swap the sofa for a smaller one | 5 | A slim two-seater, $540 |
+| Living room | The same, typed into the page | 12, with the change shown | The same sofa |
+| Living room | Make the walls green | 6 | Olive green walls |
+| Living room | Make it cosier for movie nights, under $500 | 24 | A side table and a lamp for $195, and the coffee table taken out |
+| Living room | Add a plant by the window | 8 | **Weak:** nothing changed. It said the catalog has no other plant |
+| Living room | Remove the coffee table | 4 | Removed |
+| Main bedroom | Calmer colours in here | 21 | Paler walls and floor, and two lighter pieces, $620 |
+| Main bedroom | Add a second nightstand | 38 | **Weak:** a side table, which it wrongly called matching |
+| Study | Give me a bigger desk | 58 | A wide desk, $390 |
+| Living room | Add a swimming pool | 5 | Refused, with the reason |
+| Kitchen | What is the capital of France? | 4 | Refused: it only helps with the room |

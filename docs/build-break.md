@@ -1,5 +1,7 @@
 # HouseOS for Build Break: what we are building
 
+*The plan of 23 December. Since then Ask runs on Cloudflare Workers AI, and Hedra is not part of the entry.*
+
 Entry for https://buildbreak.sh, Week 2, closes Sunday 27 December 2026, 11:59 PM PT.
 Pitch: **Paste a sofa link. See if it fits your house.**
 
