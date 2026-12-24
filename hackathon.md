@@ -11,6 +11,7 @@
 - **Partner stack:** convex, firecrawl, assemblyai, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions, crons, scheduled functions, realtime queries, registered components
 - **Auth:** none
+- **Sharing:** the house link is the key: anyone holding it can view and edit the house. Share it only with people you trust.
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
 - **Last updated:** 2026-12-24T17:01:09Z
@@ -18,9 +19,9 @@
 ## Partner evidence
 
 - **Convex:** saves a house room by room, pushes every change to everyone on its link, shows who is there, and refuses a save that is out of date or doesn't fit. The fit check is `web/core.js`, the same file the browser runs, imported by `convex/core.ts`. Crons clear away people who left; the rate limiter caps every paid call per house and for the whole site (`convex/schema.ts`, `convex/rooms.ts`, `convex/products.ts`, `convex/presence.ts`, `convex/crons.ts`, `convex/convex.config.ts`, `web/live.js`). Deployed on 2026-12-24; on the live site a chair moved in one window moved in the other (`tools/play-convex.mjs` runs the same backend locally).
-- **Firecrawl:** reads a shop's page with one scrape call from a scheduled action. Plain code finds the name, price and size in the page's text; what it can't find, the person is asked for (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links use a dated reading kept in `convex/utils/examples.ts`. Live on 2026-12-24: of 8 real shop links chosen beforehand, 5 read right, 2 asked for the size, 1 wrong. An agent checked them, not a person; the fault was fixed afterwards and the set was not run again (`docs/links.md`).
+- **Firecrawl:** reads a shop's page with one scrape call from a scheduled action. Plain code finds the name, price and size in the page's text; what it can't find, the person is asked for (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links return dated readings kept in `convex/utils/examples.ts`, without a live read. On 2026-12-23, of 8 real shop links chosen beforehand, 5 read right, 2 asked for the size, 1 wrong. An agent checked them, not a person; the fault was fixed afterwards and the set was not run again (`docs/links.md`).
 - **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). Live on 2026-12-24: one phrase, spoken by a computer's voice, came back right (`docs/live-runs.md`). Not yet tried with a person at a microphone.
-- **Sentry:** errors from visitors' browsers, started only when the backend holds `SENTRY_DSN`. Each report is rebuilt from a short list of fields before it leaves (`convex/status.ts`, `web/errors.js`, `tools/vendor.mjs`). Live on 2026-12-24: it accepted one report, without the house's link in it (`docs/live-runs.md`).
+- **Sentry:** errors from visitors' browsers, started only when the backend holds `SENTRY_DSN`. Each report is rebuilt from a short list of fields before it leaves (`convex/status.ts`, `web/errors.js`, `tools/vendor.mjs`). On 2026-12-23 it accepted one report without the house's link, but that report asked Sentry to note the visitor's internet address. The fix has not been sent live (`docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** called from a scheduled action. It only suggests; `ask.js` and `web/core.js` throw out what doesn't fit and ask again, three tries at most (`convex/model.ts`, `convex/asks.ts`, `ask.js`). Live on 2026-12-24: 11 requests, all answered (`docs/live-runs.md`).
 
 ## Log
@@ -68,11 +69,11 @@ before a tap, and one button turns it off (`web/sound.js`,
 `web/landing/foley.js`).
 
 ### 2026-12-24 - d57bd56
-Convex and the four other partners. Paste a shop's link and get the piece at
+At this stage, Convex and four other partners were planned. Paste a shop's link and get the piece at
 its real size, a yes, or a no with the reason (`web/link.js`,
 `convex/products.ts`). Share a house by link and work in it together
 (`web/share.js`, `web/live.js`, `convex/rooms.ts`, `convex/presence.ts`). Ask
-can run through Convex and Hedra, by typing or by voice (`convex/asks.ts`,
+could run through Convex and Hedra, by typing or by voice (`convex/asks.ts`,
 `convex/voice.ts`). Errors are cleaned before they leave the browser
 (`web/errors.js`). Tested on a local Convex with stand-ins for the partners: a
 live update between two people, two saves at once, a size that isn't on the
