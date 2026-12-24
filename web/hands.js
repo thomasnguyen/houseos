@@ -7,6 +7,9 @@ const LAUNCH = 55, FLY = 700, MORE = 40, AIM = 140, GAP = 240, DROP = 360, PAINT
 const PAPER = [['#fff0cf', '#f6cf94', '#dea866'], ['#dcf2ff', '#8ccbf7', '#5798cc'], ['#e0fbe5', '#8fdfad', '#54ad7d'], ['#efe5ff', '#c4a8fa', '#8f70cf'], ['#ffe2d9', '#ff9f88', '#dc6e56']];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, u) => a + (b - a) * u, seg = (t, a, d) => clamp((t - a) / d), wave = Math.PI * 2;
 
+// While Ask waits for its answer one hand goes ahead, the scout: it rests on each of the room's pieces in turn, and then in the middle of the room. It shows what was sent, not how far the answer is
+const GO = 700, STAY = 1600, STEP = 420, IN = 520;
+
 const CSS = `.helpers { position: absolute; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
 .helper { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform, opacity; }
 .helper .halo { position: absolute; left: -24px; top: -22px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(closest-side, var(--p1), color-mix(in srgb, var(--p2) 30%, transparent) 45%, transparent); }
@@ -19,6 +22,9 @@ const CSS = `.helpers { position: absolute; inset: 0; z-index: 60; overflow: hid
 .other { transition: margin-top .22s cubic-bezier(.16, 1, .3, 1); }
 .helper.left .job { left: auto; right: 4px; border-radius: 8px 8px 2px 8px; transform-origin: 100% 100%; } .helper.high .job { bottom: 30px; }
 @media (max-width: 699px) { .os .helper .arrow { width: 24px; height: 26px; } .helper .job { height: 25px; padding: 0 9px; font-size: 14.5px; line-height: 25px; } .helper .ticket { left: 0; width: 44px; height: 44px; } .helper .ticket.chip { left: 7px; width: 30px; height: 30px; } }
+/* the scout's tag: the piece and its size, on two lines on a phone */
+.ahead .job { max-width: min(300px, 62vw); overflow: hidden; text-overflow: ellipsis; } .ahead .job b { font-weight: 650; } .ahead .job span { font-weight: 500; } .ahead .job span::before { content: " · "; color: rgba(32, 22, 10, .55); }
+@media (max-width: 699px) { .ahead .job { height: auto; padding: 3px 9px 4px; line-height: 19px; } .ahead .job :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; } .ahead .job span::before { content: none; } }
 @media (prefers-reduced-motion: reduce) { .helpers { display: none; } }`; // the name above the hand, what it carries below it, where it is going to stand. All of it is drawn K times as big (scale)
 const ARROW = (h) => `<svg class="arrow" viewBox="0 0 22 24" aria-hidden="true"><defs><linearGradient id="hp-paper-${h}" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="${PAPER[h][0]}"/><stop offset=".55" stop-color="${PAPER[h][1]}"/><stop offset="1" stop-color="${PAPER[h][2]}"/></linearGradient></defs><path d="M3 2v16.9l4.7-4.2 3.2 7 3.1-1.4-3.1-6.9h6.3z" fill="url(#hp-paper-${h})" stroke="#12131b" stroke-width="1.25" stroke-linejoin="round"/></svg>`;
 
@@ -29,16 +35,57 @@ export function timetable(jobs, first = 0) {
   const leave = Math.max(...at.map((a) => a.free)) + LOOK; return { n, at, leave, home: leave + (n - 1) * OUT + HOME };
 }
 
+function path(A, B, u, k, back) { // like water from a fountain: it bows outward, away from the line above the lamp
+  const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, side = Math.abs(dx) < 40 ? (k % 2 ? 1 : -1) : Math.sign(dx), nx = -dy / l, ny = dx / l, o = (Math.sign(nx * side) || 1) * .2 * l * (back ? -1 : 1), cx = A[0] + dx / 2 + nx * o, cy = A[1] + dy / 2 + ny * o, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return [a * A[0] + b * cx + c * B[0], a * A[1] + b * cy + c * B[1]];
+}
+
 // orb: the lamp they come out of. within: the layer over the house. floor(): how far down the free part of the screen goes, in pixels
 export function createHands({ orb, within, floor }) {
   if (!document.querySelector('#hands-css')) { const s = document.createElement('style'); s.id = 'hands-css'; s.textContent = CSS; document.head.append(s); }
-  let out = null;
+  let out = null, ahead = null;
+  const lift = (last, bright, ms, from) => { orb.animate([{ scale: 1 }, { scale: last ? 1.06 : 1.03 }, { scale: 1 }], { duration: last ? 220 : 120, easing: last ? 'cubic-bezier(.2, .9, .3, 1.18)' : 'cubic-bezier(.16, 1, .3, 1)' }); return orb.animate([{ filter: `brightness(${from})` }, { filter: `brightness(${bright})`, offset: .06 }, { filter: 'brightness(1)' }], { duration: ms, easing: 'ease-out' }); }; // the lamp takes a hand back
+  const give = () => orb.animate([{ scale: 1 }, { scale: .96 }, { scale: 1 }], { duration: 160, easing: 'cubic-bezier(.2, .9, .3, 1.18)' }); // and lets one go
+
+  // One hand, while a request is out. pieces: { id, name, size } in the order it visits them. rest: { name, size }, the room itself. It draws when the house draws, which
+  // breathes all the while, and has a loop of its own only on its way home. In another room than this one it is not there, and it is born again when the visitor is back
+  function scout({ V, room, pieces, rest }) {
+    ahead?.end(); const E = V.EASE, small = innerWidth < 700, K = small ? 1.1 : 1.4, layer = document.createElement('div'); layer.className = 'helpers ahead'; layer.setAttribute('aria-hidden', 'true'); layer.innerHTML = `<div class="helper">${'<div class="halo"></div>' + ARROW(0) + '<div class="job"></div>'}</div>`; const el = layer.firstChild, [halo, arrow, tag] = el.children; PAPER[0].forEach((c, k) => el.style.setProperty(`--p${k + 1}`, c)); el.style.opacity = 0; halo.style.opacity = .35; within.append(layer);
+    const mid = room.poly.reduce((a, q) => [a[0] + q[0] / room.poly.length, a[1] + q[1] / room.poly.length], [0, 0]), LEG = STAY + STEP, n = pieces.length, there = (k) => GO + k * LEG, now = () => performance.now();
+    let start = 0, born = 0, to = 0, left = 0, home = null, at = null, wears = -1, wide = 0, raf = 0, over = false; // start: when the tour began. born: when this hand left the lamp. left: when it began to fade, because the visitor went elsewhere
+    const bulb = () => { const b = orb.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * .32]; }, keep = ([x, y]) => [clamp(x, 12, innerWidth - 12), clamp(y, 56, Math.max(56, floor() - 8))], gone = new Set();
+    const stop = (k) => { if (k < n) try { gone.delete(k); return keep(V.whereIs(pieces[k].id, 1)); } catch { gone.add(k); } return keep(V.spot(room.id, mid[0], 1.2, mid[1])); }; // a piece someone else has taken away: the middle of the room, with no name
+    const here = () => (V.focus.level !== 'room' || V.focus.room === room.id) && (born || !V.moving?.()); // it waits for the camera to arrive; a visitor who turns the house does not stop it
+    const wear = (k) => { if (wears === k) return; wears = k; const w = k < n ? pieces[k] : rest, b = document.createElement('b'), s = document.createElement('span'); b.textContent = w.name; s.textContent = w.size; tag.replaceChildren(b, s); wide = tag.offsetWidth * K; };
+    const leg = (t) => (t < GO ? 0 : Math.min(n, Math.floor((t - GO) / LEG))); // the stop whose turn it is: the one it is at, or has just left
+    function pose() { // on the way out of the lamp, at a stop, or between two
+      const T = now(), t = T - start, e = T - born; if (e < GO) { const u = E.travel(e / GO), p = path(bulb(), stop(to), u, 0); return { x: p[0], y: p[1], size: mix(.3, 1, E.pop(seg(e, 0, 160))), on: seg(e, 0, 100), tag: 0, k: to }; }
+      let k = Math.max(leg(t), to), gone = t - there(k); const bob = 2.5 * Math.sin(wave * T / 1600); if (k < n && gone > STAY) { const u = seg(gone, STAY, STEP), a = stop(k), b = stop(k + 1), p = path(a, b, E.travel(u), k + 1); return { x: p[0], y: p[1] + bob * (1 - u), size: 1, on: 1, tag: 0, k: k + 1 }; }
+      const p = stop(k), since = Math.min(gone < 0 ? Infinity : gone, e - GO); return { x: p[0], y: p[1] + bob * seg(since, 0, 200), size: 1, on: 1, tag: E.pop(seg(since, 120, 220)) * (k < n ? 1 - seg(gone, STAY - 120, 120) : 1), k };
+    }
+    function draw() {
+      if (over) return; const T = now(); let s;
+      if (home) { const e = T - home.at, u = seg(e, 0, home.ms), p = path(bulb(), [home.from.x, home.from.y], 1 - E.travel(u), 0, true); if (u >= 1) return end(); s = { ...home.from, x: p[0], y: p[1], tag: home.from.tag * (1 - seg(e, 0, 120)), size: mix(home.from.size, .3, seg(e, home.ms - 140, 140)), on: home.from.on * (1 - seg(e, home.ms - 100, 100)) }; }
+      else if (!here()) { if (!born) return; left ||= T; const u = seg(T, left, 120); if (at) el.style.opacity = (at.on * (1 - u)).toFixed(3); if (u >= 1) { born = 0; at = null; } return; }
+      else { if (left) { left = 0; born = 0; } if (!born) { born = T; start ||= T; const t = T - start + GO; to = T === start ? 0 : Math.min(n, leg(t) + (t - there(leg(t)) > STAY ? 1 : 0)); give(); } s = pose(); }
+      at = s; wear(s.k); const turned = s.x + 12 * K + wide > innerWidth - 8 && s.x - 4 * K - wide > 8, slip = turned ? 0 : Math.min(0, innerWidth - 8 - (s.x + 12 * K + wide)) / K; el.classList.toggle('left', turned);
+      el.style.opacity = s.on.toFixed(3); el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) scale(${(s.size * K).toFixed(3)})`; tag.style.opacity = gone.has(s.k) ? 0 : clamp(s.tag).toFixed(3); tag.style.transform = `translateX(${slip.toFixed(1)}px) scale(${mix(.6, 1, s.tag).toFixed(3)})`;
+    }
+    const safe = () => { try { draw(); } catch (e) { console.warn(e); end(); } }, drawn = V.onDraw, mine = V.onDraw = () => { drawn?.(); safe(); };
+    function end() { if (over) return; over = true; cancelAnimationFrame(raf); clearTimeout(home?.late); layer.remove(); if (V.onDraw === mine) V.onDraw = drawn; if (ahead === me) ahead = null; if (home?.taken) lift(true, 1.12, 900, 1); home?.ok(); }
+    const run = () => { if (over) return; safe(); raf = requestAnimationFrame(run); };
+    const me = ahead = {
+      end, fade() { if (over || home) { if (home) home.taken = false; return end(); } layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished.then(end, end); }, // the visitor leaves: it goes out where it is
+      home(ms = IN, taken = false) { if (over) return Promise.resolve(); if (home) return home.done; if (!born || !at || left) { end(); if (taken) lift(true, 1.12, 900, 1); return Promise.resolve(); } home = { at: now(), ms, from: at, taken }; home.done = new Promise((ok) => { home.ok = ok; }); home.late = setTimeout(end, ms + 600); run(); return home.done; }, // resolves when it is in the bulb. late: a page nobody looks at draws nothing
+      get on() { return !over; },
+    };
+    V.invalidate(); return me;
+  }
 
   // room: its data. jobs, in the order they land: { kind: wall | floor | add | swap | remove | move, word, pic, colour, id, from, to, lift, was }: lift and was are what
   // the piece stands on, now and before. ready: a promise; nothing lands before it. land(k): the change itself; false when it did not land.
   // → 'home', 'late' (they went home with nothing landed), 'stopped' or 'gone'. Whatever happens, none is left on the page: an error here ends them too
   function play({ V, room, jobs, ready, land }) {
-    fade(); const E = V.EASE, layer = document.createElement('div'); layer.className = 'helpers'; layer.setAttribute('aria-hidden', 'true'); within.append(layer);
+    ahead?.end(); fade(); const E = V.EASE, layer = document.createElement('div'); layer.className = 'helpers'; layer.setAttribute('aria-hidden', 'true'); within.append(layer);
     let plan = timetable(jobs), t = 0, isIn = false, S, free, going = null, raf = 0, shown = 0; let back = 0, gleam = null; const moved = [], refused = new Map(), t0 = performance.now(), stroke = V.stroke(room.id), landed = new Set();
     const small = innerWidth < 700, K = small ? 1.1 : 1.4, CARD = small ? { x: 22, y: 52 } : { x: 22, y: 58 }, CHIP = small ? { x: 22, y: 47 } : { x: 22, y: 50 }, KH = (small ? 25 : 22) * K;
     const crew = Array.from({ length: plan.n }, (_, h) => { const el = document.createElement('div'); el.className = 'helper'; el.innerHTML = `<div class="halo"></div>${ARROW(h)}<div class="job"></div><div class="ticket"></div><div class="ring"></div>`; PAPER[h].forEach((c, k) => el.style.setProperty(`--p${k + 1}`, c)); el.style.opacity = 0; layer.append(el); const [halo, arrow, tag, ticket, ring] = el.children; ring.style.zIndex = -1; return { h, el, halo, arrow, tag, ticket, ring, veil: 1, list: jobs.map((j, k) => k).filter((k) => k % plan.n === h), wears: -1 }; });
@@ -55,9 +102,6 @@ export function createHands({ orb, within, floor }) {
     const before = (j) => (j.kind === 'wall' ? brush(0) : j.kind === 'floor' ? sweep(0) : j.kind === 'move' || j.kind === 'remove' ? above(j.from, j.was) : above(j.to, j.lift, .35)), after = (j) => (j.kind === 'wall' ? brush(1) : j.kind === 'floor' ? sweep(1) : above(j.to || j.from, j.to ? j.lift : j.was));
     const rest = (k) => (refused.has(k) ? before(jobs[k]) : after(jobs[k]));
     const ride = (j, u, real) => { if (j.kind === 'wall') return brush(real ? Math.max(V.painted(room.id) ?? u, 0) : u); if (j.kind === 'floor') return sweep(u); if (j.kind === 'remove') return before(j); if (real) try { return keep(V.whereIs(j.id, 1)); } catch {} return mixed(before(j), after(j), E.pop(u)); }, mixed = (a, b, u) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
-    function path(A, B, u, k, back) { // like water from a fountain: it bows outward, away from the line above the lamp
-      const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, side = Math.abs(dx) < 40 ? (k % 2 ? 1 : -1) : Math.sign(dx), nx = -dy / l, ny = dx / l, o = (Math.sign(nx * side) || 1) * .2 * l * (back ? -1 : 1), cx = A[0] + dx / 2 + nx * o, cy = A[1] + dy / 2 + ny * o, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return [a * A[0] + b * cx + c * B[0], a * A[1] + b * cy + c * B[1]];
-    }
 
     // ---------- where a helper is at a moment, and what it is doing there. real: follow the piece as it is drawn; if not, as it will be ----------
     function pose(c, t, real = true) {
@@ -103,13 +147,13 @@ export function createHands({ orb, within, floor }) {
         let x = 0, y = 0, swell = 1; if (s.roll) { x = -CHIP.x * s.roll; y = -CHIP.y * s.roll; } if (s.over > 0 && s.over < 1) { const u = E.glide(s.over), m = middle(j, landed.has(s.k)); x = ((m[0] - s.x) / big - CARD.x) * u; y = ((m[1] - s.y) / big - CARD.y) * u; swell = 1 + .15 * u; }
         c.ticket.style.opacity = (clamp(s.ticket * 1.4) * s.dull * (1 - s.over)).toFixed(3); c.ticket.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(clamp(-vx * .022, -16, 16) + s.swing * (1 - s.over)).toFixed(1)}deg) scale(${(mix(.3, 1, clamp(s.ticket, 0, 1.2)) * swell).toFixed(3)})`;
       }
-      const home = crew.filter((c) => t >= plan.leave + c.h * OUT + HOME - 20).length; if (!going && home > back) { back = home; const last = home === crew.length; orb.animate([{ scale: 1 }, { scale: last ? 1.06 : 1.03 }, { scale: 1 }], { duration: last ? 220 : 120, easing: last ? 'cubic-bezier(.2, .9, .3, 1.18)' : 'cubic-bezier(.16, 1, .3, 1)' }); gleam?.cancel(); gleam = orb.animate([{ filter: `brightness(${1 + .12 * (home - 1)})` }, { filter: `brightness(${1 + .12 * home})`, offset: .06 }, { filter: 'brightness(1)' }], { duration: 900, easing: 'ease-out' }); } // each one that comes in makes the lamp a little brighter
+      const home = crew.filter((c) => t >= plan.leave + c.h * OUT + HOME - 20).length; if (!going && home > back) { back = home; gleam?.cancel(); gleam = lift(home === crew.length, 1 + .12 * home, 900, 1 + .12 * (home - 1)); } // each one that comes in makes the lamp a little brighter
     }
     const middle = (j, real) => { if (real) try { return V.whereIs(j.id, .5); } catch {} return V.spot(room.id, j.to.x, (j.lift || 0) + .35 + j.to.h / 2, j.to.z); };
     return new Promise((ok, no) => {
       const drawn = V.onDraw, mine = V.onDraw = () => { drawn?.(); if (out === me) try { draw(); } catch (e) { me.end(e); } }; // when the house draws, they are placed again after it, so a helper is never a frame behind what it rides on
       const me = out = { recall(ms, stay, why) { if (going || out !== me) return; look(); going = { at: t, ms, stay, why, from: crew.map((c) => c.now) }; }, end(how) { if (out !== me) return; out = null; V.settleLater?.(false); cancelAnimationFrame(raf); layer.remove(); for (const e of moved) e.style.marginTop = ''; if (V.onDraw === mine) V.onDraw = drawn; if (how instanceof Error) no(how); else ok(how); } };
-      V.settleLater?.(true); ready.then(() => { isIn = true; }, (e) => { if (out !== me) return; me.recall(320, false, e instanceof Error ? e : new Error(String(e))); }); try { look(); seat(); } catch (e) { return me.end(e); } orb.animate([{ scale: 1 }, { scale: .96 }, { scale: 1 }], { duration: 160, easing: 'cubic-bezier(.2, .9, .3, 1.18)' });
+      V.settleLater?.(true); ready.then(() => { isIn = true; }, (e) => { if (out !== me) return; me.recall(320, false, e instanceof Error ? e : new Error(String(e))); }); try { look(); seat(); } catch (e) { return me.end(e); } give();
       const tick = () => { try { step(); } catch (e) { me.end(e instanceof Error ? e : new Error(String(e))); } }, step = () => { // the only loop, and it ends with the last helper
         if (out !== me) return; t = performance.now() - t0; if (going) { if (t >= going.at + going.ms) return me.end(going.why); } else {
           if (!isIn && t > plan.at[0].commit - 130) { if (t > LATE) me.recall(320, false, 'late'); else plan = timetable(jobs, t + 130); }
@@ -120,7 +164,7 @@ export function createHands({ orb, within, floor }) {
       }; raf = requestAnimationFrame(tick);
     });
   }
-  const fade = () => out?.recall(120, true, 'gone'); // the visitor leaves the room: they go out where they are, and lamp.js lands the rest
+  const fade = () => { ahead?.fade(); out?.recall(120, true, 'gone'); }; // the visitor leaves the room: they go out where they are, and lamp.js lands the rest
   const recall = () => out?.recall(320, false, 'stopped'); // Stop: they fly back to the lamp from where they are
-  return { play, fade, recall, get on() { return !!out; } };
+  return { play, scout, fade, recall, get on() { return !!out; } };
 }
