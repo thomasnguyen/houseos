@@ -16,7 +16,8 @@ export function createShare({ live, at, view, dock, esc, C }) {
     state = 'ready'; paint(); if (done) ok(); else put();
   }
   async function press() {
-    if (open) return shut(true); open = true; kind = 'edit'; retry = null; card.hidden = false; button.setAttribute('aria-expanded', 'true'); dock.quiet(); if (live.slug && live.house === at().house) { share(); state = 'ready'; paint(); return put(); }
+    if (open) return shut(true); open = true; kind = 'edit'; retry = null; if (only()) tell(null); // on a phone the notice would lie over the card
+    card.hidden = false; button.setAttribute('aria-expanded', 'true'); dock.quiet(); if (live.slug && live.house === at().house) { share(); state = 'ready'; paint(); return put(); }
     state = 'saving'; say('Making a private link for this house.'); paint(); const link = live.ensure().then((s) => live.link(s)), done = await early(link);
     try { await link; } catch (e) { state = 'failed'; say(e.said || 'The house could not be saved. Check the connection and try again.', true); return paint(); }
     share(); state = 'ready'; paint(); if (done) ok(); else put();
@@ -38,7 +39,7 @@ export function createShare({ live, at, view, dock, esc, C }) {
   $('.btn', told).addEventListener('click', () => { const f = act; tell(''); f?.(); }); $('.x', told).addEventListener('click', () => tell(''));
 
   // ---------- who is here ----------
-  const spot = (o) => { const f = o.roomId && C.findRoom(at().house, o.roomId), r = f && f.room, i = r && o.pieceId && r.items.find((i) => i.id === o.pieceId); return !r ? 'Looking at the whole house' : i ? `${r.name}, at the ${C.inWords(i.name)}` : r.name; }, where = (o) => spot(o) + (o.looking ? ' · only looking' : '');
+  const spot = (o) => { const f = o.roomId && C.findRoom(at().house, o.roomId), r = f && f.room, i = r && o.pieceId && r.items.find((i) => i.id === o.pieceId); return !r ? 'Looking at the whole house' : i ? `${r.name}, at the ${C.inWords(i.name)}` : r.name; }, where = (o) => (!o.looking ? spot(o) : `Only looking · ${C.findRoom(at().house, o.roomId)?.room.name || 'whole house'}`);
   function paint() {
     const w = at(), mine = !!live.slug && live.house === w.house, people = mine ? live.people() : [], on = mine && shared(people), look = only(); $('.t', button).textContent = look ? 'View only' : on ? 'Shared' : 'Share this house'; button.classList.toggle('on', on); button.setAttribute('aria-label', on ? `${look ? 'View-only' : 'Shared'} house${people.length ? `. ${people.map((o) => o.name).join(', ')} ${people.length === 1 ? 'is' : 'are'} here too` : ''}. Show the link` : 'Share this house');
     const html = people.slice(0, 3).map((o) => `<i style="--c:${o.colour}"></i>`).join('') + (people.length ? `<b>${people.length === 1 ? esc(people[0].name) + (people[0].looking ? ' is looking' : ' is here') : `${people.length} others here`}</b>` : ''); if (who._h !== html) { who._h = html; who.innerHTML = html; }
