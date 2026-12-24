@@ -116,8 +116,11 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
 
   // ---------- asking ----------
   let known = null, asked = null; const health = () => (asked ??= live.locate().then(() => (live.status.ask || live.status.hedra ? { claude: true, live: true } : live.api ? fetch('/api/health').then((r) => (r.ok ? r.json() : { claude: false })) : { claude: false })).then((h) => { known = { ai: !!h.claude, backup: !!h.backup, live: !!h.live }; if (state === 'ask') render(); return known; }, () => { asked = null; return { ai: true, backup: false }; })); // is there an AI on the server, and a second one behind it? No answer at all: the request will say so itself
+  // Send and Enter always do something: the request goes, or the line says why it does not
+  const unsent = (a) => (req || waiting ? 'One request at a time.' : !a.text ? 'Type or say what to change first.' : !a.room ? a.note || 'There is no room here that a makeover can change.' : hands().busy ? 'The room is still changing. Try again in a moment.' : '');
+  function refuse(why) { deaf(); const mine = told = says(`<b>Not sent.</b> ${esc(why)}`); render(); say.focus({ preventScroll: true }); setTimeout(() => { if (told === mine) { told = ''; render(); } }, 6000); }
   async function send(plan = false) {
-    const a = aim(), r = a.room, V = view(), H = hands(); if (!a.text || !r || req || waiting || H.busy) return say.focus({ preventScroll: true }); deaf(); plan ||= known?.ai === false; dismiss(); kept = chosen = null; picking = false; H.hold(r.id, true);
+    if (state === 'working') { if (req) { req.hint = performance.now() + 4000; clock(req); } return; } const a = aim(), r = a.room, V = view(), H = hands(), no = unsent(a); if (no) return refuse(no); deaf(); plan ||= known?.ai === false; dismiss(); kept = chosen = null; picking = false; H.hold(r.id, true);
     const me = req = { text: a.text, room: r, house: a.w.house, V, H, before: C.holds(r), selected: a.piece ? a.piece.id : null, t0: performance.now(), ctl: new AbortController(), timer: 0 }, away = V.focus.room !== r.id;
     if (!plan) {
       mode('working'); render(); grow(); clock(me); me.timer = setInterval(() => clock(me), 1000); if (finger.matches) stopEl.focus({ preventScroll: true }); else say.focus({ preventScroll: true });
@@ -138,8 +141,8 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
     try { const ans = C.takeAnswer(r, j, catalog(), me.text); return ans ? { ans } : { fail: 'bad_answer' }; } catch (e) { console.warn(e); return { fail: 'bad_answer' }; }
   }
   function clock(me) { // the only thing that ticks, and only while a request is out
-    const t = Math.floor((performance.now() - me.t0) / 1000), n = esc(low(me.room)); if (t >= LIMIT) { me.late = true; me.ctl.abort(); } sec.textContent = `${Math.min(LIMIT, t)} s`; ring.setAttribute('stroke-dasharray', `${Math.min(LIMIT, t)} 75`);
-    note(t < 30 ? `<b>Working on the ${n}.</b> Most answers take 2 to 30 seconds.` : t < 38 ? `<b>Still working on the ${n}.</b> This one is slower than most.` : `<b>Still working on the ${n}.</b> ${known?.backup ? 'A slow answer is handed to a faster backup model. ' : ''}It stops at ${LIMIT} seconds at the latest.`);
+    const t = Math.floor((performance.now() - me.t0) / 1000), n = esc(low(me.room)), busy = me.hint > performance.now(); if (t >= LIMIT) { me.late = true; me.ctl.abort(); } sec.textContent = `${Math.min(LIMIT, t)} s`; ring.setAttribute('stroke-dasharray', `${Math.min(LIMIT, t)} 75`);
+    note(busy ? '<b>One request at a time.</b> Press Stop first to send another.' : t < 30 ? `<b>Working on the ${n}.</b> Most answers take 2 to 30 seconds.` : t < 38 ? `<b>Still working on the ${n}.</b> This one is slower than most.` : `<b>Still working on the ${n}.</b> ${known?.backup ? 'A slow answer is handed to a faster backup model. ' : ''}It stops at ${LIMIT} seconds at the latest.`);
   }
   function over(me) { me.V.kindle(me.room.id, true); clearInterval(me.timer); me.ctl.abort(); if (req === me) req = null; if (waiting === me) waiting = null; me.H.hold(null); } // nothing of it is left: the room can be touched again
   function stop() { const me = req; if (me && state === 'working') unasked(me); }
@@ -275,17 +278,19 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
   for (const el of [line, card]) el.addEventListener('click', (e) => {
     const b = e.target.closest('button'), d = b?.dataset; if (!b) return; if (d.pickroom) { chosen = C.findRoom(at().house, d.pickroom)?.room || null; picking = false; say.focus(); render(); label(); } else if (d.eg) { deaf(); say.value = b.textContent; told = ''; say.focus(); render(); grow(); label(); } else if (d.ans) { if (answer && !hands().busy) does[d.ans](b); }
     else if (d.lamp === 'rooms' || b === scope) { if (state === 'fail') mode('ask'); if (kept) { chosen = kept.room; kept = null; } picking = true; told = ''; render(); if (e.detail) say.focus({ preventScroll: true }); else $('.rm', run)?.focus({ preventScroll: true }); }
-    else if (d.lamp === 'halt') halt(); else if (d.lamp === 'hold') hold(); else if (d.lamp === 'plan') send(true); else if (d.lamp === 'show') { const me = waiting; if (!me) return; if (view().focus.room === me.room.id) show(me); else { mode('rest'); view().focusRoom(me.room.id); } } else if (b === go) { if (go.getAttribute('aria-disabled') === 'true') say.focus(); else send(); } else if (b === stopEl) stop();
+    else if (d.lamp === 'halt') halt(); else if (d.lamp === 'hold') hold(); else if (d.lamp === 'plan') send(true); else if (d.lamp === 'show') { const me = waiting; if (!me) return; if (view().focus.room === me.room.id) show(me); else { mode('rest'); view().focusRoom(me.room.id); } } else if (b === go) send(); else if (b === stopEl) stop();
   });
   line.addEventListener('pointerdown', (e) => { if (e.target.closest('.eg')) e.preventDefault(); }); // a press on an example leaves the caret where it is
   let spent = false; document.addEventListener('pointerdown', (e) => { spent = false; if (['ask', 'fail', 'ready', 'answered'].includes(state) && !e.target.closest('#lampline, #orb') && !(state === 'answered' && e.target.closest('#hist, #slot'))) { spent = true; close(); } }, true); // a press anywhere else closes it. On empty ground that is all it does: it does not leave the room too
-  addEventListener('keydown', (e) => {
-    const typing = e.target === say, eg = e.target.matches?.('.eg') && line.contains(e.target); if (e.isComposing) return;
+  // Some phone keyboards tell no key for Enter, only that a new line is coming: that sends too, unless Shift is down or a word is still being composed
+  let shift = false; say.addEventListener('beforeinput', (e) => { if (!['insertLineBreak', 'insertParagraph'].includes(e.inputType) || shift || e.isComposing) return; e.preventDefault(); send(); });
+  addEventListener('keyup', (e) => { shift = e.shiftKey; }, true); addEventListener('keydown', (e) => {
+    shift = e.shiftKey; const typing = e.target === say, eg = e.target.matches?.('.eg') && line.contains(e.target); if (e.isComposing || e.keyCode === 229) return; // 229: an input method has the key, also just after it is done
     if (e.key === '/' && !e.target.matches?.('textarea, input') && !e.metaKey && !e.ctrlKey && !e.altKey && state === 'rest' && !start.busy) { e.preventDefault(); open(); }
     else if (e.key === 'Escape' && due) { e.preventDefault(); e.stopImmediatePropagation(); hold(); }
     else if (e.key === 'Escape' && state !== 'rest') { if ((state === 'working' || state === 'landing') && (view()?.held || hands()?.selected)) return; if (state === 'answered' && carded()) { e.preventDefault(); e.stopImmediatePropagation(); return does.close(); } e.preventDefault(); e.stopImmediatePropagation(); close(true); } // one thing at a time: a picked piece stays picked. Stopping is a button, never an accident
     else if (e.key === 'Escape' && carded() && !hands()?.selected && !view()?.held && !dock.menuOpen) { e.preventDefault(); e.stopImmediatePropagation(); does.close(); } // the card first, then the room
-    else if (typing && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (state !== 'working' && go.getAttribute('aria-disabled') !== 'true') send(); }
+    else if (typing && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!e.repeat) send(); }
     else if (typing && e.key === 'ArrowUp' && (!say.value || (line.classList.contains('rooms') && !say.value.includes('\n')))) { const b = $('.eg', run); if (b) { e.preventDefault(); b.focus(); } }
     else if (e.key === 'Tab' && line.classList.contains('rooms') && ((typing && !e.shiftKey) || eg)) { // the rooms stand before the words on the page, and are asked for after them: words, each room, Send
       const l = [...run.querySelectorAll('.rm')], to = typing ? l[0] : l[l.indexOf(e.target) + (e.shiftKey ? -1 : 1)] || (e.shiftKey ? say : go); if (to) { e.preventDefault(); to.focus(); } }
