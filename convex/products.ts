@@ -1,7 +1,7 @@
 // Furniture from a link: paste a shop's page, and get a piece at its real size to try in a room.
 // reading → ready, or needs_size (the page didn't say it all, so we ask), or failed. Firecrawl does the reading (firecrawl.ts), page.ts decides
 // what of it is believed, and web/core.js, through core.ts, says whether the piece fits.
-import { env, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { env, mutation, query, type MutationCtx } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
@@ -10,12 +10,11 @@ import { HOUSE_NOT_FOUND, houseBySlug, isVisitor, refuse, roomsIn } from './util
 import { cleanUrl } from './utils/address.ts';
 import { asRow, isExample, isSaved, keptFor } from './utils/examples.ts';
 import { takeExampleTurn, takeFreeTurn, takePaidTurn } from './utils/limits';
-import { MOST_LINKS, asCatalog, inUse, linkIn, linksIn, readyIn, skuOf, type Product } from './utils/links';
+import { MOST_LINKS, asCatalog, inUse, linkIn, readyIn, skuOf, type Product } from './utils/links';
 import { isType, oddSize } from './utils/pieces.ts';
+import { hasSpace, isFresh, lastReading, readElsewhere, store } from './utils/readings';
 
-const DAY = 86_400_000;
 const GIVE_UP = 180_000; // ms
-const READING = 90_000; // ms. A reading that started longer ago has died
 const LINK_NOT_HERE = refuse('missing', 'That link isn’t in this house.');
 
 export const read = mutation({
@@ -41,8 +40,7 @@ export const read = mutation({
 
     // A ready one may stand in a room, so a new reading never writes over it
     const replaced = before && before.status !== 'ready' ? before._id : null;
-    const links = await linksIn(ctx, house);
-    if (!replaced && isFull(links) && !links.some(hasFailed)) {
+    if (!replaced && !(await hasSpace(ctx, house))) {
       return refuse('busy', `A house can hold ${MOST_LINKS} links.`);
     }
 
@@ -90,58 +88,6 @@ async function mayRead(ctx: MutationCtx, house: Doc<'houses'>, url: string) {
 
 const giveUpLater = (ctx: MutationCtx, productId: Id<'products'>, startedAt: number) =>
   ctx.scheduler.runAfter(GIVE_UP, internal.firecrawl.giveUp, { productId, startedAt });
-
-// Newest first
-function lastReading(ctx: QueryCtx, house: Doc<'houses'>, url: string) {
-  return ctx.db
-    .query('products')
-    .withIndex('by_houseId_and_url', (q) => q.eq('houseId', house._id).eq('url', url))
-    .order('desc')
-    .first();
-}
-
-// May this reading be given again? A saved one never stands in for a live one, however recent it is.
-function isFresh(p: Product, now: number) {
-  if (p.status === 'failed' || isSaved(p)) return false;
-  return p.startedAt > now - (p.status === 'reading' ? READING : DAY);
-}
-
-// Today's reading of this page for another house, or the one going on there now, whose answer firecrawl.finish gives to both. Only what the
-// page said, never what a person there typed.
-async function readElsewhere(ctx: QueryCtx, url: string, type: string | null, now: number) {
-  const readings = (status: 'ready' | 'needs_size' | 'reading', sizeFrom: 'page' | null) =>
-    ctx.db
-      .query('products')
-      .withIndex('by_url', (q) => q.eq('url', url).eq('status', status).eq('sizeFrom', sizeFrom))
-      .order('desc')
-      .take(10);
-  const done = [...(await readings('ready', 'page')), ...(await readings('needs_size', null))];
-  const same = done.find((p) => isFresh(p, now) && (!type || p.type === type));
-  if (same) return same;
-  const going = await readings('reading', null);
-  return going.find((p) => isFresh(p, now) && p.type === type); // what the person says it is changes the answer
-}
-
-const isFull = (links: Product[]) => links.length >= MOST_LINKS;
-const hasFailed = (p: Product) => p.status === 'failed';
-
-// A new row, or the new contents of the one it replaces. In a full house a page that couldn't be read makes room for a new row.
-async function store(
-  ctx: MutationCtx,
-  house: Doc<'houses'>,
-  facts: Omit<Product, '_id' | '_creationTime' | 'houseId'>,
-  replaced: Id<'products'> | null,
-) {
-  const row = { ...facts, houseId: house._id };
-  if (replaced) {
-    await ctx.db.replace(replaced, row);
-    return replaced;
-  }
-  const links = await linksIn(ctx, house);
-  const failed = isFull(links) && links.find(hasFailed);
-  if (failed) await ctx.db.delete(failed._id);
-  return ctx.db.insert('products', row);
-}
 
 export const get = query({
   args: { slug: v.string(), productId: v.string() },
