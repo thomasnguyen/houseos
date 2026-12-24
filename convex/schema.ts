@@ -1,8 +1,22 @@
-// The tables. A house is split into its rooms, so two people working in two rooms never get in each other's way.
+// What is stored. A house is split into its rooms, so two people working in two rooms never get in each other's way.
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
-import { fitting, item, opening, product } from './shapes';
 
+// ---------- shapes. Lengths are metres ----------
+const n = v.number(), s = v.string(), maybe = v.optional;
+const opening = v.object({ id: s, type: s, edge: n, start: n, width: n, y: n, h: n }); // a door, window or gap in wall `edge`
+
+const piece = { id: s, type: s, name: s, x: n, z: n, rot: n, w: n, d: n, h: n, color: s, price: n, locked: v.boolean(), sku: maybe(s), replaces: maybe(s) };
+const item = v.object({ ...piece, mine: maybe(v.object({ item: v.object(piece), at: v.union(s, v.null()) })) }); // mine: your own piece that a new one took the place of
+
+const fitting = v.object({ id: s, kind: s, name: s, x: n, z: n, rot: n, w: n, d: n, h: n, power: n, lift: maybe(n), light: maybe(s), added: maybe(v.boolean()) }); // a light or screen that belongs to the house
+
+const orNot = (x: typeof n) => v.union(x, v.null());
+const product = { name: s, shop: s, type: v.union(s, v.null()), price: orNot(n), currency: v.union(s, v.null()), w: orNot(n), d: orNot(n), h: orNot(n), color: s, sizeFrom: v.union(v.literal('page'), v.literal('you'), v.null()),
+  loose: maybe(v.object({ text: s, n: v.array(n), unit: v.union(v.literal('mm'), v.literal('cm'), v.literal('m'), v.literal('in'), v.literal('ft'), v.null()) })), // three numbers the page gives without saying which is which
+};
+
+// ---------- tables ----------
 export default defineSchema({
   // One saved house. The slug in its link is the only key to it.
   houses: defineTable({ slug: v.string(), name: v.string(), floors: v.array(v.object({ id: v.string(), name: v.string() })) }).index('by_slug', ['slug']),

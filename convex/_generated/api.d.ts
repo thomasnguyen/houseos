@@ -8,23 +8,26 @@
  * @module
  */
 
-import type * as access from "../access.js";
 import type * as asks from "../asks.js";
+import type * as assemblyai from "../assemblyai.js";
 import type * as core from "../core.js";
 import type * as crons from "../crons.js";
 import type * as firecrawl from "../firecrawl.js";
 import type * as hedra from "../hedra.js";
 import type * as houses from "../houses.js";
 import type * as http from "../http.js";
-import type * as limits from "../limits.js";
 import type * as page from "../page.js";
-import type * as partner from "../partner.js";
 import type * as presence from "../presence.js";
 import type * as products from "../products.js";
 import type * as rooms from "../rooms.js";
-import type * as shapes from "../shapes.js";
-import type * as sizes from "../sizes.js";
 import type * as status from "../status.js";
+import type * as utils_access from "../utils/access.js";
+import type * as utils_clean from "../utils/clean.js";
+import type * as utils_limits from "../utils/limits.js";
+import type * as utils_links from "../utils/links.js";
+import type * as utils_partner from "../utils/partner.js";
+import type * as utils_quotes from "../utils/quotes.js";
+import type * as utils_sizes from "../utils/sizes.js";
 import type * as voice from "../voice.js";
 
 import type {
@@ -34,23 +37,26 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  access: typeof access;
   asks: typeof asks;
+  assemblyai: typeof assemblyai;
   core: typeof core;
   crons: typeof crons;
   firecrawl: typeof firecrawl;
   hedra: typeof hedra;
   houses: typeof houses;
   http: typeof http;
-  limits: typeof limits;
   page: typeof page;
-  partner: typeof partner;
   presence: typeof presence;
   products: typeof products;
   rooms: typeof rooms;
-  shapes: typeof shapes;
-  sizes: typeof sizes;
   status: typeof status;
+  "utils/access": typeof utils_access;
+  "utils/clean": typeof utils_clean;
+  "utils/limits": typeof utils_limits;
+  "utils/links": typeof utils_links;
+  "utils/partner": typeof utils_partner;
+  "utils/quotes": typeof utils_quotes;
+  "utils/sizes": typeof utils_sizes;
   voice: typeof voice;
 }>;
 

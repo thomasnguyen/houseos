@@ -1,10 +1,11 @@
-// Firecrawl: opens a shop's page and copies out the lines that give its name, price and size. page.ts decides what of that is believed.
-import { env, internalAction } from './_generated/server';
+// Firecrawl: opens a shop's page and copies out the lines that give its name, price and size. page.ts writes the question and decides what of
+// the answer is believed. products.ts starts a reading, after the rate limits; `finish` stores what came of it.
+import { env, internalAction, internalMutation } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import { question, readAnswer } from './page.ts';
-import { isType } from './sizes.ts';
-import { note, post, type Trouble } from './partner';
+import { note, post, type Trouble } from './utils/partner';
+import { isType } from './utils/sizes.ts';
 
 const SORRY: Record<Trouble, string> = {
   timeout: 'The shop’s page took too long to open. Try again.', busy: 'Reading links is busy right now. Try again in a minute.', offline: 'Links can’t be read right now. Try again in a minute.',
@@ -14,11 +15,30 @@ const SORRY: Record<Trouble, string> = {
 export const read = internalAction({
   args: { productId: v.id('products'), url: v.string(), type: v.union(v.string(), v.null()) },
   handler: async (ctx, { productId, url, type }) => {
-    const done = (message: string | null, found: ReturnType<typeof readAnswer>) => ctx.runMutation(internal.products.finish, { productId, message, found });
+    const done = (message: string | null, found: ReturnType<typeof readAnswer>) => ctx.runMutation(internal.firecrawl.finish, { productId, message, found });
     try {
       const reply = await post(`${env.FIRECRAWL_BASE_URL || 'https://api.firecrawl.dev'}/v2/scrape`, `Bearer ${env.FIRECRAWL_API_KEY}`, question(url), 75_000);
       const found = reply.success === true ? readAnswer(reply.data, url, isType(type) ? type : null) : null;
       await done(found ? null : 'That page doesn’t look like one piece of furniture. Link to the product’s own page.', found);
     } catch (e) { await done(SORRY[note('firecrawl', e)], null); }
+  },
+});
+
+const size = v.union(v.number(), v.null()), words = v.union(v.string(), v.null());
+export const finish = internalMutation({
+  args: { productId: v.id('products'), message: words, found: v.union(v.null(), v.object({ name: v.string(), type: words, price: size, currency: words, w: size, d: size, h: size, color: v.string(), loose: v.optional(v.object({ text: v.string(), n: v.array(v.number()), unit: v.union(v.literal('mm'), v.literal('cm'), v.literal('m'), v.literal('in'), v.literal('ft'), v.null()) })) })) },
+  handler: async (ctx, { productId, message, found }) => {
+    const p = await ctx.db.get(productId); if (p?.status !== 'reading') return;
+    if (!found) return void (await ctx.db.patch(productId, { status: 'failed', message: message ?? 'That page couldn’t be read.' }));
+    const missing = [!found.type && 'what kind of piece it is', !found.w && 'how wide it is', !found.d && 'how deep it is', !found.h && 'how high it is'].filter(Boolean);
+    await ctx.db.patch(productId, missing.length ? { ...found, status: 'needs_size', message: `We couldn’t tell from the page ${missing.join(', ').replace(/, ([^,]*)$/, ' or $1')}.` } : { ...found, status: 'ready', sizeFrom: 'page' });
+  },
+});
+// If the reading died without a word, say so instead of waiting for ever
+export const giveUp = internalMutation({
+  args: { productId: v.id('products'), startedAt: v.number() },
+  handler: async (ctx, { productId, startedAt }) => {
+    const p = await ctx.db.get(productId);
+    if (p?.status === 'reading' && p.startedAt === startedAt) await ctx.db.patch(productId, { status: 'failed', message: 'The shop’s page took too long to open. Try again.' });
   },
 });

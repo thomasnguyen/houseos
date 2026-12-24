@@ -4,7 +4,7 @@ import { env, internalAction } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import AskJs from '../ask.js';
-import { PartnerError, note, post, type Trouble } from './partner';
+import { PartnerError, note, post, type Trouble } from './utils/partner';
 
 type Message = { role: string; content: string };
 const Ask = AskJs as unknown as { ask(o: { room: unknown; request: string; selected: string | null; house: string; catalog: unknown; send: (m: Message[]) => Promise<string> }): Promise<Record<string, unknown>> };

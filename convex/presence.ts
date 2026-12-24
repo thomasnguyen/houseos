@@ -2,8 +2,8 @@
 // the ones that stopped. `visitor` is that browser's secret and is never sent to anyone.
 import { internalMutation, mutation, query } from './_generated/server';
 import { v } from 'convex/values';
-import { GONE, houseBySlug, isVisitor, no, secret } from './access';
-import { slow } from './limits';
+import { GONE, houseBySlug, isVisitor, no, secret } from './utils/access';
+import { slow } from './utils/limits';
 
 const AWAY = 30_000, MOST = 30; // ms without a beat; people in one house
 const PEOPLE = [['Maple', '#e07a5f'], ['Juniper', '#6fb98f'], ['Indigo', '#7b7fe0'], ['Saffron', '#e0a93b'], ['Coral', '#e86a92'], ['Slate', '#6fa3c7'], ['Olive', '#a3a847'], ['Plum', '#b07cc6']];

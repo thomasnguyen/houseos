@@ -3,10 +3,10 @@
 import { env, internalMutation, internalQuery, mutation, query } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
-import { GONE, houseBySlug, isVisitor, no, roomIn, roomsIn } from './access';
 import { CATALOG, Core, toRoom } from './core';
-import { spend } from './limits';
-import { linkedCatalog } from './products';
+import { GONE, houseBySlug, isVisitor, no, roomIn, roomsIn } from './utils/access';
+import { spend } from './utils/limits';
+import { linkedCatalog } from './utils/links';
 
 const GIVE_UP = 180_000, DAY = 86_400_000;
 

@@ -1,5 +1,5 @@
-// The bridge to web/core.js, the same file the browser runs: it alone decides what fits. Also cleans every house and room that comes in
-// (core.js rebuilds each one field by field, so nothing unknown is stored), and puts a house back together from its rooms.
+// What fits, decided on the server. This is a bridge to web/core.js, the very file the browser runs: neither side has rules of its own, so a
+// changed browser, a language model and a shop's page all get the same answer. rooms.ts asks it before every save, products.ts for every link.
 import type { Doc } from './_generated/dataModel';
 import CoreJs from '../web/core.js';
 import sampleCatalog from '../web/catalog.json';
@@ -12,45 +12,32 @@ type Issue = { id: string; kind: string; text: string; other?: string };
 export type CatalogPiece = { sku: string; name: string; type: string; price: number; w: number; d: number; h: number; color: string; tags: string[] };
 type Core = {
   normalise(r: unknown): Room; normaliseHouse(h: unknown): House & { left?: string[] };
-  check(room: Room, o: { baseline: Room }): Issue[]; newIssues(room: Room, it: Piece, others: Piece[], was?: Piece): Issue[];
-  inSpot(room: Room, id: string, it: Piece): Piece | null; swapPiece(room: Room, id: string, it: Piece): { room: Room; why: Issue | null };
+  check(room: Room, o: { baseline: Room }): Issue[]; tryHere(room: Room, id: string, it: Piece): { fits: boolean; at: Piece; why: Issue | null };
   reason(rooms: Room[], room: Room, s: Issue, i: Piece): string; asItem(p: CatalogPiece, at?: Partial<Piece>): Piece;
   roomsOf(h: House): Room[]; loadCatalog(list: unknown): CatalogPiece[]; limitIn(request: string): number | null; SCAN_MOST: { rooms: number; pieces: number; corners: number };
 };
 export const Core = CoreJs as unknown as Core;
 export const CATALOG = Core.loadCatalog(sampleCatalog);
-export const MOST_PIECES = 80, MOST_FITTINGS = 40; // in one room; core.js keeps no more than 80 pieces
-
-type Loose = Record<string, unknown>;
-const list = (v: unknown) => (Array.isArray(v) ? v.filter((i): i is Loose => !!i && typeof i === 'object') : []);
-const num = (v: unknown, least: number, most: number, other: number) => (typeof v === 'number' && isFinite(v) ? Math.min(most, Math.max(least, v)) : other);
-const hex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
-const id = (v: unknown) => String(v).slice(0, 80);
-
-// Pieces as core.js would load them. It drops `mine` (your own piece, kept while a new one stands in its place), so that is cleaned the same way here.
-export function cleanItems(shell: Room, raw: unknown): Piece[] {
-  const given = list(raw), read = (items: unknown[]) => Core.normalise({ ...shell, items }).items;
-  return read(given).map((i, k) => {
-    const mine = given[k]?.mine as Loose | undefined, own = mine && read(list([mine.item]))[0];
-    return { ...i, id: id(i.id), ...(own ? { mine: { item: own, at: typeof mine!.at === 'string' ? mine!.at.slice(0, 80) : null } } : {}) };
-  });
-}
-export function cleanFittings(raw: unknown): Fitting[] {
-  return list(raw).slice(0, MOST_FITTINGS).map((f) => ({
-    id: id(f.id), kind: id(f.kind), name: String(f.name ?? 'Light').slice(0, 60), x: num(f.x, -1e3, 1e3, 0), z: num(f.z, -1e3, 1e3, 0), rot: num(f.rot, -100, 100, 0),
-    w: num(f.w, 0.01, 6, 0.3), d: num(f.d, 0.01, 6, 0.3), h: num(f.h, 0.01, 6, 0.3), power: num(f.power, 0, 5, 1),
-    ...(f.lift === undefined ? {} : { lift: num(f.lift, 0, 6, 0) }), ...(hex(f.light) ? { light: f.light } : {}), ...(f.added ? { added: true } : {}),
-  }));
-}
-export function cleanHouse(raw: unknown): House {
-  const given = new Map(list((raw as Loose | null)?.floors).flatMap((f) => list(f.rooms)).map((r) => [String(r.id), r])), house = Core.normaliseHouse(raw);
-  if (house.left) throw new Error(`${house.left[0]} has no usable walls.`);
-  for (const r of Core.roomsOf(house)) { const was = given.get(r.id); r.items = was ? cleanItems(r, was.items) : r.items; r.fittings = cleanFittings(was?.fittings); }
-  return house;
-}
 
 export const toRoom = (r: Doc<'rooms'>): Room => ({ id: r.roomId, name: r.name, source: r.source, height: r.height, poly: r.poly, openings: r.openings, wall: r.wall, floor: r.ground, items: r.items, fittings: r.fittings });
 export function toHouse(house: Doc<'houses'>, rooms: Doc<'rooms'>[]): House {
   const sorted = [...rooms].sort((a, b) => a.order - b.order);
   return { version: 2, name: house.name, floors: house.floors.map((f, k) => ({ ...f, rooms: sorted.filter((r) => r.floor === k).map(toRoom) })) };
+}
+
+// May the room change from `was` to `next`? null: yes. Undo may bring back a scan whose pieces overlapped from the start, so a layout that is
+// fine next to the room as it was `first` saved is fine too.
+export function refusal(next: Room, was: Room, first: Piece[]): string | null {
+  const built = (l: Piece[]) => JSON.stringify(l.filter((i) => i.type === 'fixture').map((i) => [i.id, i.x, i.z, i.rot, i.w, i.d, i.h]).sort());
+  if (built(next.items) !== built(was.items)) return 'What is built in stays where it is.';
+  const issue = Core.check(next, { baseline: was })[0];
+  return issue && Core.check(next, { baseline: { ...was, items: first } }).length ? `${issue.text}.` : null;
+}
+
+// Would this product fit where that piece stands now? `reason` is a sentence for the person: "That blocks the door to the kitchen."
+export function fitInPlaceOf(rooms: Room[], roomId: string, pieceId: string, product: CatalogPiece): { fits: boolean; reason: string | null } {
+  const room = rooms.find((r) => r.id === roomId), old = room?.items.find((i) => i.id === pieceId);
+  if (!room || !old || old.type === 'fixture') return { fits: false, reason: 'Pick a piece for it to replace.' };
+  const { fits, at, why } = Core.tryHere(room, old.id, Core.asItem(product, { id: 'new' }));
+  return { fits, reason: fits || !why ? null : Core.reason(rooms, room, why, at) };
 }

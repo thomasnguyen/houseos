@@ -1,8 +1,10 @@
 // Reads sizes and prices out of words copied from a shop's page. Pure functions, tested in test/sizes.test.mjs.
 // The rule: never guess. A number counts only when the page says which side it is (width, depth, height, W, D, H ...) and in which unit.
 // Two answers that disagree, a range ("29-48 in"), or a seat's or a box's size give nothing, and the person is asked instead.
+// Three numbers with no word on which is which are passed on as they stand (readLoose), for the person to say.
 
 export type Type = 'sofa' | 'armchair' | 'chair' | 'coffee table' | 'dining table' | 'nightstand' | 'desk' | 'shelf' | 'sideboard' | 'bed' | 'lamp' | 'rug' | 'tv' | 'plant';
+export type Loose = { text: string; n: [number, number, number]; unit: 'mm' | 'cm' | 'm' | 'in' | 'ft' | null }; // three numbers whose sides the page doesn't name
 export type Size = { w: number | null; d: number | null; h: number | null }; // metres: side to side, front to back, floor to top
 
 // ---------- which numbers a real piece can have, in metres: [least, most] ----------
@@ -49,11 +51,12 @@ const METRES: Record<string, number> = { mm: 0.001, cm: 0.01, m: 1, in: 0.0254, 
 const UNIT = String.raw`(?:millimet(?:er|re)s?|centimet(?:er|re)s?|met(?:er|re)s?|inch(?:es)?|feet|foot|mm|cms?|m|in|ft|"|')(?![a-z])\.?`;
 const unitOf = (u: string) => (/^mm|^milli/.test(u) ? 'mm' : /^c/.test(u) ? 'cm' : /^m/.test(u) ? 'm' : /^(i|")/.test(u) ? 'in' : 'ft');
 // A part of the piece, or its box: whatever follows is not the size of the whole, until the page says "overall" or starts a new line.
-const PART = /^(seats?|arms?|armrests?|backrest|legs?|cushions?|pillows?|box|boxes|packag\w*|pack|cartons?|shipping|parcel|mattress|drawers?|shelves|interior|inside|inner|internal|clearance|under|doors?|headboard|footboard|shade|base|cord|cable|pot|screen|extended|folded|open|opened|between|from|leaf|weight)$/;
-const WHOLE = /^(overall|total|assembled|product|dimensions?|size|measurements?|external|outer)$/;
+const PART = /^(seats?|arms?|armrests?|backrest|legs?|cushions?|pillows?|box|boxes|boxed|packag\w*|pack|packed|cartons?|crates?|shipping|parcels?|mattress|drawers?|shelves|interior|inside|inner|internal|clearance|under|doors?|headboard|footboard|shade|base|cord|cable|pot|screen|extended|folded|open|opened|between|from|leaf|weight)$/;
+const WHOLE = /^(overall|total|assembled|general|product|dimensions?|sizes?|measurements?|external|outer)$/, SURE = /^(overall|total|assembled)$/; // "seat dimensions" are still the seat's
+export const BOX = /\b(box|boxes|boxed|packag\w*|pack|packed|cartons?|crates?|shipping|parcels?|interior|inside|inner|internal)\b/; // what these name is never the piece's own size, whatever comes before the number
 type Side = 'w' | 'd' | 'h' | 'l' | 'o'; // l: length, o: diameter
 const sideOf = (s: string): Side => (/^(ø|dia)/.test(s) ? 'o' : ({ w: 'w', d: 'd', h: 'h', t: 'h', l: 'l' } as const)[s[0] as 'w']);
-type Token = { t: 'num'; v: number; unit: string | null; range: boolean } | { t: 'side'; s: Side } | { t: 'x' } | { t: 'colon' } | { t: 'part' } | { t: 'whole' } | { t: 'other' };
+type Token = { t: 'num'; v: number; raw: string; unit: string | null; range: boolean } | { t: 'side'; s: Side } | { t: 'x' } | { t: 'colon' } | { t: 'part' } | { t: 'whole' } | { t: 'other' };
 
 const TOKEN = new RegExp([
   String.raw`(?<feet>\d+)\s*(?:'|ft\.?|feet|foot)\s*-?\s*(?<inches>${NUMBER})\s*(?:"|in(?:ch(?:es)?)?\b\.?)`,
@@ -67,48 +70,71 @@ const TOKEN = new RegExp([
 ].join('|'), 'gi');
 
 const plain = (s: string) => s.toLowerCase().replace(/[“”″‟]|''|’’|′′/g, '"').replace(/[’‘′`]/g, "'").replace(/[×✕✖]/g, 'x').replace(/[–—−]/g, '-').replace(/\u00a0/g, ' ').replace(/[*_\\]+/g, ' ')
-  .replace(/\b(height|depth|width)\s+(?:including|incl\.?|with)\s+(?:back\s+)?(?:cushions?|pillows?|legs|feet)\b/g, '$1') // the whole sofa, cushions and all
+  .replace(/\b(height|depth|width)\s+(?:including|incl\.?|with)\s+(?:back\s+)?(?:cushions?|pillows?|legs|feet)(?![a-z])/g, '$1') // the whole sofa, cushions and all
   .replace(/\(\s*([wdhl]|width|depth|height|length)\s*\)/g, ' $1 ') // "228 cm (W)"
   .replace(/(\d)\s*([wdhl])(?=\s*(?:x|,|;|\d|$))/g, '$1 $2 ').replace(/\b([wdhl])(\d)/g, '$1 $2').replace(/(["'])(?=[a-z])/g, '$1 ')
   .replace(/\b(\d{2,})\s*(mm|cm|in|")?\s*\/\s*(?!(?:16|32|64)\s*(?:in|"))(\d{2,})\s*(mm|cm|in|")/g, (all, a, u, b, v) => (!u || u === v ? `${a}-${b}${v}` : all)); // "140/200 cm" is a table that extends
 
+const ONE = new RegExp(String.raw`${NUMBER}\s*(?:${UNIT})?`, 'g');
 function tokens(line: string, sole: string | null): Token[] {
-  // "(213 cm)" and "(213 x 97 x 84 cm)" repeat a size in another unit
-  let on = false; // "29 in - 48 in": both ends belong to the range
-  const s = line.replace(new RegExp(String.raw`\(\s*(?:${NUMBER}\s*(?:${UNIT})?\s*x?\s*)+\)`, 'g'), ' '), out: Token[] = [];
+  // "(213 cm)" and "(213 x 97 x 84 cm)" after a number repeat a size in another unit
+  let on = false, own = ''; // own: the part last named, until its number has come. on: "29 in - 48 in", both ends belong to the range
+  const s = line.replace(/\(([^()]*)\)/g, (all, inside: string, at: number) => (/\d/.test(inside) && /\d/.test(line.slice(0, at)) && !inside.replace(ONE, '').replace(/[x\s]/g, '') ? ' ' : all)), out: Token[] = [];
   for (const m of s.matchAll(TOKEN)) {
     const g = m.groups!;
-    if (g.feet) out.push({ t: 'num', v: +g.feet * 12 + toNumber(g.inches), unit: 'in', range: false });
-    else if (g.num) { const unit = g.unit ? unitOf(g.unit) : sole; out.push({ t: 'num', v: toNumber(g.num, unit === 'mm'), unit, range: on || !!g.range || !!g.on }); on = !!g.on; }
+    if (g.feet) out.push({ t: 'num', v: +g.feet * 12 + toNumber(g.inches), raw: '', unit: 'in', range: false }), own = '';
+    else if (g.num) { const unit = g.unit ? unitOf(g.unit) : sole; out.push({ t: 'num', v: toNumber(g.num, unit === 'mm'), raw: g.num, unit, range: on || !!g.range || !!g.on }); on = !!g.on; own = ''; }
     else if (g.sides) for (const c of g.sides.match(/[wdhl]/g)!) out.push({ t: 'side', s: sideOf(c) }, { t: 'x' });
     else if (g.side) out.push({ t: 'side', s: sideOf(g.side) });
     else if (g.x) out.push({ t: 'x' });
     else if (g.colon) out.push({ t: 'colon' });
-    else if (g.word) out.push({ t: PART.test(g.word) ? 'part' : WHOLE.test(g.word) ? 'whole' : 'other' });
+    else if (g.word) { if (PART.test(g.word)) { if (!BOX.test(own)) own = g.word; out.push({ t: 'part' }); } else out.push({ t: WHOLE.test(g.word) && (!own || (SURE.test(g.word) && !BOX.test(own))) ? 'whole' : 'other' }); }
     else out.push({ t: 'other' });
   }
   return out;
 }
 
+// Numbers or sides that hang together: "84 x 38 x 33" is one run of three
+function runsOf(all: Token[]) {
+  const runs: { t: 'num' | 'side'; list: Token[] }[] = []; let joined = false;
+  for (const k of all) {
+    if (k.t === 'num' || k.t === 'side') { const r = runs[runs.length - 1]; if (r && r.t === k.t && joined) r.list.push(k); else runs.push({ t: k.t, list: [k] }); joined = false; } else joined = k.t === 'x';
+  }
+  return runs;
+}
+
+// The lines, split up and in plain letters, without what belongs to the box. `sole` is the unit for a number that has none of its own.
+const unitsIn = (l: string) => [...l.matchAll(new RegExp(String.raw`(?:\d["½¼¾⅛⅜⅝⅞]?\s*|\(|\bin\s|\d\s*[wdhl]\s+)(${UNIT})`, 'g'))].map((m) => unitOf(m[1]));
+const only = (units: string[]) => (new Set(units).size === 1 ? units[0] : null);
+function split(lines: string[]) {
+  let boxed = false;
+  const all = lines.flatMap((l) => l.split(/[;\n•]+/)).map((raw) => ({ raw, text: plain(raw).replace(/\s+/g, ' ').trim() })).filter(({ text }) => {
+    if (/\d/.test(text)) return !boxed || /\b(overall|assembled)\b/.test(text);
+    if (/[a-z]/.test(text)) boxed = BOX.test(text); return true;
+  });
+  const heading = all.filter((l) => !/\d/.test(l.text)).flatMap((l) => unitsIn(l.text)); // "Dimensions (cm)" over the list
+  return all.map((l) => ({ ...l, units: unitsIn(l.text), heading: only(heading) }));
+}
+// The words of one line that are about the whole piece
+function whole(line: string, sole: string | null): Token[] {
+  let part = false; return tokens(line, sole).filter((k) => { if (k.t === 'part') part = true; if (k.t === 'whole') part = false; return !part; });
+}
+
 export function readSize(lines: string[], type: Type | null): Size {
-  const found: Record<Side, number[]> = { w: [], d: [], h: [], l: [], o: [] }, unclear = new Set<Side>();
-  const text = lines.map(plain), units = new Set(text.flatMap((l) => [...l.matchAll(new RegExp(String.raw`(?:\d["½¼¾⅛⅜⅝⅞]?\s*|\(|\bin\s|\d\s*[wdhl]\s+)(${UNIT})`, 'g'))].map((m) => unitOf(m[1]))));
-  const sole = units.size === 1 ? [...units][0] : null; // "Dimensions (cm)" speaks for every number that has no unit of its own
+  const found: Record<Side, number[]> = { w: [], d: [], h: [], l: [], o: [] }, unclear = new Set<Side>(), parts = split(lines);
+  const other = only(parts.filter((l) => !tokens(l.text, null).some((k) => k.t === 'part')).flatMap((l) => l.units)); // the one unit the page uses for the whole piece
   const take = (s: Side, n: Token) => {
     if (n.t !== 'num') return;
     if (n.range || !n.unit || !isFinite(n.v) || n.v <= 0) { unclear.add(s); return; }
     found[s].push(n.v * METRES[n.unit]);
   };
-  for (const line of text.flatMap((l) => l.split(/[;\n•]+/))) {
-    let part = false; const all = tokens(line, sole).filter((k) => { if (k.t === 'part') part = true; if (k.t === 'whole') part = false; return !part; });
+  for (const line of parts) {
+    const all = whole(line.text, line.units.length ? only(line.units) : line.heading ?? other);
     // "W x D x H: 84 x 38 x 33 in", or the other way round: as many sides as numbers, in the same order
-    const runs: { t: 'num' | 'side'; list: Token[] }[] = []; let joined = false;
-    for (const k of all) {
-      if (k.t === 'num' || k.t === 'side') { const r = runs[runs.length - 1]; if (r && r.t === k.t && joined) r.list.push(k); else runs.push({ t: k.t, list: [k] }); joined = false; } else joined = k.t === 'x';
-    }
+    const runs = runsOf(all);
     if (runs.length === 2 && runs[0].t !== runs[1].t && runs[0].list.length > 1 && runs[0].list.length === runs[1].list.length) {
       const [sides, nums] = runs[0].t === 'side' ? [runs[0].list, runs[1].list] : [runs[1].list, runs[0].list], unit = nums.map((n) => (n.t === 'num' ? n.unit : null)).findLast(Boolean) ?? null;
-      sides.forEach((s, i) => { const n = nums[i]; if (s.t === 'side' && n.t === 'num') take(s.s, { ...n, unit: n.unit ?? unit }); });
+      sides.forEach((s, i) => { const n = nums[i]; if (s.t === 'side' && n.t === 'num') take(s.s, n.unit ? n : { ...n, unit, v: toNumber(n.raw, unit === 'mm') }); });
       continue;
     }
     // "Width: 84 in" or "84 in W": the number right beside the side's name
@@ -125,26 +151,49 @@ export function readSize(lines: string[], type: Type | null): Size {
   if (l != null && type) { // a bed's length runs front to back; anything else is as wide as it is long
     if (type === 'bed') { if (d == null && !found.d.length) d = l; } else if (w == null && !found.w.length) w = l; else if (d == null && !found.d.length && w != null) [w, d] = [Math.max(l, w), Math.min(l, w)];
   }
-  const fine = (side: 'w' | 'd' | 'h', v: number | null) => (v != null && (!type || plausible(type, side, v)) ? Math.round(v * 1000) / 1000 : null);
+  const fine = (side: 'w' | 'd' | 'h', v: number | null) => (v != null && (type ? plausible(type, side, v) : v <= 6) ? Math.round(v * 1000) / 1000 : null);
   return { w: fine('w', w), d: fine('d', d), h: fine('h', h) };
+}
+
+// "228 x 95 x 83 cm", and no word on which is which: we don't choose, the person does. The numbers stay as printed, in the page's order.
+// null unless there is exactly one such triple; the same one twice is still one.
+const ROUGH = String.raw`\d[\d.,]*(?:[\s-]+\d+\/\d+|\s*[½¼¾⅛⅜⅝⅞⅓⅔])?\s*(?:mm|cm|m|inches|in|ft|["”″'’]{1,2})?\.?`, TRIPLE = new RegExp(`${ROUGH}\\s*[x×✕✖*]\\s*${ROUGH}\\s*[x×✕✖*]\\s*${ROUGH}`, 'i'), MOST_TEXT = 80;
+export function readLoose(lines: string[]): Loose | null {
+  const found = new Map<string, Loose[]>();
+  for (const line of split(lines)) {
+    const runs = runsOf(whole(line.text, null)); if (runs.some((r) => r.t === 'side')) continue;
+    for (const { list } of runs) {
+      if (list.length < 3) continue;
+      const nums = list.filter((k) => k.t === 'num'), units = [...new Set(nums.flatMap((k) => k.unit ?? []))], unit = (units[0] ?? line.heading ?? only(line.units)) as Loose['unit'];
+      const n = nums.map((k) => toNumber(k.raw, unit === 'mm')), quote = line.raw.replace(/\s+/g, ' ').trim(), text = quote.length <= MOST_TEXT ? quote : TRIPLE.exec(quote)?.[0].trim() ?? '';
+      if (list.length !== 3 || units.length > 1 || nums.some((k) => k.range || !k.raw) || !n.every((v) => v > 0 && v < 10_000) || !text || text.length > MOST_TEXT) return null; // there is something here we can't quote plainly
+      const key = n.join(), same = found.get(key); if (same) same.push({ text, n: n as Loose['n'], unit }); else found.set(key, [{ text, n: n as Loose['n'], unit }]);
+    }
+  }
+  const [one, ...more] = [...found.values()]; if (!one || more.length || new Set(one.flatMap((l) => l.unit ?? [])).size > 1) return null;
+  return one.find((l) => l.unit) ?? one[0];
 }
 
 // ---------- prices ----------
 const CODES = ['USD', 'CAD', 'AUD', 'NZD', 'GBP', 'EUR', 'SEK', 'NOK', 'DKK', 'CHF', 'JPY', 'INR', 'SGD', 'HKD', 'MXN', 'PLN'];
 const DOLLARS: [RegExp, string][] = [[/\bUS\s?\$|\$\s?US\b/i, 'USD'], [/\b(?:CA|C)\s?\$|\$\s?CA\b/i, 'CAD'], [/\b(?:AU|A)\s?\$/i, 'AUD'], [/\bNZ\s?\$/i, 'NZD'], [/\bHK\s?\$/i, 'HKD'], [/\bS\s?\$/, 'SGD'], [/\bMX\s?\$/i, 'MXN']];
-const LANDS: [RegExp, string][] = [[/\.ca$|\/(en|fr)[-_]ca(\/|$)|\/ca\/(en|fr)(\/|$)/i, 'CAD'], [/\.au$|\/(en[-_])?au(\/|$)/i, 'AUD'], [/\.nz$|\/(en[-_])?nz(\/|$)/i, 'NZD'], [/\.sg$|\/(en[-_])?sg(\/|$)/i, 'SGD'], [/\.hk$/i, 'HKD'], [/\.mx$/i, 'MXN']];
+const LANDS: [RegExp, string][] = [[/\.ca$|\/(en|fr)[-_]ca(\/|$)|\/ca\/(en|fr)(\/|$)/i, 'CAD'], [/\.au$|\/(en[-_])?au(\/|$)/i, 'AUD'], [/\.nz$|\/(en[-_])?nz(\/|$)/i, 'NZD'], [/\.sg$|\/(en[-_])?sg(\/|$)/i, 'SGD'], [/\.hk$/i, 'HKD'], [/\.mx$|\/(es[-_])?mx(\/|$)/i, 'MXN']];
+
+// Two-letter endings that shops all over the world use. Any other one is a country, whose "$" or "¥" may be another money than ours.
+const ANYWHERE = /(^|\.)(?!com?\.)[a-z0-9-]+\.(us|co|io|ai|me|tv|shop|store|[a-z]{3,})$/;
 
 // The words around a price, the page's address, and the currency code the page gives, if any → an amount only when there is exactly one.
 export function readPrice(text: string, url: string, code?: string | null): { price: number | null; currency: string | null } {
   const none = { price: null, currency: null }, s = text.replace(/\u00a0|\u202f/g, ' ');
   if (/per month|\/\s?mo\b|monthly|a month|\bfrom\b|starting at|deposit/i.test(s)) return none; // not what the piece costs
-  const said = CODES.find((c) => new RegExp(`\\b${c}\\b`, 'i').test(s)), given = CODES.find((c) => c === String(code ?? '').toUpperCase()); let currency: string | null = said ?? null;
+  const said = CODES.find((c) => new RegExp(`\\b${c}\\b`, 'i').test(s)), given = CODES.find((c) => c === String(code ?? '').toUpperCase()), odd = /^[a-z]{3}$/i.test(code ?? '') && !given; let currency: string | null = said ?? null;
+  if (!currency && odd) return none; // the page names a money we don't know, so its "$" isn't one of ours
   if (!currency && s.includes('$')) {
     const u = (() => { try { return new URL(url); } catch { return null; } })(), land = u && LANDS.find(([r]) => r.test(u.hostname) || r.test(u.pathname));
-    currency = DOLLARS.find(([r]) => r.test(s))?.[1] ?? (given && /D$|MXN/.test(given) ? given : land ? land[1] : 'USD');
+    currency = DOLLARS.find(([r]) => r.test(s))?.[1] ?? (given ? (/D$|MXN/.test(given) ? given : null) : land ? land[1] : u && ANYWHERE.test(u.hostname) ? 'USD' : null);
   }
-  if (!currency) currency = s.includes('£') ? 'GBP' : s.includes('€') ? 'EUR' : s.includes('₹') ? 'INR' : /\bkr\b/i.test(s) && given && /SEK|NOK|DKK/.test(given) ? given : s.includes('¥') ? 'JPY' : null;
-  if (!currency) return none;
+  if (!currency) currency = s.includes('£') ? 'GBP' : s.includes('€') ? 'EUR' : s.includes('₹') ? 'INR' : /\bkr\b/i.test(s) && given && /SEK|NOK|DKK/.test(given) ? given : s.includes('¥') && (given === 'JPY' || /^https?:\/\/[^/]+\.jp(\/|$)/i.test(url)) ? 'JPY' : null;
+  if (!currency || (given && !said && !currency.endsWith('D') && currency !== given)) return none;
   const amounts = [...s.matchAll(/(?<![\d.,])(\d{1,3}(?:[ ,.']\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d]|\s?%)/g)].map((m) => ({ v: toNumber(m[1], true), at: m.index }));
   const now = /\b(?:now|sale(?: price)?|current(?: price)?)\b\D{0,12}(?=\d)/i.exec(s), pick = now && amounts.find((a) => a.at === now.index + now[0].length);
   const price = pick ? pick.v : new Set(amounts.map((a) => a.v)).size === 1 ? amounts[0].v : null;
@@ -163,4 +212,4 @@ export const typeFrom = (name: string): Type | null => KINDS.find(([r]) => r.tes
 
 // ---------- the colour we draw it in: the nearest plain one, only for the picture ----------
 const COLOURS: [RegExp, string][] = [[/charcoal|graphite|anthracite/, '#45484d'], [/black|ebony/, '#2b2c2f'], [/navy|indigo/, '#2f3f5f'], [/teal|petrol/, '#2f6b6d'], [/sage|olive/, '#8a9574'], [/green|emerald|forest/, '#4f7257'], [/rust|terracotta|orange/, '#b0603a'], [/burgundy|wine|plum/, '#6f3346'], [/pink|blush|rose/, '#d3a3a0'], [/red/, '#a23b35'], [/mustard|yellow|ochre|gold|brass/, '#cf9d38'], [/blue|denim/, '#5f7ea3'], [/walnut|espresso|chocolate/, '#6b4a35'], [/cognac|tan|camel|caramel|brown|leather/, '#8f5f3c'], [/oak|pine|birch|natural|wood/, '#c79a68'], [/beige|oat|sand|linen|cream|ivory|taupe/, '#d8ccb8'], [/white|snow/, '#eeebe4'], [/silver|light gr[ea]y/, '#b9bcc0'], [/gr[ea]y|slate/, '#7f868c']];
-export const colourFrom = (words: string) => COLOURS.find(([r]) => r.test(words.toLowerCase()))?.[1] ?? '#b9aea4';
+export const colourFrom = (words: string) => COLOURS.find(([r]) => new RegExp(`\\b(${r.source})\\b`).test(words.toLowerCase()))?.[1] ?? '#b9aea4';

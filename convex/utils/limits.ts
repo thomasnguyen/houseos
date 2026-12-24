@@ -1,7 +1,7 @@
 // Rate limits. Everything that costs money has two: one for the house and one for the whole site, because anyone can make a new house.
 import { DAY, HOUR, MINUTE, RateLimiter } from '@convex-dev/rate-limiter';
-import { components } from './_generated/api';
-import type { MutationCtx } from './_generated/server';
+import { components } from '../_generated/api';
+import type { MutationCtx } from '../_generated/server';
 import { no } from './access';
 
 const limiter = new RateLimiter(components.rateLimiter, {
