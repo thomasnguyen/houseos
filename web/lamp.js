@@ -140,7 +140,7 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
     const t = Math.floor((performance.now() - me.t0) / 1000), n = esc(low(me.room)); if (t >= LIMIT) { me.late = true; me.ctl.abort(); } sec.textContent = `${Math.min(LIMIT, t)} s`; ring.setAttribute('stroke-dasharray', `${Math.min(LIMIT, t)} 75`);
     note(t < 30 ? `<b>Working on the ${n}.</b> Most answers take 2 to 30 seconds.` : t < 38 ? `<b>Still working on the ${n}.</b> This one is slower than most.` : `<b>Still working on the ${n}.</b> ${known?.backup ? 'A slow answer is handed to a faster backup model. ' : ''}It stops at ${LIMIT} seconds at the latest.`);
   }
-  function over(me) { clearInterval(me.timer); me.ctl.abort(); if (req === me) req = null; if (waiting === me) waiting = null; me.H.hold(null); } // nothing of it is left: the room can be touched again
+  function over(me) { me.V.kindle(me.room.id, true); clearInterval(me.timer); me.ctl.abort(); if (req === me) req = null; if (waiting === me) waiting = null; me.H.hold(null); } // nothing of it is left: the room can be touched again
   function stop() { const me = req; if (me && state === 'working') unasked(me); }
   function unasked(me) { over(me); me.V.glow(me.room.id, 1, 220); kept = me; mode('ask'); told = '<p class="lnote" role="status"><b>Stopped.</b> Nothing has changed.</p>'; render(); grow(); say.focus({ preventScroll: true }); draw(true); }
   function fail(me, code, why) {
@@ -161,7 +161,7 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
     req = me; waiting = null; const { V, H, room: r, ans } = me, n = all(me); H.drop(); H.hold(r.id, true); answer = { room: r, request: me.text, ans, by: me.by, V, H, upTo: 0, fresh: -1 };
     if (!n) { while (!V.resting()) await tick(30); if (req !== me) return; over(me); V.glow(r.id, 1, 600); answer.sheet = true; mode('rest'); cue('ready'); draw(); focus(); return; }
     me.steps = [...new Set(ans.changes.map((c) => c.step))].map((s) => ans.changes.filter((c) => c.step === s)); me.next = 0; me.put = []; me.halted = false; me.crewed = null; const stopped = new Promise((ok) => { me.halt = () => { me.halted = true; ok(); }; }), off = () => { if (req !== me) return true; if (me.halted) { halted(me); return true; } return false; }; // next: the step whose turn it is. put: what has landed
-    mode('landing'); render(); opening(me); draw(); const crewIn = team(); while (V.moving()) await tick(30); if (off()) return; V.glow(r.id, .42, 500);
+    mode('landing'); render(); opening(me); draw(); const crewIn = team(); while (V.moving()) await tick(30); if (off()) return; V.glow(r.id, still ? .42 : .35, 500); // 35: the bottom of the breath the room has had while it waited
     const every = new Map(ans.changes.filter((c) => c.to && c.to.id).map((c) => [c.to.id, c.to])); for (const i of ans.room.items) every.set(i.id, i); // also a piece that comes and goes again
     let bad = null; const load = V.prepare(r.id, { ...ans.room, items: [...every.values()] }, pairs(ans.changes)).then(() => { if (req === me) me.in = true; }, (e) => { console.warn(e); bad = e; throw e; }), broke = () => { if (req === me) { answer = null; fail(me, 'load'); } }; load.catch(() => {});
     if (!crew && crewIn) await Promise.race([crewIn, tick(2500), stopped]); if (off()) return;
@@ -174,17 +174,20 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
     if (still) { me.steps = [me.steps.flat()]; lay(me); } else while (me.next < me.steps.length) { const c = me.steps[me.next][0]; if (lay(me)) caption(`${pic(c)}<p><b>${esc(c.name.split(',')[0])}</b>${esc(c.reason)}</p>${price(c.price)}`); draw(true); await Promise.race([tick(gap), stopped]); if (off()) return; }
     return settle(me);
   }
-  async function settle(me) { // the lamps come back up, and all of it is one step
-    const { V, room: r } = me; answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; const n = all(me); if (!n) { over(me); answer.sheet = true; mode('rest'); draw(); return focus(); } // nothing landed after all, and the answer says why
+  async function settle(me) { // the lamps come back up, then the new ones one by one, and all of it is one step
+    const { V, room: r } = me; answer.fresh = -1; V.glow(r.id, 1, 600); const wakes = V.kindle(r.id); for (const ms of wakes) cue('lamp', null, ms / 1000); if (!still) await tick(Math.max(600, ...wakes.map((ms) => ms + 600))); if (req !== me) return; const n = all(me); if (!n) { over(me); answer.sheet = true; mode('rest'); draw(); return focus(); } // nothing landed after all, and the answer says why
     done(me); cue('done', null, still ? n * APART + .1 : 0); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
   }
   // The helpers' clock says when; what lands, and in which order, is the answer's own: one step at a time, and core.js has passed the room after every one
   function carry(me, ready) {
     const { V, room: r, ans } = me, busy = new Map(), base = (room, id) => { const g = id && C.group(room, id); return g && g.base.id !== id ? g.base.h : 0; };
-    const jobs = me.steps.map(([c]) => ({ kind: c.kind === 'turn' ? 'move' : c.kind, word: c.kind === 'wall' ? 'Walls' : c.kind === 'floor' ? 'Floor' : WORD((c.to || c.from).type), pic: (c.to || c.from)?.sku ? worth.pic({ sku: (c.to || c.from).sku, id: c.id }) : pic(c), colour: c.kind === 'wall' ? c.to : c.kind === 'floor' ? FLOORS[c.to] || '#888' : '', id: c.id, from: c.from, to: c.to, lift: base(ans.room, c.id), was: base(r, c.from?.id) }));
+    // the word on each tag: what it changes. Two of a kind take the last two words of their names, Floor lamp and Reading lamp, if that tells them apart and is short
+    const plain = me.steps.map(([c]) => (c.kind === 'wall' ? 'Walls' : c.kind === 'floor' ? 'Floor' : WORD((c.to || c.from).type))), full = me.steps.map(([c], k) => { const w = (c.to?.name || c.from?.name || '').split(',')[0].trim().split(/\s+/).slice(-2).join(' '); return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : plain[k]; });
+    const word = (k) => { const like = plain.map((w, n) => n).filter((n) => plain[n] === plain[k]); return like.length > 1 && like.every((n) => full[n].length <= 14) && new Set(like.map((n) => full[n])).size === like.length ? full[k] : plain[k]; };
+    const jobs = me.steps.map(([c], k) => ({ kind: c.kind === 'turn' ? 'move' : c.kind, word: word(k), heavy: !['wall', 'floor'].includes(c.kind) && (c.to || c.from).type !== 'rug' && (c.to || c.from).w * (c.to || c.from).d > 1, pic: (c.to || c.from)?.sku ? worth.pic({ sku: (c.to || c.from).sku, id: c.id }) : pic(c), colour: c.kind === 'wall' ? c.to : c.kind === 'floor' ? FLOORS[c.to] || '#888' : '', id: c.id, from: c.from, to: c.to, lift: base(ans.room, c.id), was: base(r, c.from?.id) }));
     return crew.play({ V, room: r, jobs, ready, land(k, stroke) {
       const cs = me.steps[k], now = performance.now(), again = cs.some((c) => now - (busy.get(c.from?.id) || -1e4) < 1000); for (const c of cs) if (c.id) busy.set(c.id, now); // a piece that changes twice in a row has to be down before it goes again
-      const ok = lay(me, { over: !again, drop: true, brush: cs[0].kind === 'wall' ? stroke : null }); draw(true); return ok;
+      const ok = lay(me, { over: !again, drop: true, dark: true, brush: cs[0].kind === 'wall' ? stroke : null }); draw(true); return ok;
     } });
   }
   // The next step lands, or is left out: after one that failed, each later one is checked again, because it was planned for a room with that change in it. The rest goes on, and the answer says only what happened
