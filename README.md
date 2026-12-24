@@ -8,7 +8,7 @@
 
 Shops tell you a sofa is 228 cm wide. They can't tell you it blocks your kitchen door. HouseOS puts the piece in a 3D house at its real size, says yes or no, and shows you what is in the way.
 
-**Live app:** [determined-okapi-225.convex.site](https://determined-okapi-225.convex.site/?showroom) · [The film, 59 seconds, no sound needed](docs/demo.mp4) · [Build log](hackathon.md) · [What is faked](docs/FAKED.md) · [The link test](docs/links.md)
+**Live app:** [determined-okapi-225.convex.site](https://determined-okapi-225.convex.site/?showroom) · [The film, 59 seconds, no sound needed](docs/demo.mp4) · [Build log](hackathon.md) · [How it changed, in pictures](docs/progress.md) · [What is faked](docs/FAKED.md) · [The link test](docs/links.md)
 
 Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://www.convex.dev), [Firecrawl](https://firecrawl.dev), [AssemblyAI](https://www.assemblyai.com), [Sentry](https://sentry.io) and [Hedra](https://www.hedra.com).
 
@@ -91,7 +91,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl that day.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. Anyone with a house's link can change the house.
-- Not yet tried: Ask through Hedra, a person speaking into a microphone, this version on a real phone, and Convex in the cloud.
+- Not yet tried: Ask through Hedra, a person speaking into a microphone, and this version on a real phone.
 
 ## Run it yourself
 
@@ -136,4 +136,4 @@ Step 2 is optional. Without it there are no links, sharing or live sync, and the
 | [web/landing.html](web/landing.html), [web/workbench.html](web/workbench.html) | The landing page, and the older one-room editor |
 | [server.js](server.js), [ask.js](ask.js) | The local web server, and the rules for an answer from Ask |
 | [tools/](tools) | Tests that play the app, and the tools that made the models and pictures |
-| [HANDOFF.md](HANDOFF.md), [DESIGN.md](DESIGN.md) | How the parts work, and how it should look |
+| [HANDOFF.md](HANDOFF.md), [DESIGN.md](DESIGN.md) | How the parts work, and how it should look. Paths in them, and in code comments, under `docs/design/`, `.design/` and `factory/` are working notes that are not in this repository |

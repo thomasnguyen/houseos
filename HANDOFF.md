@@ -314,7 +314,7 @@ The headline is moon blue while the house is dark and turns cream as the lamps c
   `.design/variants/17/astra/`.
 
 **Publishing.** `node tools/make-public.mjs <folder> [address]` makes the public copy: `web/` and the three three.js files. It writes the full address of the share picture into both pages, because link previews need one.
-`web/` itself keeps the relative address, so a local run never points at the public site. Default address: https://houseos.example. It uploads nothing.
+`web/` itself keeps the relative address, so a local run never points at the public site. Default address: https://determined-okapi-225.convex.site. It uploads nothing.
 
 **Tools.** `make-landing.mjs` has new jobs: `tex`, `scroll` (the track under a fast wheel and a thumb), `leave`. `tools/play-landing.mjs` now makes 89 checks; `--only hand` plays the hand-off. `shots.json` knows `"nojs"`.
 Pictures: `docs/design/pictures/17-build-*`.

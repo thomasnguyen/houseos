@@ -9,7 +9,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const HERE = 'https://houseos.example', THREE = ['build/three.module.min.js', 'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/BufferGeometryUtils.js']
+export const HERE = 'https://determined-okapi-225.convex.site', THREE = ['build/three.module.min.js', 'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/BufferGeometryUtils.js']
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // only a Convex deployment's own address, or one on this computer to try it with
 export function convexAt(s) { let u; try { u = new URL(s) } catch { throw new Error(`${s} is not an address`) } const here = u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname); if (!here && !(u.protocol === 'https:' && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.convex\.cloud$/.test(u.hostname))) throw new Error(`${s} is not a Convex address: https://<name>.convex.cloud, or http://127.0.0.1:<port> to try it here`); if (u.username || u.password || u.search || u.hash || u.pathname !== '/') throw new Error('only the address, with nothing after it'); return u.origin }
