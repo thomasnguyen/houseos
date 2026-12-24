@@ -724,9 +724,9 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
     move(160, (u) => { p.position.y = y0 - .1 * u; p.scale.setScalar(1 - .1 * u); gs.forEach((g) => { g.ghost.opacity = g.full * (1 - u); }); p.userData.sources.forEach((s, n) => { s.dim = dims[n] * (1 - u); }); castersMoved = true; }, { done: () => {
       r.pieces.splice(r.pieces.indexOf(p), 1); f.group.remove(p); p.scale.setScalar(1); gs.forEach((g) => { g.o.material = g.solid; g.ghost.opacity = g.full; }); p.userData.sources.forEach(unwire); stock.set(p.userData.item.id, p); castersMoved = true; ended(r); } });
   }
-  function dye(f, r) { // walls ease to their new colour; the new floor comes up over the old one
-    const id = r.room.id, was = r.wallAs || r.room.wall, to = r.room.wall; if (was !== to) { const a = new THREE.Color(was), b = new THREE.Color(to), c = new THREE.Color(); washed.set(id, was); r.wallAs = to; move(600, (u) => { washed.set(id, '#' + c.lerpColors(a, b, u).getHexString()); if (u >= 1) washed.delete(id); buildWalls(f); }); }
-    if (r.floorAs && r.floorAs !== r.room.floor) { const old = r.mesh, mesh = lay(f, r, r.room.floor); laid.set(floorKey(id, r.floorAs), old); r.floorAs = r.room.floor; r.mesh = mesh; mesh.position.y = .002; f.group.add(mesh); appear(mesh, 600); move(600, () => {}, { done: () => { f.group.remove(old); mesh.position.y = 0; } }); }
+  function dye(f, r, ms = 600, how) { // walls ease to their new colour; the new floor comes up over the old one
+    const id = r.room.id, was = r.wallAs || r.room.wall, to = r.room.wall; if (was !== to) { const a = new THREE.Color(was), b = new THREE.Color(to), c = new THREE.Color(); washed.set(id, was); r.wallAs = to; move(ms, (u) => { washed.set(id, '#' + c.lerpColors(a, b, u).getHexString()); if (u >= 1) washed.delete(id); buildWalls(f); }, how); }
+    if (r.floorAs && r.floorAs !== r.room.floor) { const old = r.mesh, mesh = lay(f, r, r.room.floor); laid.set(floorKey(id, r.floorAs), old); r.floorAs = r.room.floor; r.mesh = mesh; mesh.position.y = .002; f.group.add(mesh); appear(mesh, ms); move(ms, () => {}, { done: () => { f.group.remove(old); mesh.position.y = 0; } }); }
   }
   const ASK = {
     // everything a room needs before it can hold `to`: models, lights, shaders. Rejects if a file does not load. pairs: [old id, new id] of each swap
@@ -888,6 +888,8 @@ export function createHouseView({ canvas, labelLayer, theme, house, catalog, sha
 
   const api = {
     house, floors, theme, scene, camera, renderer, view, mats, stat, tween, invalidate, EASE, ...PIECE, ...ASK,
+    // for hands.js, which plays the same difference become() does, but carried: the parts it is made of
+    kit: { rush, move, roomOf, find, rig, pose, ended, enter, depart, appear, lampUp, squash, dye, wire: (p, f, r) => p.userData.sources.forEach((s) => { if (s.point && s.point.parent !== lampRoot) wire(s, f, r); }), seen: (f, x, y, z) => { const v = new THREE.Vector3(x - cx, f.group.position.y + y, z - cz).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; } },
     get held() { return !!inHand; }, resting: () => !inHand && tweens.every((t) => t.breath),
     // where a piece is on the screen (x, y in CSS pixels, at `up` of its height): for the played run and the films
     whereIs: (id, up = .5, dx = 0, dz = 0) => { const { f, p } = find(id), i = p.userData.item, v = new THREE.Vector3(p.position.x + dx - cx, f.group.position.y + p.position.y + i.h * up, p.position.z + dz - cz).project(camera), b = canvas.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; },

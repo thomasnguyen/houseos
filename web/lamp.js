@@ -38,10 +38,13 @@ function mark() {
   </svg><b class="word" aria-hidden="true">Ask</b><svg class="ring" viewBox="0 0 88 88" aria-hidden="true"><circle class="rest" cx="44" cy="44" r="42"/><circle id="clock" cx="44" cy="44" r="42" pathLength="75" stroke-dasharray="0 75"/></svg><span class="tip" aria-hidden="true">Ask for a change<kbd>/</kbd></span>`;
 }
 
+// ?hands=1, a prototype: the changes are carried in by helpers, all at once (hands.js). Without it, or with reduced motion, that file is never fetched
+const crewed = !still && new URLSearchParams(location.search).get('hands') === '1' ? import('./hands.js') : null;
+
 // draw(calm): home.js draws the page. at(): what is in view. view(), hands(): the house in view, and arrange.js for it
 export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, draw, view, hands, catalog, worth, live, money, esc, count }) {
   const orb = $('#orb'), dockEl = $('#dock'), line = $('#lampline'), say = $('#say'), go = $('#go'), stopEl = $('#stop'), run = $('#lrun'), onward = $('#lmore'), scope = $('#scope'), alt = $('#lalt'), box = $('#lbox'), sec = $('#lsec'), card = $('#anscard'), bodyEl = $('#ans-body'); orb.innerHTML = mark(); const ring = $('#clock');
-  let state = 'rest', scoped = '', chosen = null, told = '', kept = null, req = null, waiting = null, answer = null, lit = null, kb = 0;
+  let state = 'rest', scoped = '', chosen = null, told = '', kept = null, req = null, waiting = null, answer = null, lit = null, kb = 0, crew = null; crewed?.then((m) => { crew = m.createHands({ orb, within: $('#os') }); });
   // state: rest | ask | working | ready | landing | answered | fail. chosen: a room tapped under "Which room?". told: what the line says until the words change.
   // kept: the room a stopped or failed request was for, while its words are the same. req: the request that is out or landing. waiting: one whose answer is in and not seen yet
   const the = (r) => `the ${low(r)}`, piece = (r, id) => (id && r.items.find((i) => i.id === id && C.movable(i))) || null;
@@ -150,23 +153,29 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
   const price = (n) => (n > 0 ? `<span class="new">+${money(n)}</span>` : n < 0 ? `<span class="cost">−${money(-n)}</span>` : ''), pic = (c) => (c.sku ? `<span class="thumb">${worth.pic({ sku: c.sku, id: c.id })}</span>` : c.kind === 'wall' || c.kind === 'floor' ? `<span class="thumb swatch" style="--c:${esc(c.kind === 'wall' ? c.to : FLOORS[c.to] || '#888')}"></span>` : `<span class="thumb glyph">${c.kind === 'turn' ? TURN : c.kind === 'remove' ? OUT : MOVE}</span>`);
   const caption = (html) => { alt.innerHTML = `<div class="cap${still ? '' : ' in'}">${html}</div>`; }, all = (me) => me.ans.changes.length;
   function pairs(cs) { const out = []; for (const c of cs) if (c.kind === 'swap') { const p = out.find((p) => p[1] === c.from.id); if (p) p[1] = c.to.id; else out.push([c.from.id, c.to.id]); } return out; }
-  function opening(me) { const n = all(me); sec.textContent = `0 of ${n}`; note('<b>Changing the room.</b> One piece at a time.'); caption(`<p><b>${count(n, 'change')}</b>${me.ans.changes.some((c) => c.kind === 'swap') ? 'The old piece goes, the new one lands, and the lamps come back up last.' : 'One at a time, and the lamps come back up last.'}</p>`); }
+  function opening(me) { const n = all(me); sec.textContent = `0 of ${n}`; note(`<b>Changing the room.</b> ${crew ? 'All of it at once.' : 'One piece at a time.'}`); caption(`<p><b>${count(n, 'change')}</b>${me.ans.changes.some((c) => c.kind === 'swap') ? 'The old piece goes, the new one lands, and the lamps come back up last.' : crew ? 'The lamps come back up last.' : 'One at a time, and the lamps come back up last.'}</p>`); }
   async function show(me) { // the visitor is in the room, or on the way into it
     req = me; waiting = null; const { V, H, room: r, ans } = me, n = all(me); H.drop(); H.hold(r.id, true); answer = { room: r, request: me.text, ans, by: me.by, V, H, upTo: 0, fresh: -1 };
     if (!n) { while (!V.resting()) await tick(30); if (req !== me) return; over(me); V.glow(r.id, 1, 600); answer.sheet = true; mode('rest'); cue('ready'); draw(); focus(); return; }
     mode('landing'); render(); opening(me); draw(); while (V.moving()) await tick(30); if (req !== me) return; V.glow(r.id, .42, 500);
     const every = new Map(ans.changes.filter((c) => c.to && c.to.id).map((c) => [c.to.id, c.to])); for (const i of ans.room.items) every.set(i.id, i); // also a piece that comes and goes again
-    try { await Promise.all([V.prepare(r.id, { ...ans.room, items: [...every.values()] }, pairs(ans.changes)), still ? 0 : tick(900)]); } catch (e) { console.warn(e); if (req === me) { answer = null; fail(me, 'load'); } return; } if (req !== me) return; me.in = true;
+    try { await Promise.all([V.prepare(r.id, { ...ans.room, items: [...every.values()] }, crew ? [] : pairs(ans.changes)), still ? 0 : tick(900)]); } catch (e) { console.warn(e); if (req === me) { answer = null; fail(me, 'load'); } return; } if (req !== me) return; me.in = true;
     if (me.cam && !still) await home(V, me.cam); if (req !== me) return;
     const steps = [...new Set(ans.changes.map((c) => c.step))], gap = steps.length > 5 ? Math.max(760, Math.min(1000, 8000 / steps.length)) : 1400;
-    if (still) land(me, ans.changes); else for (const s of steps) { const cs = ans.changes.filter((c) => c.step === s), c = cs[0]; answer.fresh = answer.upTo; answer.upTo += cs.length; land(me, cs); sec.textContent = `${answer.upTo} of ${n}`; caption(`${pic(c)}<p><b>${esc(c.name.split(',')[0])}</b>${esc(c.reason)}</p>${price(c.price)}`); draw(true); await tick(gap); if (req !== me) return; }
+    if (still) land(me, ans.changes); else if (crew) { await carry(me); if (req !== me) return; } else for (const s of steps) { const cs = ans.changes.filter((c) => c.step === s), c = cs[0]; answer.fresh = answer.upTo; answer.upTo += cs.length; land(me, cs); sec.textContent = `${answer.upTo} of ${n}`; caption(`${pic(c)}<p><b>${esc(c.name.split(',')[0])}</b>${esc(c.reason)}</p>${price(c.price)}`); draw(true); await tick(gap); if (req !== me) return; }
     answer.fresh = -1; V.glow(r.id, 1, 600); if (!still) await tick(600); if (req !== me) return; done(me); cue('done', null, still ? n * APART + .1 : 0); mode(sheet() ? 'answered' : 'rest'); draw(); focus();
+  }
+  // the same land() as with reduced motion, all of it in one step, and the helpers play the way there. The words count what stands
+  async function carry(me) {
+    const { V, H, room: r, ans } = me, n = all(me), seen = new Set(); V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, ans.changes))); me.landed = n;
+    await crew.play(V, [{ id: r.id, pairs: pairs(ans.changes) }], { set: (j) => { if (req !== me) return; const cs = ans.changes.filter((c) => !seen.has(c) && (j.kind === 'paint' ? c.kind === (j.type === 'walls' ? 'wall' : 'floor') : c.id === j.id || c.from?.id === j.id)), c = cs.at(-1); cs.forEach((c) => seen.add(c)); if (!c) return; cue('change', c); sec.textContent = $('#ans-sec').textContent = `${seen.size} of ${n}`; caption(`${pic(c)}<p><b>${esc(c.name.split(',')[0])}</b>${esc(c.reason)}</p>${price(c.price)}`); } });
+    if (req === me) { answer.upTo = n; answer.fresh = 0; draw(true); }
   }
   const APART = .24; // seconds between the sounds of changes that land together: each is heard as one
   function land(me, cs, now = false) { const { V, room: r } = me; V.drawnAs(r.id); Object.assign(r, C.holds(C.landChanges(r, cs))); me.landed = (me.landed || 0) + cs.length; V.become(r.id, pairs(cs), { now }); if (!now) cs.forEach((c, k) => cue('change', c, k * APART)); }
   function done(me) { const { H, room: r, ans } = me; if (answer) answer.upTo = all(me); const step = H.whole({ room: r.id, before: me.before, after: C.holds(r), pairs: pairs(ans.changes) }); if (answer) { answer.step = step; answer.kept = keeps(); } over(me); }
   function finish() { // the visitor leaves while it lands: the rest of it at once. If its models are not in yet, it waits
-    const me = req; if (!me.in) { req = null; answer = null; waiting = me; me.H.hold(me.room.id, false); mode('ready'); ready(); return; } const rest = me.ans.changes.slice(me.landed || 0); if (rest.length) land(me, rest, true); done(me); answer = null; mode('rest');
+    crew?.stop(); const me = req; if (!me.in) { req = null; answer = null; waiting = me; me.H.hold(me.room.id, false); mode('ready'); ready(); return; } const rest = me.ans.changes.slice(me.landed || 0); if (rest.length) land(me, rest, true); done(me); answer = null; mode('rest');
   }
   const stand = (V) => ({ az: V.view.az, el: V.view.el, zoom: V.view.dist / V.view.fit });
   async function home(V, was) { // the camera back to where it stood when the request was sent, if it was turned since
