@@ -4,7 +4,7 @@
 - **Event:** Build Break
 - **What it does:** Paste a sofa link. See if it fits your house. HouseOS reads the size on a shop's page, stands the piece in a 3D house at that size, and says whether it fits or what is in the way. Everyone on its link sees changes live.
 - **Live app:** https://determined-okapi-225.convex.site/?showroom
-- **Repo:** none
+- **Repo:** https://github.com/thomasnguyen/houseos
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://determined-okapi-225.convex.cloud
 - **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
@@ -14,7 +14,7 @@
 - **Sharing:** a house has two links. Anyone holding the first can edit the house, so share it only with people you trust. The view-only link shows changes live, and the server refuses the rest (`convex/utils/access.ts`, `test/access.test.mjs`). Tested on a local Convex and tried live with two browsers.
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-24T23:04:26Z
+- **Last updated:** 2026-12-24T23:15:34Z
 
 ## Partner evidence
 
@@ -22,7 +22,7 @@
 - **Firecrawl:** reads a shop's page with one scrape call from a scheduled action. Plain code finds the name, price and size in its text and asks the person for what is missing (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links are read the same way, at most once a day for the whole site; a saved reading of 2026-12-23, marked as saved, stands in when that fails, is over the limit or has no key (`convex/utils/readings.ts`, `convex/utils/examples.ts`). On 2026-12-24 each was read once on the live site, in 2 to 4 seconds; the fallback has only been tried locally, against a stand-in. On 2026-12-23, of 8 real shop links chosen beforehand, 5 read right, 2 asked for the size, 1 wrong. An agent checked them, not a person; the fault was fixed afterwards and the held-out set was not run again. After the repair, eight readings of three used links had the right size and price; those links had failed before or were examples, and were read minutes apart, so this is no new accuracy score (`docs/links.md`). On 2026-12-24, 8 new links chosen beforehand were read live once. Sizes were right on all 6 pages that could be checked, by an agent; the other two were a deleted page and one we couldn't check. By our stricter rule, where a wrong price makes the link wrong: 5 right, 1 wrong, 1 failed, 1 unchecked. The builder, not an independent tester, then compared those six with the shops' pages, with the answers in view, and reported that every size and price given matched. The wrong one gave the price of a set of two chairs as the price of one; that was fixed afterwards, tested on made-up pages and not read live again (`docs/fresh-links.md`).
 - **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). A computer-spoken phrase came back right; on 2026-12-24, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed (`docs/live-runs.md`).
 - **Sentry:** errors from visitors' browsers, started only when the backend holds `SENTRY_DSN`. Each report is rebuilt from a short list of fields before it leaves (`convex/status.ts`, `web/errors.js`, `tools/vendor.mjs`). The first report, on 2026-12-23, asked Sentry to note the visitor's internet address. That was fixed, and on 2026-12-24 a test error from the live site went out without it and Sentry accepted it (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
-- **Not a partner, the model behind Ask:** called from a scheduled action. It only suggests; our code throws out what doesn't fit and asks again, three tries at most (`convex/model.ts`, `convex/asks.ts`, `ask.js`). Slow calls get a second try early (`convex/utils/relay.ts`; not timed live). Live on 2026-12-24: 11 requests, all answered (`docs/live-runs.md`).
+- **Not a partner, the model behind Ask:** called from a scheduled action. Our code throws out what doesn't fit and asks again, three tries at most (`convex/model.ts`, `convex/asks.ts`, `ask.js`). A slow call gets a second one beside it (`convex/utils/relay.ts`): the slowest of the same 12 live requests went from 49 to 29 seconds (`docs/live-runs.md`).
 
 ## Log
 

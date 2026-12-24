@@ -99,7 +99,7 @@ The live project is `houseos` on Convex. `.env.local` here points at the local o
 
 ## Why some answers were slow, and what changed
 
-**Worked out from saved times on 24 December 2026. The change has not been timed on the real AI yet.**
+**Worked out from saved times on 24 December 2026, then timed on the live site the same day (below).**
 
 - **It was one slow call, not several.** All 17 calls to the main model whose times were saved (12 in `test/ask-replies.json`, 5 in `test/ask-live.json`) answered their question in one round. They took 2 to 42 seconds.
 - **Not the size of what is sent or shown.** In the trial every prompt was 10,000 to 11,100 characters. The slowest answer, 42 seconds, was 260 characters long; the longest, 657, took 8.
@@ -119,3 +119,17 @@ A replay of the saved times through the new code, with no AI asked (`tools/ask-s
 | After, if a second call is just as slow | 8.0 s | 29.5 s | 42.4 s | 9.3% | 13.0% | 1.65 |
 
 The first two rows are 5,491 mixes of the saved times, the last 323. In the last one more answers come from the backup, which got 10 of 12 right in the trial where the main model got 12. It costs about half as many calls again.
+
+### Timed on the live site, 24 December 2026
+
+The same 12 requests, six different ones asked twice each about the sample living room, four at a time, just before the change went online and just after:
+
+| | Median | Slowest | Over 30 s | Answered |
+| --- | ---: | ---: | ---: | ---: |
+| Before | 8.9 s | 49.2 s | 3 of 12 | 12 of 12 |
+| After | 9.0 s | 28.8 s | 0 of 12 | 12 of 12 |
+
+The usual answer is no quicker; the slow ones are. Twelve is a small number, and an agent compared the answers, not a person. Two of the 12 waited until the 28-second mark, and at least two calls to the backup answered.
+
+**A fault this showed.** "Add a plant by the window" was refused in 3 of the 4 tries, before and after alike: our instructions said not to add a piece the room already has "unless the person asks for another", and the room
+had both plants we sell. The wording was changed in `ask.js`. Then 4 of 4 tries added a plant and 2 of 2 "Add another lamp" added a lamp. Those ten requests, more of them large ones, took 8 to 26 seconds.
