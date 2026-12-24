@@ -14,7 +14,7 @@
 - **Sharing:** a house has two links. Anyone holding the first can edit the house, so share it only with people you trust. The view-only link shows changes live, and the server refuses the rest (`convex/utils/access.ts`, `test/access.test.mjs`). Tested on a local Convex and tried live with two browsers.
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-24T22:56:59Z
+- **Last updated:** 2026-12-24T23:04:26Z
 
 ## Partner evidence
 
@@ -89,8 +89,8 @@ made for the film, one was right and two asked for the size. Hedra has no key
 and has not run, and nothing is deployed.
 
 ### 2026-12-24 - 3bace49
-Found why the same page read differently: a language model chose the lines, and
-chose differently each time. Plain code now finds them (`convex/utils/find.ts`,
+The same page read differently because a language model chose the lines. Plain
+code now finds them (`convex/utils/find.ts`,
 `convex/utils/main.ts`). Eight fresh readings of the three example links were
 right; the held-out result stands and was not run again (`docs/links.md`). The
 three example links now show a dated reading of 2026-12-23, kept in
@@ -105,8 +105,8 @@ other, and AssemblyAI heard the test phrase. Hedra is still
 off there, and no phone has been tried.
 
 ### 2026-12-24 - efe5d68
-Moved here from the private repository the app was built in. The commits and
-their dates are the real ones. Private working notes and reference pictures
+Moved here from the private repository it was built in. Commits and dates are
+real. Private working notes and reference pictures
 were left out of every commit, vague messages were rewritten, and the two
 largest commits were split by subject: those parts share one time and say so.
 Old versions were started again and photographed (`docs/progress.md`).
@@ -120,9 +120,8 @@ two were weak: one said the catalog had no plant to add, one called a side
 table a matching nightstand (`docs/live-runs.md`).
 
 ### 2026-12-24 - df14b54
-The backend was made easier to read, file by file. What a browser may send is
-written down (`convex/utils/shapes.ts`) and anything else is refused before our
-code runs. Three faults found on the way were fixed: a house wider than 100 m
+The backend was made easier to read. What a browser may send is written down
+(`convex/utils/shapes.ts`) and anything else is refused. Three faults found on the way were fixed: a house wider than 100 m
 was let in, failed links could fill a house for good, and a large crowd that
 left was cleared only 500 at a time. Eight new shop links were read live once.
 Sizes were right on all 6 pages that could be checked; the other two were a
@@ -139,8 +138,8 @@ saved reading is left as a fallback and the card says when it is one
 (c093ef9), where all three were read live.
 
 ### 2026-12-24 - c093ef9
-Ask's answer is carried in by up to five lit arrows, each named for its piece;
-one shows the room's real sizes while the AI works (`web/hands.js`). Speech
+Ask's answer is carried in by up to five lit arrows, each named for its piece
+(`web/hands.js`). Speech
 sends itself after a short pause. Five live answers took 6 to 37 seconds. It
 first broke for a returning visitor whose browser mixed old and new scripts;
 that is fixed (`tools/make-public.mjs`).
@@ -152,3 +151,8 @@ page sends (`convex/utils/access.ts`, `web/share.js`). One test lists every
 function a browser can call and fails when a new one isn't marked as looking or
 editing (`test/access.test.mjs`). Tested with two windows on a local Convex, then
 live: five forged calls were refused, and an edit showed up for the viewer.
+
+### 2026-12-24 - 3f64a5a
+Three friends of the builder, not independent testers, tried it, one on a phone.
+One saw a sofa's price and width match the shop's page and changed a wall by
+voice. The other two want their own home in it (`docs/testers.md`).
