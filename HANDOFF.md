@@ -119,7 +119,7 @@ its lamps drop and breathe, Stop, the changes land one at a time with their reas
 no longer sends anyone to the workbench with a request.
 
 - `web/lamp.js` (new): the lamp, the line and every state of a request (rest, ask, working, ready, landing, answered, fail).
-- `web/core.js`: `mentions` (which room a sentence is about), `limitIn`, `takeAnswer` (reads the server's answer and trusts none of it), `landChanges`, `sums`, `planAnswer` and `planTries` (the built-in
+- `web/core.js`: `mentions` (which room a sentence is about), `defaultRoom` (the one for a sentence that names none), `limitIn`, `takeAnswer` (reads the server's answer and trusts none of it), `landChanges`, `sums`, `planAnswer` and `planTries` (the built-in
   planner and the examples it can do). `holds()` also remembers wall and floor, so one undo restores them.
 - `web/arrange.js`: a room is held still while its request is out; one request is one step of undo.
 - **Every step passes `check()` before anything is drawn, in two places.** `ask.js` tries each change on the room as the ones before it left it, and turns down a change that does not fit, in words, while the
@@ -187,7 +187,7 @@ the answers, the times, which model spoke, and whether one undo put the room bac
 - **Landing, or "nothing changed", lets go of the piece you had picked.** Stop and a failure give it back.
 - **No ✕ on the answer card while changes land.** Leaving the room then finishes them at once; if the models are not loaded yet, the answer waits and the line says the room is ready.
 - **More than five changes:** each step gets between 760 and 1,000 ms, not a flat 1,000.
-- **Under 1024 px** "Before. Nothing is undone." is in the line, because the sheet covers the hint. "Which room?" puts the rooms on rows of their own under 720 px, and on a phone "Working on the living room…" has
+- **Under 1024 px** "Before. Nothing is undone." is in the line, because the sheet covers the hint. "Another room" puts the rooms on rows of their own under 720 px, and on a phone "Working on the living room…" has
   its own row: in the drawn place it was three lines and stuck out.
 - **A phone on its side:** the sums scroll with the list. With them fixed under it there was no height left for the changes.
 - **One sentence more:** "A new piece did not load. Check the connection and send it again. Nothing has changed."
@@ -199,7 +199,10 @@ the answers, the times, which model spoke, and whether one undo put the room bac
 - **The planner is not the one in section 7.14**, which laid the whole room out again. Its by-line stands above the request, not under the changes.
 - **The page gives up at 75 s, not 80:** the number the line says and the server's own limit. A quick "timeout" says "did not answer in time". Each failure names its own cause: the server had a problem, the answer could not be read, the
   server can't be reached (only this one speaks of the internet connection), the server got no answer from the AI.
-- **The line holds more than it shows:** it fades where there is more and an arrow goes there. Wheel, drag and the arrow keys do too; from "Which room?" ↑ goes to the rooms, and Tab goes through them to Send. The field's description says so to a screen reader.
+- **The line holds more than it shows:** it fades where there is more and an arrow goes there. Wheel, drag and the arrow keys do too; from the list of rooms ↑ goes to the rooms, and Tab goes through them to Send. The field's description says so to a screen reader.
+- **A request that names no room is sent, not asked about.** `defaultRoom(house, floor)` in `core.js` chooses: the living room, else the largest room a makeover can change; of the floor in view if it has one. The line says "In the living room" and has
+  "Another room", which opens "Which room?" with the rooms; Send works all the while. The choice lasts until the words are cleared or the line is closed. Several rooms named: the first is changed, and the line says to ask again for the next, as before.
+  A room makeovers skip, or one the house lacks, still stops the request and says so.
 - **✕ or Escape on the answer card** puts the answer on the line by the lamp, with What changed, Show before and Undo all, at every width. The next Escape closes the line, the one after leaves the room.
 - **Under 1024 px** the hint over the chips names the lamp from the first visit until it is used, at every level.
 - **"Not keeping changes"** shows only where the browser blocks storage. Arrangements are lost on a reload in every browser, as before (`docs/FAKED.md`).
@@ -217,7 +220,7 @@ fault), a 140-character reason (two lines on a desktop, five on a phone, nothing
 
 **Not verified:** a real answer in the showroom; a real phone; a real phone keyboard (the line and dock rise above it when `visualViewport` is made to shrink, which is all headless Chrome can show); Safari, Firefox, a screen reader.
 
-**Tools.** `tools/play-ask.mjs` (57 runs with briefs 15 and 16, about 2 minutes, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
+**Tools.** `tools/play-ask.mjs` (60 runs, about 2 minutes, `--only <word>`): mouse, finger and keyboard, undo exact by the room's data, Stop, every failure sentence, which room is meant, every example offered with AI off, a line with more than it shows,
 44 px to a finger, money by level, nothing running at rest.
 `tools/ask-stub.mjs` answers a page's requests from `test/ask-replies.json` through today's `ask.js`; everything shown from it is a saved reply. `tools/film.mjs` films the frames the browser itself shows: screenshots taken while
 things move lost half of the line on a phone's page, which no frame on the screen did. `shoot.mjs` knows `ask`, `send`, `answered`, `touch`, `blocked`. `five-runs.mjs` asks in the room now and undoes it; with AI off it asks what the planner can do, and once what it can't.

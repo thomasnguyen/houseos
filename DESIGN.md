@@ -609,6 +609,11 @@ about where a control lives, it wins. The bar follows the piece only in frames t
 the house still draws nothing at rest. Floor tags are no longer drawn in the scene; room tags at floor level stay.
 The lamp and its line: `docs/design/07-ask.md`.
 
+**Ask never waits for a room.** A request that names none goes to the room in view; from the whole house to the living room; with
+one floor in view to the living room if it is there, else that floor's largest room; in a house with no living room to the
+largest. Only rooms a makeover can change count. The line says so before it is sent ("In the living room"), and "Another room"
+beside it opens the list. A room named in the words always wins.
+
 **A shop's link lives in the dock, beside the lamp.** Nothing stands over the house but the mark, the sound button and Share,
 at any level and any width; the camera keeps 50 px free for them, with a server or without.
 
