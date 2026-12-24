@@ -19,7 +19,7 @@ On 24 December 2026:
 - **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house. It has not been tried on a real phone.
 - **Firecrawl has read real shop pages.** On 23 December, of 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. On 24 December, of 8 new ones: 5 right, 1 wrong, 1 failed, 1 unchecked. [The tests, and their limits](#the-test-of-real-links).
 - **AssemblyAI has turned one computer-spoken test phrase into words.** On 24 December 2026, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed.
-- **Sentry has accepted one error report.**
+- **Sentry has accepted two test error reports,** the second without the fault of the first (below).
 - **Ask answers with a real AI on the live site:** gpt-oss-120b on Cloudflare Workers AI. Of 11 requests on 24 December, 9 changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers. [What happened](docs/live-runs.md#ask-on-the-live-site).
 
 ## One minute with it
@@ -41,7 +41,7 @@ Your own house works too. Open a scan file from "Your own scan". The house build
 | Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Two components: the rate limiter, and static hosting to serve the site | Live, 24 December 2026 | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
 | Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
 | AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
-| Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house link, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is now switched off, and no report has been sent since | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
+| Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house link, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is switched off, and on 24 December a second report went from the live site without it and was accepted | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
 
 Every key is optional. Without one, that feature says it is off and the rest works.
 
@@ -89,7 +89,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - It checks whether a piece fits where it stands. It doesn't know if it gets through the front door or up the stairs.
 - It treats every piece as a plain box. An L-shaped sofa takes up the whole rectangle.
 - A shop can change its page, or write a size in a way our code doesn't know. Then you type the size. An answer is kept for a day.
-- The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. **This way of reading them has not run on the live site yet:** it is tested on a local Convex with a stand-in for Firecrawl.
+- The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. On 24 December 2026 each of the three was pressed once on the live site: all three were read from the shop's page, in 2 to 4 seconds. The fallback has only been tried locally, against a stand-in.
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. Anyone with a house's link can change the house.
