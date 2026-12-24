@@ -16,15 +16,17 @@ export async function post(
   authorization: string,
   body: unknown,
   ms: number,
+  cancel?: AbortSignal, // when the answer is no longer needed
 ): Promise<Record<string, unknown>> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), ms);
+  const signal = cancel ? AbortSignal.any([stop.signal, cancel]) : stop.signal;
   try {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization },
       body: JSON.stringify(body),
-      signal: stop.signal,
+      signal,
     });
     if (!response.ok) throw new PartnerError(troubleFor(response.status), response.status);
     const answer: unknown = await response.json();
@@ -32,7 +34,7 @@ export async function post(
     return answer as Record<string, unknown>;
   } catch (e) {
     if (e instanceof PartnerError) throw e;
-    if (stop.signal.aborted) throw new PartnerError('timeout');
+    if (signal.aborted) throw new PartnerError('timeout');
     throw new PartnerError(e instanceof SyntaxError ? 'error' : 'offline'); // SyntaxError: the answer wasn't JSON
   } finally {
     clearTimeout(timer);

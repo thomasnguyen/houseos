@@ -18,7 +18,7 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), say = (s) => conso
 const until = async (what, f, ms = 20000) => { for (const end = Date.now() + ms; ;) { const v = await f(); if (v) return v; if (Date.now() > end) throw new Error('waited too long for ' + what); await wait(150); } };
 
 // ---------- the stand-in for the three partners ----------
-const KEYS = { FIRECRAWL_API_KEY: 'standin-firecrawl-k3y', ASSEMBLYAI_API_KEY: 'standin-assembly-k3y' }, heard = [];
+const KEYS = { FIRECRAWL_API_KEY: 'standin-firecrawl-k3y', ASSEMBLYAI_API_KEY: 'standin-assembly-k3y' }, heard = [], unanswered = [], slowOnce = []; // the last two: questions that wait a long time, kept apart because their later calls come at any moment
 let modelSays = () => ({}), tokenMode = 'ok';
 const page = (name, lines, price) => ({ markdown: `# ${name}\n\n${price}\n\n${lines.join('\n')}`, json: { is_furniture_product: true, name, kind: 'sofa', size_lines: lines, price_text: price }, metadata: { title: name, statusCode: 200 } });
 const PAGES = {
@@ -30,9 +30,10 @@ const PAGES = {
 };
 const EXAMPLES = json('web/examples.json').map((e) => e.url), examplePrice = {}, exampleDown = new Set();
 const standIn = http.createServer(async (q, r) => {
-  let raw = ''; for await (const d of q) raw += d; const body = JSON.parse(raw || '{}'), send = (code, o) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); }; heard.push({ path: q.url, auth: q.headers.authorization, body });
+  let raw = ''; for await (const d of q) raw += d; const body = JSON.parse(raw || '{}'), send = (code, o) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); }; (raw.includes('NEVER-ANSWER') ? unanswered : raw.includes('SLOW-ONCE') ? slowOnce : heard).push({ path: q.url, auth: q.headers.authorization, body });
   if (q.url === '/v2/scrape') { const p = new URL(body.url).pathname; if (EXAMPLES.some((e) => new URL(e).pathname === p)) { await wait(400); return exampleDown.has(p) ? send(500, { success: false }) : send(200, { success: true, data: page('Example sofa', ['Overall: 62"W x 33"D x 32"H'], examplePrice[p] || '$900.00') }); } return p === '/down' ? send(500, { success: false, error: 'LEAK-ME from outside' }) : send(200, { success: true, data: PAGES[p] || PAGES['/article'] }); }
   if (q.url === '/chat/completions' && raw.includes('NEVER-ANSWER')) return;
+  if (q.url === '/chat/completions' && raw.includes('SLOW-ONCE')) { const n = slowOnce.length; if (n === 1) r.once('close', () => { slowOnce.stopped = !r.writableEnded; }); return n === 1 ? undefined : send(200, { choices: [{ message: { content: JSON.stringify({ reply: 'Painted.', changes: [{ do: 'wall', colour: '#9db79a', name: 'sage', why: 'Calm.' }], cannot: [] }) } }], usage: { completion_tokens: 321 } }); }
   if (q.url === '/chat/completions') { const s = modelSays(body); return s.status ? send(s.status, { error: { message: 'LEAK-ME from outside' } }) : send(200, { choices: [{ message: { role: 'assistant', content: typeof s === 'string' ? s : JSON.stringify(s), reasoning_content: 'hm' }, finish_reason: 'stop' }] }); }
   if (q.url === '/v1/token') return tokenMode === 'hang' ? undefined : send(200, { token: 'short-lived-token', expires_in_seconds: body.expires_in_seconds });
   send(404, {});
@@ -70,7 +71,7 @@ async function main() {
   const at = Object.fromEntries(readFileSync(path.join(dir, '.env.local'), 'utf8').split('\n').filter((l) => /^CONVEX_\w+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/\s*#.*$/, '').replace(/"/g, '')]));
   assert.match(at.CONVEX_URL, /^http:\/\/(127\.0\.0\.1|localhost):/, 'only ever a local Convex'); client = new ConvexHttpClient(at.CONVEX_URL); say('a local Convex is up');
 
-  const q = (f, a) => client.query(f, a), m = (f, a) => client.mutation(f, a), no = async (p, kind, words) => { const r = await p; assert.equal(r.ok, false); assert.equal(r.kind, kind, JSON.stringify(r)); if (words) assert.match(r.message, words); return r; };
+  const q = (f, a) => client.query(f, a), asksTaken = { n: 0 }, m = async (f, a) => { const r = await client.mutation(f, a); if (r?.askId && a.slug === slug) asksTaken.n++; return r; }, no = async (p, kind, words) => { const r = await p; assert.equal(r.ok, false); assert.equal(r.kind, kind, JSON.stringify(r)); if (words) assert.match(r.message, words); return r; };
   // Convex itself turns these away: the shape is wrong, so none of our code runs (convex/utils/shapes.ts)
   const misshapen = async (p, words) => { await assert.rejects(p, (e) => { assert.match(e.message, /ArgumentValidationError/); assert.match(e.message, words); return true; }); };
   const ann = 'ann-secret-visitor-1', ben = 'ben-secret-visitor-2';
@@ -106,6 +107,7 @@ async function main() {
   say('Ask on our own proxy: the main model answers, the backup steps in when it is busy');
   setEnv({ ...KEYS, SENTRY_DSN: 'https://public:LEAK-ME@o0.ingest.sentry.io/1', FIRECRAWL_BASE_URL: base, ASSEMBLYAI_BASE_URL: base }); await until('the keys', async () => (await q(api.status.get, {})).firecrawl); assert.equal((await q(api.status.get, {})).sentryDsn, null, 'an address with a secret in it stays here');
   const asked = Date.now(), silent = await m(api.asks.start, { slug, roomId, request: 'NEVER-ANSWER', visitor: ann }); assert(silent.ok); // The model says nothing: looked at again near the end
+  const slowAsk = await m(api.asks.start, { slug, roomId, request: 'SLOW-ONCE', visitor: ann }); assert(slowAsk.ok); // Its first call says nothing, the second one answers
 
   // ---------- two people ----------
   const bens = new ConvexClient(at.CONVEX_URL); clients.push(bens); let seen = null; bens.onUpdate(api.houses.get, { slug }, (h) => { seen = h; });
@@ -203,7 +205,7 @@ async function main() {
   await until('the links', async () => heard.filter((h) => h.path === '/v2/scrape').length === 20); const third = (await m(api.houses.create, { house: made, visitor: ben })).slug; let spent = heard.length;
   const paid = { link: (s) => m(api.products.read, { slug: s, url: link('/one-too-many'), visitor: ann }), ask: (s) => m(api.asks.start, { slug: s, roomId, request: 'hello', visitor: ann }), voice: (s) => client.action(api.voice.token, { slug: s, visitor: ann }) };
   const drain = async (name, s) => { for (let n = 0; n < 1000;) { const r = await m(api.testonly.drain, { name, slug: s, from: n }); n += r.turns; if (r.message) return n; } throw new Error(name + ' has no limit'); };
-  for (const name of Object.keys(paid)) { await drain(name, slug); await no(paid[name](slug), 'busy', /This house has used its turns/); }
+  for (const name of Object.keys(paid)) { const left = await drain(name, slug); if (name === 'ask') assert([20, 21].includes(left + asksTaken.n), `a question takes one turn, however many calls it needs: ${left} left after ${asksTaken.n}`); await no(paid[name](slug), 'busy', /This house has used its turns/); }
   const site = {}; for (const name of Object.keys(paid)) { site[name] = await drain(name); await no(paid[name](third), 'busy', /HouseOS has reached its limit/); }
   assert(site.link < 40 && site.ask < 80 && site.voice < 40, 'an hour’s limit stops one script long before the day’s: ' + JSON.stringify(site));
   { const n = heard.length; for (const [p, status] of [['/big-sofa', 'ready'], ['/liar', 'needs_size']]) { const r = await m(api.products.read, { slug: third, url: link(p), visitor: ben }); assert(r.ok, 'a page read today is still there when the limit is reached: ' + JSON.stringify(r)); assert.equal((await q(api.products.get, { slug: third, productId: r.productId })).status, status); } assert.equal(heard.length, n); }
@@ -212,8 +214,9 @@ async function main() {
   await wait(2000); assert.equal(heard.length, spent, 'a refused call asks no partner'); say('a house’s limit, the whole site’s limit and every other refusal: not one request to a partner');
 
   await until('Ann to be taken off the list', async () => { await m(api.presence.beat, { slug, visitor: ben }); const l = await q(api.presence.list, { slug }); return l.length === 1 && l[0].visitor === b1.visitor; }, 75000); assert(Date.now() - beaten > 29000); say('someone who left is off the list, someone who stayed is on it');
-  const given = await until('the silent AI', async () => { const a = await q(api.asks.get, { slug, askId: silent.askId }); return a.status !== 'thinking' && a; }, 120000), took = (Date.now() - asked) / 1000; assert.equal(given.status, 'failed'); assert.match(given.message, /too long/); assert.equal(heard.filter((h) => JSON.stringify(h.body).includes('NEVER-ANSWER')).length, 2, 'main model and backup each tried once'); assert.match(log, /model: timeout/);
-  setEnv({ SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1' }); assert.equal(await until('the address', async () => (await q(api.status.get, {})).sentryDsn), 'https://public@o0.ingest.sentry.io/1'); say(`Model silent: told plainly (within ${took.toFixed(0)} s), main and backup tried`);
+  const given = await until('the silent AI', async () => { const a = await q(api.asks.get, { slug, askId: silent.askId }); return a.status !== 'thinking' && a; }, 120000), took = (Date.now() - asked) / 1000; assert.equal(given.status, 'failed'); assert.match(given.message, /too long/); assert.deepEqual(unanswered.map((h) => (/gpt-oss/.test(h.body.model) ? 'main' : 'backup')), ['main', 'main', 'backup']); assert.match(log, /model: timeout/);
+  setEnv({ SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1' }); assert.equal(await until('the address', async () => (await q(api.status.get, {})).sentryDsn), 'https://public@o0.ingest.sentry.io/1'); say(`Model silent: told plainly (within ${took.toFixed(0)} s), main twice and backup once`);
+  { const a = await q(api.asks.get, { slug, askId: slowAsk.askId }); assert.equal(a.status, 'ready', JSON.stringify(a)); assert(a.answer.seconds >= 10 && a.answer.seconds < 17, `${a.answer.seconds} s`); assert.equal(a.answer.changes.length, 1); assert.equal(slowOnce.length, 2); assert(slowOnce.stopped, 'the slow call is hung up on'); assert.match(log, /model: main answered in \d+\.\d s, 321 tokens/); say(`Model slow once: a second call answered in ${a.answer.seconds} s, and the first was stopped`); }
 
   const everything = log + JSON.stringify([given, got, seen, people, small, down, nice, broken, voice, await q(api.houses.get, { slug })]); for (const s of [...Object.values(KEYS), ann, ben, 'LEAK-ME']) assert(!everything.includes(s), 'leaked: ' + s);
   assert(!/Uncaught|Server Error/.test(log), log.slice(-3000)); say('no key, secret id or outside error text in any answer or in the log');

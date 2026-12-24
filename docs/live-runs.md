@@ -21,7 +21,7 @@ As of 24 December 2026. The tests use stand-ins on this computer, and a stand-in
 |---|---|---|---|
 | Convex | **live, 24 December 2026,** at https://determined-okapi-225.convex.site. A script in Chrome used the three examples, one fresh IKEA link (right: 224.2 × 92.1 × 92.1 cm, $899) and two windows in one house | `npm run test:convex` | nothing |
 | Firecrawl | **live, 23 December 2026.** The probe's IKEA sofa came back as on its page: 207 × 85.1 × 94 cm, $799. Twenty shop links after that, one of them with a wrong size: `docs/links.md` | `node tools/probe-partners.mjs firecrawl` | 1 page read: 5 credits |
-| The AI behind Ask (Cloudflare Workers AI) | **live, 24 December 2026.** 11 requests on the live site, all answered: see below. | `node tools/probe-partners.mjs ask` (added later, not yet run live) | 1 question, 1 to 3 model calls, more if the backup steps in |
+| The AI behind Ask (Cloudflare Workers AI) | **live, 24 December 2026.** 11 requests on the live site, all answered: see below. | `node tools/probe-partners.mjs ask` (added later, not yet run live) | 1 question, 1 to 5 model calls |
 | AssemblyAI | **live, 23 December 2026.** A Mac's voice said "make the walls green", and "Make the walls green." came back; the same again through the live site's backend on 24 December. On 24 December, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed | `node tools/probe-partners.mjs assemblyai` | 1 session of a few seconds |
 | Sentry | **live, 23 December 2026, with one fault, since fixed in the code.** It accepted one report, without the house's link in it. But that report asked Sentry to note the visitor's internet address. On 24 December the repair was confirmed from the live site: see below | `node tools/probe-partners.mjs sentry` (needs `npm start` too) | 2 events so far |
 
@@ -56,7 +56,7 @@ Each house has its own limit, and the whole site has two, one for the hour and o
 | | One house, an hour | Whole site, an hour | Whole site, a day | The worst day |
 |---|---|---|---|---|
 | Firecrawl | 12 links | 40 links | 200 links | 200 page reads, 1,000 credits |
-| The AI behind Ask | 20 questions | 80 questions | 400 questions | 1,200 model calls, 3 per question, and a few more when the backup steps in |
+| The AI behind Ask | 20 questions | 80 questions | 400 questions | 2,000 model calls: 5 per question at the very most, usually 1 or 2 |
 | AssemblyAI | 20 sessions | 40 sessions | 200 sessions | 200 minutes, 1 per session |
 
 - The hour's limits can be used all at once and then fill up again over an hour, so 60 minutes can hold up to twice the number. A day here is a fixed 24 hours that starts at an hour of its own;
@@ -96,3 +96,26 @@ The live project is `houseos` on Convex. `.env.local` here points at the local o
 | Study | Give me a bigger desk | 58 | A wide desk, $390 |
 | Living room | Add a swimming pool | 5 | Refused, with the reason |
 | Kitchen | What is the capital of France? | 4 | Refused: it only helps with the room |
+
+## Why some answers were slow, and what changed
+
+**Worked out from saved times on 24 December 2026. The change has not been timed on the real AI yet.**
+
+- **It was one slow call, not several.** All 17 calls to the main model whose times were saved (12 in `test/ask-replies.json`, 5 in `test/ask-live.json`) answered their question in one round. They took 2 to 42 seconds.
+- **Not the size of what is sent or shown.** In the trial every prompt was 10,000 to 11,100 characters. The slowest answer, 42 seconds, was 260 characters long; the longest, 657, took 8.
+- **The same request can be quick or slow.** "Add a plant by the window" took 42 seconds in the trial and 8 on the live site.
+- **Then the backup waited its turn.** It was only asked after 40 seconds. The 58-second answer above looks like that, but nobody wrote down which model gave it.
+- **Not known:** whether a slow call stands in a queue or thinks for long. The server's log now says how long each call took and how many tokens it wrote.
+
+Now, after 10 seconds the main model is asked a second time, and after 18 the backup too. The first answer that passes every check is used and the other calls are stopped. The backup follows requests
+less well, so its answer waits until 28 seconds to give the main model its chance (`convex/utils/relay.ts`, `test/relay.test.mjs`). The whole question ends at 70 seconds, before the page gives up at 75.
+
+A replay of the saved times through the new code, with no AI asked (`tools/ask-speed.mjs`):
+
+| | Median | 9 in 10 within | Slowest | Over 30 s | From the backup | Calls per question |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 7.9 s | 36.0 s | 68.0 s | 17.6% | 5.9% | 1.06 |
+| After, if a second call's time is its own | 7.9 s | 18.3 s | 42.3 s | 2.2% | 3.0% | 1.52 |
+| After, if a second call is just as slow | 8.0 s | 29.5 s | 42.4 s | 9.3% | 13.0% | 1.65 |
+
+The first two rows are 5,491 mixes of the saved times, the last 323. In the last one more answers come from the backup, which got 10 of 12 right in the trial where the main model got 12. It costs about half as many calls again.

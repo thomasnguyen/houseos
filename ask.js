@@ -1,5 +1,5 @@
 // "Ask AI" for one room: a sentence in, an ordered list of checked changes out.
-// Pure logic. The caller passes send(messages) → text, so tests can play saved replies and the token stays in server.js.
+// Pure logic. The caller passes send(messages, round, passes) → text, where passes(text) says whether an answer needs no correcting, so tests can play saved replies and the token stays in server.js.
 // The model only proposes. core.js decides what fits, the budget is a hard limit, and locked pieces and fixtures never change.
 const C = require('./web/core.js');
 const FLOORS = ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'], TO_WALL = new Set(['sofa', 'shelf', 'sideboard', 'bed', 'tv', 'desk', 'nightstand']);
@@ -189,16 +189,25 @@ async function ask({ room: raw, request, selected = null, budget = null, catalog
   const base = C.shift(C.clone(placed), -o.x0, -o.z0); // the model sees the room from 0,0
   budget = typeof budget === 'number' && isFinite(budget) ? Math.max(0, budget) : null; const cap = limitIn(request);
   const list = all.length > 60 ? C.shortlist(all, request, Infinity, base, 60) : all;
+  // What an answer comes to, worked out once: { unread }, { clash }, or what it changes and what has to be corrected
+  const seen = new Map(), look = text => { if (!seen.has(text)) seen.set(text, read(text)); return seen.get(text); };
+  function read(text) {
+    let answer; try { answer = C.parseJson(text); if (!Array.isArray(answer.changes) && typeof answer.reply !== 'string') throw 0; } catch { return { unread: true }; }
+    const got = { ...apply(base, answer, { catalog: all, budget, cap }), reply: answer.reply };
+    if (C.check(got.room, { baseline: base, budget: budget != null && C.spend(base) <= budget ? budget : undefined }).length) return { clash: true }; // should be impossible
+    return { got, fix: got.refused.filter(r => ['fit', 'budget', 'unknown'].includes(r.code) && !got.twins.has(r.why)) };
+  }
+  const passes = text => { const l = look(text); return !!l.got && !l.fix.length; };
   let best = null, previous = null, problems = null, tries = 0, unread = false; const score = r => r.changes.length - r.refused.filter(x => x.code !== 'cannot').length * .5;
   for (; tries < TRIES;) {
-    if (onTry) onTry(tries); let text, answer;
-    try { text = await send(messages({ room: base, request, selected, budget, cap, catalog: list, house, previous, problems }), tries); tries++; } catch (e) { if (best) break; throw e; }
-    try { answer = C.parseJson(text); if (!Array.isArray(answer.changes) && typeof answer.reply !== 'string') throw 0; } catch { unread = true; previous = text; problems = ['The answer was not JSON in the shape asked for']; continue; }
-    const got = { ...apply(base, answer, { catalog: all, budget, cap }), reply: answer.reply };
-    if (C.check(got.room, { baseline: base, budget: budget != null && C.spend(base) <= budget ? budget : undefined }).length) { problems = ['The changes did not work together']; previous = text; continue; } // should be impossible
+    if (onTry) onTry(tries); let text;
+    try { text = await send(messages({ room: base, request, selected, budget, cap, catalog: list, house, previous, problems }), tries, passes); tries++; } catch (e) { if (best) break; throw e; }
+    const l = look(text), { got, fix } = l; previous = text;
+    if (l.unread) { unread = true; problems = ['The answer was not JSON in the shape asked for']; continue; }
+    if (l.clash) { problems = ['The changes did not work together']; continue; }
     if (!best || score(got) > score(best) || (score(got) === score(best) && !got.changes.length)) best = got;
-    const fix = got.refused.filter(r => ['fit', 'budget', 'unknown'].includes(r.code) && !got.twins.has(r.why)); if (!fix.length) break;
-    previous = text; problems = [...new Set(fix.map(r => got.tells[r.why] || r.why))];
+    if (!fix.length) break;
+    problems = [...new Set(fix.map(r => got.tells[r.why] || r.why))];
   }
   if (!best) throw Object.assign(new Error(unread ? 'The AI’s answer couldn’t be read, so nothing has changed. Try again, or say it another way.' : 'The AI couldn’t find a change that fits.'), { status: 502, code: 'bad_answer' });
   const back = i => { if (i && typeof i === 'object') { i.x += o.x0; i.z += o.z0; } }; best.changes.forEach(c => { back(c.from); back(c.to); });
