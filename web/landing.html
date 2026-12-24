@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HouseOS: from an iPhone LiDAR scan to a house you can rearrange</title>
-<meta name="description" content="HouseOS turns an iPhone LiDAR scan of your home into a lit 3D model in your browser. Move the furniture, swap in pieces that fit, ask for a change.">
-<meta property="og:type" content="website"><meta property="og:title" content="HouseOS"><meta property="og:description" content="Your own house, small enough to rearrange. It starts with an iPhone LiDAR scan.">
+<title>HouseOS: paste a sofa link, see if it fits your house</title>
+<meta name="description" content="Paste a sofa link from a real shop. HouseOS puts the sofa in a lit 3D house at its real size and says if it fits. Your own house starts with an iPhone LiDAR scan.">
+<meta property="og:type" content="website"><meta property="og:title" content="HouseOS"><meta property="og:description" content="Paste a sofa link. See if it fits your house. Your own house starts with an iPhone LiDAR scan.">
 <meta property="og:image" content="landing/img/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#08090e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%230d0e16'/%3E%3Cpath d='M4.4 9.4 10 4.6l5.6 4.8v5.4a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1z' fill='none' stroke='%23f4ead9' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -201,12 +201,46 @@
   .tools { display: flex; align-items: center; gap: 10px; } .snd { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; min-width: 38px; padding: 0 14px 0 11px; border-radius: var(--r-pill); font-size: 13.5px; font-weight: 600; color: var(--ink-2); transition: color var(--dur-quick) var(--ease-glide), background var(--dur-quick) var(--ease-glide); }
   .snd:hover { color: var(--ink); background: rgba(244, 234, 217, .1); } .snd[aria-pressed="true"] { color: var(--ink); } .snd svg { width: 20px; height: 20px; flex: none; } .snd[aria-pressed="true"] .off, .snd:not([aria-pressed="true"]) .wave { display: none; }
   @media (max-width: 1023px), (pointer: coarse) { .snd { height: 44px; min-width: 44px; } } @media (max-width: 599px) { .tools { gap: 2px; } .snd { padding: 0; } .snd span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+  /* ================= the sofa link, and who does the work ================= */
+  h1 span { display: block; }
+  /* the box: the showroom's own field, with room for a finger */
+  .paste { margin-top: 26px; position: relative; display: flex; align-items: center; height: 56px; max-width: 500px; padding: 0 6px 0 18px; border-radius: var(--r-pill); background: var(--glass-2); border: 1px solid var(--line-2); transition: border-color var(--dur-quick) var(--ease-glide), background var(--dur-quick) var(--ease-glide); }
+  .paste:hover { border-color: rgba(244, 234, 217, .36); } .paste:focus-within { border-color: var(--ink); background: #11131d; } .paste > svg { width: 19px; height: 19px; flex: none; color: var(--ink-2); }
+  .paste input[type=text] { flex: 1; min-width: 0; height: 100%; padding: 0 12px; border: 0; background: none; color: var(--ink); font: 500 16px/1 var(--font); outline: none; text-overflow: ellipsis; } .paste input::placeholder { color: var(--ink-3); opacity: 1; }
+  .fit { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 18px; border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); font-weight: 650; font-size: 15px; white-space: nowrap; transition: transform var(--dur-quick) var(--ease-pop); } .fit svg { width: 17px; height: 17px; transition: transform var(--dur-base) var(--ease-glide); } .fit:hover svg { transform: translateX(3px); } .fit:active { transform: scale(.97); }
+  .said { margin-top: 10px; font-size: 14px; line-height: 1.4; color: var(--ink); }
+  .tries { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); } .tries span { margin-right: 4px; }
+  .tries a { position: relative; display: inline-flex; align-items: center; height: 34px; padding: 0 13px; border-radius: var(--r-pill); background: var(--raise); border: 1px solid var(--line); color: var(--ink); text-decoration: none; white-space: nowrap; transition: background var(--dur-quick) var(--ease-glide); } .tries a:hover { background: rgba(244, 234, 217, .16); } .tries a::after { content: ""; position: absolute; inset: -6px -2px; }
+  .say .row { margin-top: 24px; } .go.quiet { height: auto; padding: 8px 0; border-radius: 0; font-size: 14.5px; font-weight: 600; line-height: 1.5; background: none; color: var(--ink); border-bottom: 1px solid var(--line-2); box-shadow: none; } .go.quiet:hover { transform: none; box-shadow: none; border-color: var(--ink); }
+  .say .true { margin-top: 22px; } .with { margin-top: 6px; font-size: 13px; line-height: 1.45; color: var(--ink-3); } .with a { position: relative; color: var(--ink); text-decoration-color: var(--line-2); text-underline-offset: 3px; } .with a::after { content: ""; position: absolute; inset: -13px -6px; }
+  /* one sofa, five steps: the picture stays, the words go past it */
+  .follow { margin-top: clamp(20px, 3vw, 40px); display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); } .view { order: 2; }
+  .view .frame { position: sticky; top: max(24px, calc(50svh - 29vw * .75)); aspect-ratio: 4 / 3; max-height: calc(100svh - 48px); width: 100%; overflow: hidden; border-radius: var(--r-l); background: var(--night-2); }
+  .frame .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dur-stage) var(--ease-glide), filter var(--dur-hero) var(--ease-glide); } .frame .pic.on { opacity: 1; z-index: 1; } .frame.dim .pic { filter: brightness(.42) saturate(.7); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: var(--night); } .pair figure { position: relative; overflow: hidden; border-radius: var(--r-m); } .pair img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 36%; }
+  .pair .then { opacity: 0; } .pair.on .then { opacity: 1; transition: opacity var(--dur-stage) var(--ease-glide) 900ms; } .pair figcaption { position: absolute; left: 12px; top: 12px; font-size: 12.5px; font-weight: 600; background: var(--glass-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 4px 10px 3px; }
+  .tale > li { min-height: 58svh; display: grid; align-content: center; padding: 28px 0; } .tale > li > div { transition: opacity var(--dur-arrive) var(--ease-glide); } .follow.live .tale > li:not(.on) > div { opacity: .5; }
+  .by { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; } .by .n { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-2); display: grid; place-items: center; font-size: 12px; } .live .on .by .n { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .by a { position: relative; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; border-bottom: 1px solid var(--line-2); } .by a:hover { border-color: var(--ink); } .by a::after { content: ""; position: absolute; inset: -11px -8px; } .by svg, .names svg { width: 15px; height: 15px; color: var(--ink-2); }
+  .tale h3 { margin-top: 14px; font-size: clamp(23px, 2.1vw, 30px); line-height: 1.12; font-weight: 650; letter-spacing: -.022em; text-wrap: balance; } .tale p:not(.by) { margin-top: 12px; font-size: 16.5px; color: var(--ink-2); text-wrap: pretty; } .tale p.fine { font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+  .read { margin: 18px 0 0; border-top: 1px solid var(--line-2); font-size: 15px; font-variant-numeric: tabular-nums; } .read div { display: grid; grid-template-columns: 4em 1fr; gap: 12px; padding: 9px 0 8px; border-bottom: 1px solid var(--line); } .read dt { color: var(--ink-2); } .read dd { margin: 0; } .read.gone div { grid-template-columns: 1fr auto; } .read.gone dt { text-decoration: line-through; text-decoration-color: var(--ink-3); }
+  .both { margin-top: 18px; display: grid; gap: 8px; } .both button { padding: 12px 16px; border-radius: var(--r-m); background: var(--raise); border: 1px solid var(--line); color: var(--ink-2); font-size: 14.5px; line-height: 1.4; transition: background var(--dur-quick) var(--ease-glide); } .both b { display: block; font-weight: 650; color: var(--ink); } .both button:hover { background: var(--raise-2); } .both [aria-pressed=true] { background: rgba(244, 234, 217, .13); border-color: var(--line-2); }
+  .tale p.heard { font-size: 21px; line-height: 1.3; font-weight: 600; color: var(--ink); letter-spacing: -.01em; } #sofa > .cap { margin-top: 18px; text-align: right; }
+  /* the credits */
+  section.built { padding-bottom: clamp(56px, 7vw, 96px); } .names { list-style: none; margin: clamp(24px, 3vw, 40px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(18px, 2.4vw, 36px); } .names a { display: block; height: 100%; padding: 16px 0 12px; border-top: 1px solid var(--line-2); text-decoration: none; transition: border-color var(--dur-quick) var(--ease-glide); } .names a:hover { border-color: var(--ink); }
+  .names b { display: flex; align-items: center; gap: 6px; font-size: clamp(21px, 1.9vw, 27px); font-weight: 650; letter-spacing: -.02em; } .names span { display: block; margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--ink-2); } .for { margin-top: 32px; font-size: 17px; } .for a { position: relative; text-underline-offset: 3px; text-decoration-color: var(--line-2); font-weight: 650; } .for a::after { content: ""; position: absolute; inset: -12px -4px; } .built .cap { margin-top: 8px; max-width: 48em; }
+  @media (max-width: 1023px) { .paste { margin-top: 18px; max-width: none; } .say .row { margin-top: 16px; } .say .true { margin-top: 14px; }
+    .follow { display: block; } .view .frame { top: 0; border-radius: 0; } .view { position: sticky; top: 0; z-index: 2; margin: 0 calc(var(--gutter) * -1); background: var(--night); box-shadow: 0 24px 24px -8px var(--night); } .view .frame { position: relative; aspect-ratio: auto; height: 44svh; } .tale { max-width: 600px; } .tale > li { min-height: 50svh; align-content: start; padding: 44px 0 20px; } #sofa > .cap { text-align: left; } .names { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 719px) { .stage { --ft: 56%; } .paste { margin-top: 14px; height: 52px; padding: 0 4px 0 14px; } .paste input[type=text] { padding: 0 8px; } .fit { width: 44px; padding: 0; justify-content: center; } .fit span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tries { margin-top: 10px; gap: 6px; font-size: 13px; } .tries span { display: none; } .tries a { padding: 0 11px; } .say .row { display: none; } .say .true { margin-top: 12px; } .with { font-size: 12.5px; margin-top: 4px; } .with span { display: none; }
+    .view .frame { height: 38svh; } .names { grid-template-columns: 1fr; gap: 0; } .names a { padding: 14px 0; } }
+  @media (min-width: 1024px) and (max-width: 1240px), (min-width: 1024px) and (max-height: 800px) { .say { translate: 0 -56%; } h1 { font-size: clamp(34px, 4.1vw, 52px); } .say p.lede { margin-top: 14px; } .paste { margin-top: 18px; height: 52px; padding-right: 4px; } .fit { width: 44px; padding: 0; justify-content: center; } .fit span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tries { gap: 6px; } .tries span { display: none; } .tries a { padding: 0 11px; } .say .row { margin-top: 12px; } .say .true { margin-top: 12px; } } /* a small laptop: the words keep clear of the film's own line */
+  @media (max-width: 374px) { .tries { gap: 5px; flex-wrap: nowrap; } .tries a { padding: 0 9px; font-size: 12.5px; } }
   html, body { overflow-x: clip; } /* 15's critic: 1 px of sideways scroll at 320. clip, not hidden: hidden would make body a scroller and the stage could not be held */
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 </style>
 <noscript><style>.reel { display: block; } .reel .note[hidden] { display: block !important; } .reel :is(.pp, .beats), .snd { display: none; }</style></noscript>
 
-<a class="skip" href="#scan">Skip the film</a>
+<a class="skip" href="#sofa">Skip the film</a>
 
 <div class="take" id="take">
 <span class="mark-scan" id="mark-scan"></span><span class="stop" style="--p:0"></span><span class="stop" style="--p:.125"></span><span class="stop" style="--p:.24"></span><span class="stop" style="--p:.36"></span><span class="stop" style="--p:.5"></span><span class="stop" style="--p:.62"></span><span class="stop" style="--p:.81"></span><span class="stop" style="--p:1"></span>
@@ -224,13 +258,21 @@
   <div class="sizes" id="sizes" aria-hidden="true"></div>
   <div class="say" id="say">
     <p class="brow">Built on iPhone LiDAR and Apple RoomPlan</p>
-    <h1>Your own house, small enough to rearrange.</h1>
-    <p class="lede">HouseOS turns an iPhone LiDAR scan of your home into a lit 3D model in your browser. <span class="long">Move the furniture, swap in pieces that fit, and ask for a change.</span></p>
+    <h1><span>Paste a sofa link.</span> <span>See if it fits your house.</span></h1>
+    <p class="lede">HouseOS reads the size on the shop’s page and stands the sofa in a 3D house. <span class="long">If it doesn’t fit, you see what is in the way.</span></p>
+    <!-- a plain form and plain links: they open the showroom with ?showroom&link=<address> also when no script runs. page.js looks at the address first and brings the house along -->
+    <form class="paste" id="paste" action="./" method="get" novalidate><input type="hidden" name="showroom" value="">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.4 11.6a3 3 0 0 0 4.3 0l2.6-2.6a3 3 0 0 0-4.3-4.3L10 5.7M11.6 8.4a3 3 0 0 0-4.3 0L4.7 11A3 3 0 0 0 9 15.3l1-1"/></svg>
+      <input id="link" name="link" type="text" inputmode="url" enterkeyhint="go" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A link from any furniture shop" aria-label="A link to a sofa, or another piece, in a shop" aria-describedby="link-said">
+      <button class="fit" aria-label="See if it fits"><span>See if it fits</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></button></form>
+    <p class="said" id="link-said" role="alert" hidden></p>
+    <p class="tries"><span>Or try one</span><a href="./?showroom&amp;link=https%3A%2F%2Fwww.ikea.com%2Fus%2Fen%2Fp%2Fkivik-sofa-grann-bomstad-black-80519531%2F">IKEA Kivik</a><a href="./?showroom&amp;link=https%3A%2F%2Fwww.article.com%2Fproduct%2F22557%2Ftimber-90-sofa-olio-green">Article Timber</a><a href="./?showroom&amp;link=https%3A%2F%2Fwww.crateandbarrel.com%2Flounge-2-piece-sectional-sofa-with-chaise-lounge%2Fs321221">Crate sectional</a></p>
     <div class="row">
-      <a class="go" href="./?showroom">Open the showroom<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
+      <a class="go quiet" href="./?showroom">Open the showroom</a>
       <a class="more" href="#scan">How a scan works</a>
     </div>
     <p class="true">The showroom is a sample house you can use now. The iPhone scanner is written and has not been released.</p>
+    <p class="with">Built <span>for Build Break </span>with <a href="#sofa">Convex, Firecrawl, AssemblyAI and Sentry</a></p>
   </div>
   <div class="reel" id="reel">
     <p class="now" id="now" aria-live="polite"><span>A sample house, lit by its own lamps</span></p>
@@ -260,6 +302,59 @@
 </div>
 
 <main>
+<section class="band" id="sofa" aria-labelledby="sofa-h">
+  <h2 id="sofa-h">Follow one sofa</h2>
+  <p class="intro">A real one, from a real shop’s page. This is what happens to its link, and who does the work.</p>
+  <div class="follow" id="follow">
+    <div class="view"><div class="frame" id="frame">
+      <img class="pic" data-pic="room" src="landing/img/sofa-room.jpg" srcset="landing/img/sofa-room-720.jpg 720w, landing/img/sofa-room.jpg 1120w" sizes="(max-width: 1023px) 100vw, 58vw" width="1120" height="840" loading="lazy" decoding="sync" alt="The sample living room at night with its own dark blue sofa.">
+      <img class="pic on" data-pic="fits" src="landing/img/sofa-fits.jpg" srcset="landing/img/sofa-fits-720.jpg 720w, landing/img/sofa-fits.jpg 1120w" sizes="(max-width: 1023px) 100vw, 58vw" width="1120" height="840" loading="lazy" decoding="sync" alt="The same room with the shop’s sofa in place of the old one: green, three seats, at its real size.">
+      <img class="pic" data-pic="no" src="landing/img/sofa-no.jpg" srcset="landing/img/sofa-no-720.jpg 720w, landing/img/sofa-no.jpg 1120w" sizes="(max-width: 1023px) 100vw, 58vw" width="1120" height="840" loading="lazy" decoding="sync" alt="The same room with a much bigger sofa drawn as a red outline. One corner of it runs into a paper lamp, which has a red ring round its foot.">
+      <img class="pic" data-pic="green" src="landing/img/sofa-green.jpg" srcset="landing/img/sofa-green-720.jpg 720w, landing/img/sofa-green.jpg 1120w" sizes="(max-width: 1023px) 100vw, 58vw" width="1120" height="840" loading="lazy" decoding="sync" alt="The same room with green walls. The green sofa now stands across the room, facing the armchair.">
+      <div class="pic pair" data-pic="pair"><figure><img src="landing/img/sofa-mine.jpg" width="560" height="840" loading="lazy" decoding="sync" alt="The living room from one side. The green sofa stands with its back to us."><img class="then" src="landing/img/sofa-mine-moved.jpg" width="560" height="840" loading="lazy" decoding="sync" alt="The same, after the sofa was moved across the room."><figcaption>Your window</figcaption></figure><figure><img src="landing/img/sofa-theirs.jpg" width="560" height="840" loading="lazy" decoding="sync" alt="The same living room from another side, in a second window."><img class="then" src="landing/img/sofa-theirs-moved.jpg" width="560" height="840" loading="lazy" decoding="sync" alt="There too the sofa has moved."><figcaption>Your friend’s window</figcaption></figure></div>
+    </div></div>
+    <ol class="tale">
+      <li data-pic="room"><div><p class="by"><span class="n">1</span><a href="https://firecrawl.dev" target="_blank" rel="noopener">Firecrawl<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4.5h4.5V9M15 5l-6 6"/></svg></a></p>
+        <h3>Firecrawl opens the shop’s page</h3>
+        <p>You paste the link. Firecrawl opens the page and hands us its text. Our code finds the name, the price and the size in it.</p>
+        <dl class="read"><div><dt>name</dt><dd>Timber 90" Sofa - Olio Green</dd></div><div><dt>size</dt><dd>228.6 × 91.4 cm, 82.6 cm high</dd></div><div><dt>price</dt><dd>$1,299</dd></div><div><dt>shop</dt><dd>article.com</dd></div></dl>
+        <p class="fine">Read from the shop’s page on 23 December 2026. The price may have changed since.</p></div></li>
+      <li data-pic="fits"><div><p class="by"><span class="n">2</span><span>Our own code</span></p>
+        <h3>Our own code says if it fits</h3>
+        <p>It measures the sofa against the walls, the doorways and the other furniture. No AI has a say in the answer.</p>
+        <div class="both" role="group" aria-label="Two sofas, two answers"><button type="button" data-pic="fits" aria-pressed="true"><b>Article Timber</b><span>Fits in the living room.</span></button><button type="button" data-pic="no" aria-pressed="false"><b>Crate sectional</b><span>Doesn’t fit. The paper shade floor lamp is in the way.</span></button></div>
+        <p class="fine">The shape is our nearest 3D model, stretched to the real size.</p></div></li>
+      <li data-pic="pair"><div><p class="by"><span class="n">3</span><a href="https://www.convex.dev" target="_blank" rel="noopener">Convex<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4.5h4.5V9M15 5l-6 6"/></svg></a></p>
+        <h3>Convex shows it in every window</h3>
+        <p>Send a friend the link to your house. Move the sofa, and it moves in their window too. Convex runs the fit check again, then saves the room.</p></div></li>
+      <li data-pic="green"><div><p class="by"><span class="n">4</span><a href="https://www.assemblyai.com" target="_blank" rel="noopener">AssemblyAI<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4.5h4.5V9M15 5l-6 6"/></svg></a></p>
+        <h3>AssemblyAI writes down what you say</h3>
+        <p>Press the microphone and ask for a change. AssemblyAI turns your speech into words, and you read them before they are sent.</p>
+        <p class="heard">“Make the walls green.”</p>
+        <p class="fine">So far it has heard this from a computer’s voice, not from a person.</p></div></li>
+      <li data-pic="green" data-dim><div><p class="by"><span class="n">5</span><a href="https://sentry.io" target="_blank" rel="noopener">Sentry<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4.5h4.5V9M15 5l-6 6"/></svg></a></p>
+        <h3>Sentry tells us when something breaks</h3>
+        <p>If the page fails in your browser, the error goes to Sentry, so we can fix it. The private parts are taken out before it leaves.</p>
+        <dl class="read gone"><div><dt>your house’s link</dt><dd>taken out</dd></div><div><dt>the shop’s link</dt><dd>taken out</dd></div><div><dt>what you asked for</dt><dd>taken out</dd></div></dl></div></li>
+    </ol>
+  </div>
+  <p class="cap">The pictures are drawn by the showroom, in the sample house.</p>
+</section>
+
+<section class="band" id="change" aria-labelledby="change-h">
+  <h2 id="change-h">Then it is yours to change</h2>
+  <p class="intro">This is the showroom itself, recorded. Everything in it works today.</p>
+  <div class="does">
+    <div class="steps" role="tablist" aria-label="Three things to do" id="steps">
+      <button class="step" role="tab" aria-selected="true" aria-controls="screen" id="step-0" data-k="0"><i></i><span class="n">1</span><span><b>Go into a room</b><span class="t">The floor above lifts away and the other rooms go dark.</span></span></button>
+      <button class="step" role="tab" aria-selected="false" aria-controls="screen" id="step-1" data-k="1" tabindex="-1"><i></i><span class="n">2</span><span><b>Move a piece, or swap it</b><span class="t">Only pieces that fit that exact spot are offered.</span></span></button>
+      <button class="step" role="tab" aria-selected="false" aria-controls="screen" id="step-2" data-k="2" tabindex="-1"><i></i><span class="n">3</span><span><b>Ask for a change</b><span class="t">“Swap the sofa for something smaller and add a plant, under $700.”</span></span></button>
+    </div>
+    <div class="screen" id="screen" role="tabpanel" aria-labelledby="step-0"></div>
+  </div>
+  <p class="cap">Recorded in the showroom. The catalog is a sample: its prices are made up.</p>
+</section>
+
 <section class="band" id="scan" aria-labelledby="scan-h">
   <h2 id="scan-h">How a scan works</h2>
   <p class="intro">Recent iPhone and iPad Pro models carry a LiDAR sensor: it times light to measure how far away things are. A camera sees a picture; LiDAR measures the room, with light of its own. Walk it slowly round a room and you get that room back as measurements.</p>
@@ -290,20 +385,6 @@
   </div>
 </section>
 
-<section class="band" id="change" aria-labelledby="change-h">
-  <h2 id="change-h">Then it is yours to change</h2>
-  <p class="intro">This is the showroom itself, recorded. Everything in it works today.</p>
-  <div class="does">
-    <div class="steps" role="tablist" aria-label="Three things to do" id="steps">
-      <button class="step" role="tab" aria-selected="true" aria-controls="screen" id="step-0" data-k="0"><i></i><span class="n">1</span><span><b>Go into a room</b><span class="t">The floor above lifts away and the other rooms go dark.</span></span></button>
-      <button class="step" role="tab" aria-selected="false" aria-controls="screen" id="step-1" data-k="1" tabindex="-1"><i></i><span class="n">2</span><span><b>Move a piece, or swap it</b><span class="t">Only pieces that fit that exact spot are offered.</span></span></button>
-      <button class="step" role="tab" aria-selected="false" aria-controls="screen" id="step-2" data-k="2" tabindex="-1"><i></i><span class="n">3</span><span><b>Ask for a change</b><span class="t">“Swap the sofa for something smaller and add a plant, under $700.”</span></span></button>
-    </div>
-    <div class="screen" id="screen" role="tabpanel" aria-labelledby="step-0"></div>
-  </div>
-  <p class="cap">Recorded in the showroom. The catalog is a sample: its prices are made up.</p>
-</section>
-
 <section class="door" aria-labelledby="door-h">
   <picture><source media="(max-width: 719px)" srcset="landing/img/room-phone.jpg" width="900" height="1200">
   <img src="landing/img/room-1600.jpg" srcset="landing/img/room-800.jpg 800w, landing/img/room-1600.jpg 1600w, landing/img/room-2400.jpg 2400w" sizes="100vw" width="2400" height="1500" loading="lazy" decoding="sync" alt="The sample living room at night, seen from above: a sofa, two paper lamps, a rug, a TV glowing pink on a dusty rose wall."></picture>
@@ -311,6 +392,13 @@
     <div><h2 id="door-h">Start with the sample house.</h2><p>Two floors, nine rooms, furnished and lit. Yours starts with a scan.</p></div>
     <a class="go" href="./?showroom">Open the showroom<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
   </div>
+</section>
+
+<section class="band built" id="built" aria-labelledby="built-h">
+  <h2 id="built-h">Built with</h2>
+  <ul class="names"><li><a href="https://www.convex.dev" target="_blank" rel="noopener"><b>Convex<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4.5h4.5V9M15 5l-6 6"/></svg></b><span>Saves the house and keeps every window in step.</span></a></li><li><a href="https://firecrawl.dev" target="_blank" rel="noopener"><b>Firecrawl<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4.5h4.5V9M15 5l-6 6"/></svg></b><span>Opens the shop’s page.</span></a></li><li><a href="https://www.assemblyai.com" target="_blank" rel="noopener"><b>AssemblyAI<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4.5h4.5V9M15 5l-6 6"/></svg></b><span>Turns speech into words.</span></a></li><li><a href="https://sentry.io" target="_blank" rel="noopener"><b>Sentry<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4.5h4.5V9M15 5l-6 6"/></svg></b><span>Tells us when something breaks.</span></a></li></ul>
+  <p class="for">Built for <a href="https://buildbreak.sh" target="_blank" rel="noopener">Build Break</a>, a five-week build event from Convex and partners.</p>
+  <p class="cap">Also in use, and not a Build Break partner: Cloudflare Workers AI runs gpt-oss-120b, the model that answers Ask. The house is drawn with three.js.</p>
 </section>
 </main>
 <footer><span>HouseOS is a proof of concept.</span><span>The catalog and its prices are samples. The light is drawn, not measured.</span></footer>

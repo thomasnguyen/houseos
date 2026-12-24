@@ -108,7 +108,7 @@ let moved = false; for (const e of ['wheel', 'touchmove', 'keydown', 'pointerdow
 const LEFT = 'houseos:left', back = () => { try { const y = Number(sessionStorage.getItem(LEFT)); sessionStorage.removeItem(LEFT); return performance.getEntriesByType('navigation')[0]?.type === 'navigate' ? 0 : y; } catch { return 0; } };
 addEventListener('pagehide', () => { try { if (document.documentElement.classList.contains('scrub')) sessionStorage.setItem(LEFT, String(Math.round(scrollY))); } catch {} });
 function track(on) {
-  const root = document.documentElement; if (root.classList.contains('scrub') === on) return; const read = scrollY > stage.offsetHeight * .6 && ['.facts', '#change', '.door'].map($).find((e) => e.getBoundingClientRect().bottom > 0), y = read ? read.getBoundingClientRect().top : 0, left = on ? back() : 0;
+  const root = document.documentElement; if (root.classList.contains('scrub') === on) return; const read = scrollY > stage.offsetHeight * .6 && ['#sofa', '#change', '.facts', '.door'].map($).find((e) => e.getBoundingClientRect().bottom > 0), y = read ? read.getBoundingClientRect().top : 0, left = on ? back() : 0;
   root.style.overflowAnchor = 'none'; root.classList.toggle('scrub', on); if (on && !moved && left > 0) scrollTo({ top: left, behavior: 'instant' }); else if (read) scrollBy({ top: read.getBoundingClientRect().top - y, behavior: 'instant' }); requestAnimationFrame(() => { root.style.overflowAnchor = ''; });
 }
 function onScroll() {
@@ -147,7 +147,7 @@ for (const e of ['touchstart', 'wheel', 'keydown', 'pointerdown']) addEventListe
 $('#again').addEventListener('click', () => { if (!film || side !== 'scan' || !film.over) return; free(); const go = (t) => scrollTo({ top: take.offsetTop + pOf(t) * (take.offsetHeight - stage.offsetHeight), behavior: 'instant' }); let t = 0, was = 0; go(1); onScroll();
   const run = (now) => { auto = requestAnimationFrame(run); if (cutting || film.over || (!t && film.time > 900)) { was = now; return; } t = Math.min(film.T.end + 1, (t || film.time) + Math.min(50, now - (was || now))); was = now; go(Math.max(1, t)); if (t > film.T.end) { cancelAnimationFrame(auto); auto = 0; } }; auto = requestAnimationFrame(run); });
 addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
-document.querySelector('.more')?.addEventListener('click', (e) => { if (!document.documentElement.classList.contains('scrub')) return; e.preventDefault(); $('#mark-scan').scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' }); });
+document.querySelector('.say .more')?.addEventListener('click', (e) => { if (!document.documentElement.classList.contains('scrub')) return; e.preventDefault(); $('#mark-scan').scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' }); });
 
 // ---------- 17: leaving for the showroom is one move, not a page that starts cold (section 8) ----------
 // The words step aside while the house goes to where the showroom keeps it, or goes into the room that was tapped, by the showroom's own travel (house.js, go()). That last frame is
@@ -161,7 +161,13 @@ async function leave(href, room) {
   const t0 = performance.now(); await new Promise((ok) => { const f = () => (view.resting() || performance.now() - t0 > 2500 ? ok() : requestAnimationFrame(f)); requestAnimationFrame(f); }); // the travel, then the walls that follow it
   try { view.liveOnce(); sessionStorage.setItem(FRAME, JSON.stringify({ at: Date.now(), to: new URL(href, location.href).search, w: innerWidth, h: innerHeight, cw: canvas.clientWidth, frame: canvas.toDataURL('image/jpeg', .86) })); } catch { try { sessionStorage.removeItem(FRAME); } catch {} } go();
 }
-for (const a of document.querySelectorAll('a.go')) a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return; e.preventDefault(); leave(a.getAttribute('href')); });
+for (const a of document.querySelectorAll('a.go, .tries a')) a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return; e.preventDefault(); leave(a.getAttribute('href')); });
+// ---------- a sofa's link: into the showroom with it (?showroom&link=<address>), where it is read and tried ----------
+// The same rule for an address as the showroom's own field (link.js): https, a real host, no name or password in it. A shop's name without the first part is fine
+const field = $('#link'), wrong = $('#link-said');
+function address(t) { t = String(t).trim(); t = /https?:[/][/]\S+/i.exec(t)?.[0] || t; if (!/^[a-z][a-z\d+.-]*:/i.test(t)) t = 'https:' + t; try { const u = new URL(t.replace(/^http:/i, 'https:')); return u.protocol === 'https:' && !u.username && !u.password && /^([a-z\d-]+\.)+[a-z]{2,}$/i.test(u.hostname) && u.href.length <= 2000 ? u.href : null; } catch { return null; } }
+$('#paste').addEventListener('submit', (e) => { e.preventDefault(); const url = address(field.value); if (!field.value.trim()) return field.focus(); if (!url) { wrong.textContent = 'That isn’t a link. Copy the address of the sofa’s own page in the shop.'; wrong.hidden = false; field.setAttribute('aria-invalid', 'true'); field.focus(); return lay(); } field.blur(); leave('./?showroom&link=' + encodeURIComponent(url)); });
+field.addEventListener('input', () => { if (wrong.hidden) return; wrong.hidden = true; field.removeAttribute('aria-invalid'); lay(); }); field.addEventListener('paste', () => setTimeout(() => { if (address(field.value)) $('#paste').requestSubmit(); })); // a whole link was pasted: that is the question, as in the showroom
 addEventListener('pageshow', (e) => { if (!e.persisted || !leaving) return; leaving = null; document.documentElement.classList.remove('leaving'); cut.getAnimations().forEach((a) => a.cancel()); if (!film) return; if (film.over) { view.focusHouse(1); rested(); } else { view.invalidate(); onScroll(); if (side === 'rest' && !wasOver) { wanted = true; run(film.time); } } }); // Back, to a page the browser had kept
 // Nothing draws when the stage is out of view. The clock's film waits when less than a third of it shows; the scroll bar's goes on catching up until none does.
 // Thrown right past the track, the house is lit by the time it is seen again. Out and back in quickly comes as two changes in one call: the last one is how things are
@@ -179,6 +185,16 @@ let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = s
     hint.classList.toggle('on', !!room); if (room) { hint.textContent = 'Open the ' + room.name.replace(/^[A-Z]/, (c) => c.toLowerCase()); hint.style.transform = `translate(${e.clientX - b.left + 14}px, ${e.clientY - b.top + 16}px)`; } });
   canvas.addEventListener('pointerleave', () => { if (!film?.over) return; at = null; view.hint(null); hint.classList.remove('on'); });
   canvas.addEventListener('pointerdown', () => hint.classList.remove('on'));
+}
+
+// ---------- one sofa, followed: the step nearest the middle of what the picture leaves free has the picture ----------
+{ const box = $('#follow'), frame = $('#frame'), steps = [...document.querySelectorAll('.tale > li')], both = [...document.querySelectorAll('.both button')]; let on = null, choice = 'fits', due = 0;
+  const show = (k) => { for (const p of frame.querySelectorAll('.pic')) p.classList.toggle('on', p.dataset.pic === k); }, of = (s) => (s.dataset.pic === 'fits' ? choice : s.dataset.pic);
+  const look = () => { due = 0; const b = box.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return; const f = frame.getBoundingClientRect(), from = innerWidth < 1024 ? Math.max(0, f.bottom) : 0, mid = from + (innerHeight - from) * (innerWidth < 1024 ? .3 : .5), s = steps.find((s) => s.getBoundingClientRect().bottom > mid) || steps.at(-1); if (s === on) return;
+    on = s; for (const o of steps) o.classList.toggle('on', o === s); show(of(s)); frame.classList.toggle('dim', 'dim' in s.dataset); }, soon = () => { due ||= requestAnimationFrame(look); };
+  for (const b of both) b.addEventListener('click', () => { choice = b.dataset.pic; for (const o of both) o.setAttribute('aria-pressed', String(o === b)); show(choice); });
+  box.classList.add('live'); addEventListener('scroll', soon, { passive: true }); addEventListener('resize', soon); look();
+  document.querySelector('.with a').addEventListener('click', (e) => { e.preventDefault(); free(); $('#sofa').scrollIntoView({ behavior: 'instant' }); }); // past the film in one step: smoothly it would be rushed through
 }
 
 // ---------- the three films of the showroom: one screen, played once each when they come into view ----------
