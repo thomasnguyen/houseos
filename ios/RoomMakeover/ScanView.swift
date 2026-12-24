@@ -27,7 +27,7 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
     private let images = CIContext()
     private let label = UILabel()
     private let main = UIButton(configuration: .borderedProminent())
-    private let next = UIButton(configuration: .borderedProminent())
+    private let nextRoom = UIButton(configuration: .borderedProminent())
     private let cancel = UIButton(configuration: .bordered())
 
     override func viewDidLoad() {
@@ -36,15 +36,15 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
         capture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         capture.delegate = self
         view.addSubview(capture)
-        next.setTitle("Next room", for: .normal)
+        nextRoom.setTitle("Next room", for: .normal)
         main.addAction(UIAction { [weak self] _ in self?.mainTapped() }, for: .touchUpInside)
-        next.addAction(UIAction { [weak self] _ in self?.keep(); self?.startRoom() }, for: .touchUpInside)
+        nextRoom.addAction(UIAction { [weak self] _ in self?.keep(); self?.startRoom() }, for: .touchUpInside)
         cancel.addAction(UIAction { [weak self] _ in self?.cancelTapped() }, for: .touchUpInside)
         label.font = .preferredFont(forTextStyle: .headline)
         label.textColor = .white
         label.textAlignment = .center
         label.numberOfLines = 0
-        let buttons = UIStackView(arrangedSubviews: [cancel, next, main])
+        let buttons = UIStackView(arrangedSubviews: [cancel, nextRoom, main])
         buttons.spacing = 12
         let bar = UIStackView(arrangedSubviews: [label, buttons])
         bar.axis = .vertical
@@ -76,7 +76,7 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
     private func refresh() {
         guard isViewLoaded else { return }
         main.isEnabled = step == .scanning || step == .review
-        next.isHidden = step != .review
+        nextRoom.isHidden = step != .review
         cancel.setTitle(step == .review ? "Redo room" : "Cancel", for: .normal)
         cancel.isEnabled = step != .merging
         switch step {
