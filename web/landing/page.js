@@ -202,7 +202,7 @@ let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = s
   let cur = -1, vid = null, auto = false, started = false, first = true;
   function show(k, play = true) {
     cur = k; steps.forEach((s, n) => { s.setAttribute('aria-selected', String(n === k)); s.tabIndex = n === k ? 0 : -1; s.style.setProperty('--u', 0); }); screen.setAttribute('aria-labelledby', 'step-' + k);
-    const old = [...screen.children], poster = document.createElement('img'); poster.loading = first ? 'lazy' : 'eager'; first = false; poster.decoding = 'sync'; poster.src = src(k) + (calm ? '-end.jpg' : '.jpg'); poster.alt = ['The showroom going into the living room.', 'The showroom swapping the sofa for one that fits.', 'The showroom answering a request for a change, typed in.'][k]; poster.className = 'on'; screen.append(poster);
+    const old = [...screen.children], poster = document.createElement('img'); poster.loading = first ? 'lazy' : 'eager'; first = false; poster.decoding = 'sync'; poster.src = src(k) + (calm ? '-end.jpg' : '.jpg'); poster.alt = ['The showroom going into the living room.', 'The showroom swapping the sofa for one that fits.', 'The showroom giving the living room a makeover: five small lit arrows, each with the name of its piece, carry the changes in together.'][k]; poster.className = 'on'; screen.append(poster);
     if (vid) { vid.pause(); vid = null; } setTimeout(() => old.forEach((o) => o.remove()), 240);
     if (!play || calm) { steps[k].style.setProperty('--u', 1); return; }
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = src(k) + '.mp4'; v.setAttribute('aria-hidden', 'true'); vid = v;
