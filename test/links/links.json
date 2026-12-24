@@ -1,0 +1,278 @@
+{
+  "about": "Twenty shop links, chosen before any page was read by the app. Rule: docs/overnight.md section 4. Frozen: the SHA-256 of this file is in docs/links.md. `place` counts single-product pages of that kind only, category pages skipped.",
+  "chosen": "2026-12-23",
+  "links": [
+    {
+      "id": "ikea-sofa-1",
+      "set": "development",
+      "shop": "IKEA",
+      "kind": "sofa",
+      "url": "https://www.ikea.com/us/en/p/kivik-sofa-grann-bomstad-black-80519531/",
+      "found": {
+        "how": "shop listing",
+        "listing": "https://www.ikea.com/us/en/cat/sofas-sectionals-fu003/",
+        "sort": "the shop’s default",
+        "place": 1
+      }
+    },
+    {
+      "id": "ikea-table",
+      "set": "development",
+      "shop": "IKEA",
+      "kind": "dining table",
+      "url": "https://www.ikea.com/us/en/p/alhult-extendable-table-black-brown-20600789/",
+      "found": {
+        "how": "shop listing",
+        "listing": "https://www.ikea.com/us/en/cat/dining-tables-21825/",
+        "sort": "the shop’s default",
+        "place": 1
+      }
+    },
+    {
+      "id": "ikea-bed",
+      "set": "development",
+      "shop": "IKEA",
+      "kind": "bed",
+      "url": "https://www.ikea.com/us/en/p/tarva-bed-frame-pine-luroey-s29007794/",
+      "found": {
+        "how": "shop listing",
+        "listing": "https://www.ikea.com/us/en/cat/beds-bm003/",
+        "sort": "the shop’s default",
+        "place": 1
+      }
+    },
+    {
+      "id": "wayfair-sofa-1",
+      "set": "development",
+      "shop": "Wayfair",
+      "kind": "sofa",
+      "url": "https://www.wayfair.com/furniture/pdp/latitude-run-minimore-modern-style-91w-wallas-3seater-sofa-w011285997.html",
+      "found": {
+        "how": "web search",
+        "query": "\"/furniture/pdp/\" sofa Wayfair reviews 3 seater sofa",
+        "site": "wayfair.com",
+        "place": 1,
+        "why": "the listing answered with a “press and hold” human check, so it was left alone"
+      }
+    },
+    {
+      "id": "wayfair-table",
+      "set": "development",
+      "shop": "Wayfair",
+      "kind": "dining table",
+      "url": "https://www.wayfair.com/furniture/pdp/17-stories-dining-table-w011002009.html",
+      "found": {
+        "how": "web search",
+        "query": "\"/furniture/pdp/\" dining table Wayfair reviews",
+        "site": "wayfair.com",
+        "place": 1,
+        "why": "the listing answered with a “press and hold” human check, so it was left alone"
+      }
+    },
+    {
+      "id": "wayfair-bed",
+      "set": "development",
+      "shop": "Wayfair",
+      "kind": "bed",
+      "url": "https://www.wayfair.com/furniture/pdp/the-twillery-co-platform-bed-w001595285.html",
+      "found": {
+        "how": "web search",
+        "query": "\"/furniture/pdp/\" bed Wayfair reviews platform bed",
+        "site": "wayfair.com",
+        "place": 1,
+        "why": "the listing answered with a “press and hold” human check, so it was left alone"
+      }
+    },
+    {
+      "id": "westelm-sofa-1",
+      "set": "development",
+      "shop": "West Elm",
+      "kind": "sofa",
+      "url": "https://www.westelm.com/products/shelter-sofa-h1695/",
+      "found": {
+        "how": "web search",
+        "query": "West Elm sofa product page westelm.com products sofa",
+        "site": "westelm.com",
+        "place": 1,
+        "why": "the listing answered 403 “access denied”"
+      }
+    },
+    {
+      "id": "westelm-table",
+      "set": "development",
+      "shop": "West Elm",
+      "kind": "dining table",
+      "url": "https://www.westelm.com/products/mid-century-modern-extendable-dining-table-h10973/?pkey=cshop-by-room&sb=WE",
+      "found": {
+        "how": "web search",
+        "query": "West Elm dining table product page westelm.com products dining table",
+        "site": "westelm.com",
+        "place": 1,
+        "why": "the listing answered 403 “access denied”"
+      }
+    },
+    {
+      "id": "westelm-bed",
+      "set": "development",
+      "shop": "West Elm",
+      "kind": "bed",
+      "url": "https://www.westelm.com/products/mid-century-bedframe-acorn-h001/",
+      "found": {
+        "how": "web search",
+        "query": "West Elm bed product page westelm.com products bed",
+        "site": "westelm.com",
+        "place": 1,
+        "why": "the listing answered 403 “access denied”"
+      }
+    },
+    {
+      "id": "article-sofa-1",
+      "set": "development",
+      "shop": "Article",
+      "kind": "sofa",
+      "url": "https://www.article.com/product/22557/timber-90-sofa-olio-green",
+      "found": {
+        "how": "shop listing",
+        "listing": "https://www.article.com/browse/1/sofas",
+        "sort": "the shop’s default",
+        "place": 1
+      }
+    },
+    {
+      "id": "article-table",
+      "set": "development",
+      "shop": "Article",
+      "kind": "dining table",
+      "url": "https://www.article.com/product/30109/plumas-37-5-57-25-extendable-dining-table-white-oak",
+      "found": {
+        "how": "shop listing",
+        "listing": "https://www.article.com/browse/10/tables-dining-tables",
+        "sort": "the shop’s default",
+        "place": 1
+      }
+    },
+    {
+      "id": "article-bed",
+      "set": "development",
+      "shop": "Article",
+      "kind": "bed",
+      "url": "https://www.article.com/product/31306/lenia-king-panel-bed-walnut",
+      "found": {
+        "how": "shop listing",
+        "listing": "https://www.article.com/browse/14/bedroom-beds",
+        "sort": "the shop’s default",
+        "place": 1
+      }
+    },
+    {
+      "id": "ikea-sofa-2",
+      "set": "held-out",
+      "shop": "IKEA",
+      "kind": "sofa",
+      "url": "https://www.ikea.com/us/en/p/uppland-sofa-kilanda-light-beige-s39442484/",
+      "found": {
+        "how": "shop listing",
+        "listing": "https://www.ikea.com/us/en/cat/sofas-sectionals-fu003/",
+        "sort": "the shop’s default",
+        "place": 2
+      }
+    },
+    {
+      "id": "wayfair-sofa-2",
+      "set": "held-out",
+      "shop": "Wayfair",
+      "kind": "sofa",
+      "url": "https://www.wayfair.com/furniture/pdp/lark-manor-91-lawson-3-seater-sofa-with-deep-seats-w112867821.html",
+      "found": {
+        "how": "web search",
+        "query": "\"/furniture/pdp/\" sofa Wayfair reviews 3 seater sofa",
+        "site": "wayfair.com",
+        "place": 2,
+        "why": "the listing answered with a “press and hold” human check, so it was left alone"
+      }
+    },
+    {
+      "id": "westelm-sofa-2",
+      "set": "held-out",
+      "shop": "West Elm",
+      "kind": "sofa",
+      "url": "https://www.westelm.com/products/haven-sofa-84-h3421/",
+      "found": {
+        "how": "web search",
+        "query": "West Elm sofa product page westelm.com products sofa",
+        "site": "westelm.com",
+        "place": 2,
+        "why": "the listing answered 403 “access denied”"
+      }
+    },
+    {
+      "id": "article-sofa-2",
+      "set": "held-out",
+      "shop": "Article",
+      "kind": "sofa",
+      "url": "https://www.article.com/product/30333/timber-90-leather-sofa-charme-tan",
+      "found": {
+        "how": "shop listing",
+        "listing": "https://www.article.com/browse/1/sofas",
+        "sort": "the shop’s default",
+        "place": 2
+      }
+    },
+    {
+      "id": "amazon-sofa",
+      "set": "held-out",
+      "shop": "Amazon",
+      "kind": "sofa",
+      "url": "https://us.amazon.com/Upholstered-Sofa-Deep-Seat-Apartment/dp/B0H4XBB6TM/ref=_sad",
+      "found": {
+        "how": "web search",
+        "query": "Amazon sofa product page amazon.com dp sofa",
+        "site": "amazon.com",
+        "place": 1,
+        "why": "robots.txt refuses Claude-User by name, so no page there was opened"
+      }
+    },
+    {
+      "id": "target-sofa",
+      "set": "held-out",
+      "shop": "Target",
+      "kind": "sofa",
+      "url": "https://www.target.com/p/3-seater-couch-88-comfy-sofa-with-deep-seat-modern-sofa-couch-for-living-room-office-bedroom-apartment-rust/-/A-1012067377",
+      "found": {
+        "how": "web search",
+        "query": "\"target.com/p/\" sofa 3 seater sofa reviews",
+        "site": "target.com",
+        "place": 1,
+        "why": "the listing answered with a “press and hold” human check, so it was left alone"
+      }
+    },
+    {
+      "id": "cb2-sofa",
+      "set": "held-out",
+      "shop": "CB2",
+      "kind": "sofa",
+      "url": "https://cb2.com/club-77-sleeper-sofa/f15676",
+      "found": {
+        "how": "web search",
+        "query": "CB2 sofa product page cb2.com sofa",
+        "site": "cb2.com",
+        "place": 1,
+        "why": "the listing answered 403 “access denied”"
+      }
+    },
+    {
+      "id": "crate-sofa",
+      "set": "held-out",
+      "shop": "Crate & Barrel",
+      "kind": "sofa",
+      "url": "https://www.crateandbarrel.com/lounge-2-piece-sectional-sofa-with-chaise-lounge/s321221",
+      "found": {
+        "how": "web search",
+        "query": "Crate & Barrel sofa product page crateandbarrel.com sofa",
+        "site": "crateandbarrel.com",
+        "place": 1,
+        "why": "the listing answered 403 “access denied”"
+      }
+    }
+  ]
+}

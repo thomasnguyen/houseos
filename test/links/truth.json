@@ -1,0 +1,228 @@
+{
+  "about": "What each shop’s page said when an agent opened it in an ordinary browser on 23 December 2026. An agent read these; no person has checked them. Sizes are in metres, worked out from the inches. sizeWords puts a label and its value on one line; both are the page’s exact words. null: the page does not give one number for that side.",
+  "links": {
+    "ikea-sofa-1": {
+      "truth": "read",
+      "name": "KIVIK Sofa, Grann/Bomstad black",
+      "nameMust": [
+        "kivik"
+      ],
+      "price": 1299,
+      "currency": "USD",
+      "width": 2.2701,
+      "depth": 0.9493,
+      "height": 0.8287,
+      "inches": {
+        "width": 89.375,
+        "depth": 37.375,
+        "height": 32.625
+      },
+      "sizeWords": [
+        "Depth 37 3/8 \"",
+        "Height 32 5/8 \"",
+        "Width 89 3/8 \""
+      ]
+    },
+    "ikea-table": {
+      "truth": "read",
+      "name": "ÅLHULT Extendable table, black/brown",
+      "nameMust": [
+        "ålhult"
+      ],
+      "price": 199.99,
+      "currency": "USD",
+      "width": 0.8001,
+      "depth": null,
+      "height": 0.7493,
+      "inches": {
+        "width": 31.5,
+        "depth": null,
+        "height": 29.5
+      },
+      "sizeWords": [
+        "Height 29 1/2 \"",
+        "Max. length 66 7/8 \"",
+        "Min. length 47 1/4 \"",
+        "Width 31 1/2 \""
+      ],
+      "note": "An extending table. The page calls the short side \"Width\" and gives two lengths, so there is no single third size and no line called depth."
+    },
+    "ikea-bed": {
+      "truth": "read",
+      "name": "TARVA Bed frame, pine/Luröy, Queen",
+      "nameMust": [
+        "tarva"
+      ],
+      "price": 199,
+      "currency": "USD",
+      "width": 1.6002,
+      "depth": 2.0892,
+      "height": null,
+      "inches": {
+        "width": 63,
+        "depth": 82.25,
+        "height": null
+      },
+      "sizeWords": [
+        "Length 82 1/4 \"",
+        "Width 63 \"",
+        "Footboard height 12 5/8 \"",
+        "Headboard height 36 1/4 \""
+      ],
+      "note": "The bed’s length is taken as its depth. The page gives a headboard and a footboard height, and no height for the whole bed."
+    },
+    "wayfair-sofa-1": {
+      "truth": "unknown",
+      "why": "human check on the shop’s listing; the product page was not opened"
+    },
+    "wayfair-table": {
+      "truth": "unknown",
+      "why": "human check on the shop’s listing; the product page was not opened"
+    },
+    "wayfair-bed": {
+      "truth": "unknown",
+      "why": "human check on the shop’s listing; the product page was not opened"
+    },
+    "westelm-sofa-1": {
+      "truth": "unknown",
+      "why": "403 on the shop’s listing; the product page was not opened"
+    },
+    "westelm-table": {
+      "truth": "unknown",
+      "why": "403 on the shop’s listing; the product page was not opened"
+    },
+    "westelm-bed": {
+      "truth": "unknown",
+      "why": "403 on the shop’s listing; the product page was not opened"
+    },
+    "article-sofa-1": {
+      "truth": "read",
+      "name": "Timber 90\" Sofa - Olio Green",
+      "nameMust": [
+        "timber",
+        "olio"
+      ],
+      "price": 1299,
+      "currency": "USD",
+      "width": 2.286,
+      "depth": 0.9144,
+      "height": 0.8255,
+      "inches": {
+        "width": 90,
+        "depth": 36,
+        "height": 32.5
+      },
+      "sizeWords": [
+        "General Dimensions 32.5\"H x 90\"W x 36\"D"
+      ]
+    },
+    "article-table": {
+      "truth": "read",
+      "name": "Plumas 37.5\" - 57.25\" Extendable Dining Table - White Oak",
+      "nameMust": [
+        "plumas"
+      ],
+      "price": 799,
+      "currency": "USD",
+      "width": null,
+      "depth": 0.9525,
+      "height": 0.762,
+      "inches": {
+        "width": null,
+        "depth": 37.5,
+        "height": 30
+      },
+      "sizeWords": [
+        "General Dimensions 30\"H x 37.5\"- 57.25\"W x 37.5\"D"
+      ],
+      "note": "An extending table: the width is a range, so there is no single width."
+    },
+    "article-bed": {
+      "truth": "read",
+      "name": "Lenia King Panel Bed - Walnut",
+      "nameMust": [
+        "lenia"
+      ],
+      "price": 1299,
+      "currency": "USD",
+      "width": 2.013,
+      "depth": 2.1018,
+      "height": 1.143,
+      "inches": {
+        "width": 79.25,
+        "depth": 82.75,
+        "height": 45
+      },
+      "sizeWords": [
+        "General Dimensions 45\"H x 79.25\"W x 82.75\"D"
+      ]
+    },
+    "ikea-sofa-2": {
+      "truth": "read",
+      "name": "UPPLAND Sofa, Kilanda light beige",
+      "nameMust": [
+        "uppland"
+      ],
+      "price": 899,
+      "currency": "USD",
+      "width": 2.2415,
+      "depth": 0.9208,
+      "height": 0.9208,
+      "inches": {
+        "width": 88.25,
+        "depth": 36.25,
+        "height": 36.25
+      },
+      "sizeWords": [
+        "Height including back cushions 36 1/4 \"",
+        "Width 88 1/4 \"",
+        "Depth 36 1/4 \""
+      ]
+    },
+    "wayfair-sofa-2": {
+      "truth": "unknown",
+      "why": "human check on the shop’s listing; the product page was not opened"
+    },
+    "westelm-sofa-2": {
+      "truth": "unknown",
+      "why": "403 on the shop’s listing; the product page was not opened"
+    },
+    "article-sofa-2": {
+      "truth": "read",
+      "name": "Timber 90\" Leather Sofa - Charme Tan",
+      "nameMust": [
+        "timber",
+        "leather"
+      ],
+      "price": 1799,
+      "currency": "USD",
+      "width": 2.286,
+      "depth": 0.9144,
+      "height": 0.8255,
+      "inches": {
+        "width": 90,
+        "depth": 36,
+        "height": 32.5
+      },
+      "sizeWords": [
+        "General Dimensions 32.5\"H x 90\"W x 36\"D"
+      ]
+    },
+    "amazon-sofa": {
+      "truth": "unknown",
+      "why": "robots.txt refuses Claude-User; the product page was not opened"
+    },
+    "target-sofa": {
+      "truth": "unknown",
+      "why": "human check on the shop’s listing; the product page was not opened"
+    },
+    "cb2-sofa": {
+      "truth": "unknown",
+      "why": "403 on the shop’s listing; the product page was not opened"
+    },
+    "crate-sofa": {
+      "truth": "unknown",
+      "why": "403 on the shop’s listing; the product page was not opened"
+    }
+  }
+}
