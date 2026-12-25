@@ -105,6 +105,19 @@ Thirteen full Firecrawl responses saved during the earlier follow-up checks were
 
 Using the previously recorded independent agent checks in `test/links/truth.json`, three results matched checked facts. Eight answers could not be checked by that truth file; two returned incomplete dimensions and are also not independently verified. In the saved Amazon follow-up response, the parser now flags all three conflicting dimensions and leaves them blank; this is evidence about that saved response, not a new reading of the shop. The saved Wayfair bed and table responses now match the target names and prices in the earlier development notes rather than the sponsored advertisements. Those two notes were based on Firecrawl's page text, so they are not an independent verification. The original held-out score and the later fresh-test result above remain unchanged.
 
+## Later retailer-page cross-check, 25 December 2026 UTC
+
+After viewing the replay results, an agent opened four previously unchecked Wayfair product pages through a public web reader, without Firecrawl. The selected pages' current overall dimensions agree with the saved-response parser output to within 1 cm. This was a retrospective, non-blind comparison, not a new holdout, a fresh Firecrawl read, or an end-to-end app test. No person checked it. The reader's selected product variant and price may differ from the earlier capture, and prices change.
+
+| Saved response | Retailer page checked later | Dimensions: saved parser / later page, W × D × H (m) | Price: saved / later |
+|---|---|---|---|
+| `wayfair-bed` | [Platform bed](https://www.wayfair.com/furniture/pdp/the-twillery-co-platform-bed-w001595285.html) | 1.613 × 2.134 × 1.003 / 1.613 × 2.134 × 1.003 | $219.99 / $219.99 |
+| `wayfair-sofa-1` | [Minimore sofa](https://www.wayfair.com/furniture/pdp/latitude-run-minimore-modern-style-91w-wallas-3seater-sofa-w011285997.html) | 2.311 × 0.940 × 0.749 / 2.311 × 0.940 × 0.749 | $820 / $820 |
+| `wayfair-table` | [Dining table](https://www.wayfair.com/furniture/pdp/17-stories-dining-table-w011002009.html) | 1.999 × 1.001 × 0.770 / 1.999 × 1.001 × 0.770 | $216.99 / $219.99 |
+| `wayfair-sofa-2` | [Lawson sofa](https://www.wayfair.com/furniture/pdp/lark-manor-91-lawson-3-seater-sofa-with-deep-seats-w112867821.html) | 2.311 × 0.889 × 0.831 / 2.311 × 0.889 × 0.831 | $519.99 / $529.99 |
+
+The two price differences are recorded as differences, not proof that the earlier results were wrong: timing, selected variant and the reader's cached page may differ. This check does not change the original test's scores or the unknown entries in its time-specific truth file.
+
 ## How the links were chosen
 Eight shops, named beforehand: IKEA, Wayfair, West Elm, Article, Amazon, Target, CB2, Crate & Barrel. From each, the first sofa in its own listing at the
 default sort. From the first four also the first dining table, the first bed and the second sofa. An ordinary headless Chrome that says what it is opened them.
