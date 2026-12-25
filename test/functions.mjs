@@ -14,6 +14,9 @@ export const PUBLIC = {
 
   'houses.viewLink': { use: 'edit', args: ({ slug }) => ({ slug }) },
   'houses.resetViewLink': { use: 'edit', args: ({ slug }) => ({ slug }) },
+  'houses.prepareEditLink': { use: 'edit', args: ({ slug }) => ({ slug }) },
+  'houses.cancelEditLink': { use: 'edit', args: ({ slug }) => ({ slug }) },
+  'houses.finishEditLink': { use: 'edit', args: ({ slug }) => ({ slug }) },
   'rooms.save': {
     use: 'edit',
     args: ({ room, version, ...h }) => ({

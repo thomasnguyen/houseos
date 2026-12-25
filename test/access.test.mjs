@@ -259,6 +259,24 @@ for (const [name, { use }] of Object.entries(PUBLIC)) {
 }
 // ---------- the view-only link itself ----------
 {
+  const { ctx } = world(), run = (name, slug) => functions[name]._handler(ctx, { slug });
+  assert(isRefused(await run('houses.prepareEditLink', VIEW)));
+  const pending = (await run('houses.prepareEditLink', EDIT)).editSlug;
+  assert.equal((await run('houses.prepareEditLink', EDIT)).editSlug, pending, 'preparing again recovers the same link');
+  assert.equal((await run('houses.get', pending)).pendingEdit, true);
+  assert(!JSON.stringify(await run('houses.get', VIEW)).includes(pending), 'viewers never receive the new edit link');
+  assert.equal((await run('houses.finishEditLink', EDIT)).kind, 'bad', 'the old link cannot finish');
+  assert.equal((await run('houses.cancelEditLink', pending)).kind, 'bad', 'the new link cannot cancel');
+  assert((await run('houses.cancelEditLink', EDIT)).ok);
+  assert.equal(await run('houses.get', pending), null, 'cancelling revokes the pending link');
+  const next = (await run('houses.prepareEditLink', EDIT)).editSlug;
+  assert((await run('houses.finishEditLink', next)).ok);
+  assert.equal(await run('houses.get', EDIT), null, 'finishing revokes the old edit link');
+  assert.equal((await run('houses.get', next)).canEdit, true);
+  assert.equal((await run('houses.get', VIEW)).canEdit, false, 'the view link remains valid');
+  assert((await run('houses.finishEditLink', next)).ok, 'finishing is safe to retry');
+}
+{
   const given = await call('houses.viewLink', EDIT);
   assert.deepEqual(given.answer, { ok: true, viewSlug: VIEW }, 'the one it has');
   assert.deepEqual(given.touched, []);

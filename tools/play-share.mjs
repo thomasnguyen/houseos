@@ -31,7 +31,7 @@ if (captured) {
     savedPages.set(link.url, { markdown: saved.markdown, metadata, json: { is_furniture_product: model.is_furniture_product, kind: model.kind, colour: model.colour } })
   }
 }
-if (WEBKIT && !['replace view-only link', 'unconfirmed prices in totals', 'unconfirmed price changes', 'foreign currency in totals', 'typed after a failed read'].includes(only)) throw new Error('--webkit needs one of the supported --only scenarios')
+if (WEBKIT && !['replace view-only link', 'replace edit link', 'unconfirmed prices in totals', 'unconfirmed price changes', 'foreign currency in totals', 'typed after a failed read'].includes(only)) throw new Error('--webkit needs one of the supported --only scenarios')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (what, f, ms = 12000) => { let v, e; for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { try { v = await f(); if (v) return v; e = null } catch (x) { e = x } } throw new Error(`waited too long: ${what}${e ? ' (' + e.message.slice(0, 200) + ')' : ''}`) }
 const free = () => new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) }), DESK = [1440, 900], PHONE = [390, 844], shop = (k) => 'https://www.nice-sofas.example.com/p/' + k, ends = []
 
@@ -166,6 +166,18 @@ for (const size of [DESK, PHONE]) run(`replace view-only link ${size.join('x')}`
   await until('existing viewer is told', async () => /no longer opens the house/.test(await viewer.text('#told')));
   await other.press('#copy'); await until('second editor gets the current link', async () => (await other.page.inputValue('#sharelink')) === next);
   const oldAgain = await visit(size, old), newViewer = await visit(size, next), editAgain = await visit(size, edit); assert.match(await oldAgain.text('#told'), /No house was found/); await until('new viewer', async () => /^View only/.test(await newViewer.text('#share'))); assert(!/^View only/.test(await editAgain.text('#share')));
+}, { real: true })
+
+for (const size of [DESK, PHONE]) run(`replace edit link ${size.join('x')}`, async (back, visit) => {
+  const old = await visit(size, '/?focus=room:Living%20room'); await old.press('#share'); await until('edit link', async () => /Link copied|Copy the link/.test(await old.text('#share-said'))); const oldLink = await old.page.inputValue('#sharelink');
+  await old.press('[data-link=look]'); await until('view link', async () => /look at this house/.test(await old.text('#share-said'))); const viewLink = await old.page.inputValue('#sharelink'); const viewer = await visit(size, viewLink);
+  await old.press('[data-link=edit]'); await old.press('#replace-edit-start'); await until('replacement prepared', () => old.page.locator('#replacement-edit-link').isVisible()); const cancelled = await old.page.inputValue('#replacement-edit-link'); await old.press('#cancel-edit-link'); await until('replacement cancelled', async () => /Replacement cancelled/.test(await old.text('#share-said'))); const cancelledVisit = await visit(size, cancelled); assert.match(await cancelledVisit.text('#told'), /No house was found/);
+  await old.press('#replace-edit-start'); await until('new replacement prepared', () => old.page.locator('#replacement-edit-link').isVisible()); const next = await old.page.inputValue('#replacement-edit-link'); assert.notEqual(next, cancelled); assert.notEqual(next, oldLink); assert.notEqual(next, viewLink); await old.shot('replacement-edit-link');
+  const replacement = await visit(size, next); await replacement.press('#share'); await until('finish option', () => replacement.page.locator('#finish-edit-link').isVisible()); assert.match(await replacement.text('#replace-edit-finish'), /old edit links/); assert(!await old.page.locator('#finish-edit-link').isVisible(), 'cannot finish on the old link'); await replacement.shot('finish-edit-link');
+  const oldStillWorks = await visit(size, oldLink); assert(!/^View only/.test(await oldStillWorks.text('#share')), 'preparing does not revoke the old link');
+  await replacement.press('#finish-edit-link'); await until('replacement confirmed', async () => /Edit link replaced/.test(await replacement.text('#share-said'))); await until('old editor told', async () => /edit link no longer opens/.test(await old.text('#told'))); assert(await old.page.locator('#share').isDisabled()); assert(await old.page.evaluate(() => document.body.classList.contains('look')), 'old editor can no longer edit');
+  const oldAgain = await visit(size, oldLink); assert.match(await oldAgain.text('#told'), /No house was found/); assert(/^View only/.test(await viewer.text('#share')), 'view link remains valid'); await replacement.page.keyboard.press('Escape'); await replacement.go('Living room');
+  if (!WEBKIT) { const before = await replacement.item('armchair'); await replacement.drag('armchair', -.4, .4); const after = await replacement.item('armchair'); assert(Math.hypot(after.x - before.x, after.z - before.z) > .2); await until('new link saves', async () => { const r = await back.room(new URL(next).searchParams.get('house'), 'Living room'), i = r?.items.find((x) => x.id === after.id); return i && Math.hypot(i.x - after.x, i.z - after.z) < .01 }); }
 }, { real: true })
 
 run('closing while replacing a view-only link', Object.assign(async (back, visit) => {

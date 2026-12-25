@@ -40,6 +40,8 @@ try {
     { name: 'product link open', path: '/?focus=room:Living%20room', open: '#linkbtn' },
     { name: 'share open', path: '/?showroom', open: '#share' },
     { name: 'share replacement confirmation', path: '/?showroom', open: '#share', replace: true },
+    { name: 'share edit replacement', path: '/?showroom', open: '#share', editReplace: true },
+    { name: 'share edit finishing', path: '/?showroom', open: '#share', editReplace: true, editFinish: true },
     { name: 'measured room doors', path: '/?showroom', measure: true },
   ];
   for (const motion of ['reduce', 'no-preference']) {
@@ -81,6 +83,17 @@ try {
               await page.locator('#replace-view-start').focus(); await page.keyboard.press('Enter');
               if (await page.evaluate(() => document.activeElement?.id) !== 'replace-view-cancel') throw new Error('Replacement confirmation did not move focus to Cancel');
             }
+            if (screen.editReplace) {
+              await page.locator('#replace-edit-start').waitFor({ state: 'visible', timeout: 15000 });
+              await page.locator('#replace-edit-start').focus(); await page.keyboard.press('Enter');
+              await page.locator('#replacement-edit-link').waitFor({ state: 'visible', timeout: 15000 });
+              if (await page.evaluate(() => document.activeElement?.id) !== 'replacement-edit-link') throw new Error('Replacement link did not receive focus');
+              if (screen.editFinish) {
+                const link = await page.locator('#replacement-edit-link').inputValue(); await page.goto(link);
+                await page.waitForSelector("canvas[data-settled='1']", { timeout: 30000 }); await page.locator('#share').focus(); await page.keyboard.press('Enter');
+                await page.locator('#finish-edit-link').waitFor({ state: 'visible', timeout: 15000 });
+              }
+            }
           }
           if (screen.measure) {
             await page.locator('#which').click(); await page.locator('#menu [data-start=mine]').click();
@@ -97,6 +110,7 @@ try {
           const label = `${screen.name}, ${size}, ${motion}`;
           console.log(`${label}: ${result.violations.length} violations, ${missing.length} missing aria-controls targets; manual review: ${result.incomplete.map((v) => v.id).join(', ') || 'none flagged'}`);
           for (const violation of result.violations) console.log(`  ${violation.id} (${violation.impact}): ${violation.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+          for (const violation of result.violations) for (const node of violation.nodes) for (const check of node.any) if (check.data) console.log(`    ${JSON.stringify(check.data)}`);
           for (const id of missing) console.log(`  Missing target: ${id}`);
           if (result.violations.length || missing.length) failed = true;
           if (screen.open) {

@@ -64,7 +64,52 @@ export const get = query({
     const { house, canEdit } = found;
     const rooms = await roomsIn(ctx, house);
     const versions = Object.fromEntries(rooms.map((r) => [r.roomId, r.version]));
-    return { name: house.name, house: toHouse(house, rooms), versions, canEdit };
+    return { name: house.name, house: toHouse(house, rooms), versions, canEdit, ...(found.pendingEdit ? { pendingEdit: true } : {}) };
+  },
+});
+
+// First make a second working edit link. The old link stays valid until the new one is opened and confirmed.
+export const prepareEditLink = mutation({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const { house, refusal } = await houseToEdit(ctx, slug);
+    if (!house) return refusal;
+    if (house.pendingEditSlug) return { ok: true as const, editSlug: house.pendingEditSlug };
+    const busy = await takeFreeTurn(ctx, 'save', house._id);
+    if (busy) return busy;
+    const editSlug = secret();
+    await ctx.db.patch(house._id, { pendingEditSlug: editSlug });
+    return { ok: true as const, editSlug };
+  },
+});
+
+// The current link can discard a replacement that was never finished.
+export const cancelEditLink = mutation({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const { house, refusal } = await houseToEdit(ctx, slug);
+    if (!house) return refusal;
+    if (house.slug !== slug) return refuse('bad', 'Use the current edit link to cancel.');
+    if (!house.pendingEditSlug) return { ok: true as const };
+    const busy = await takeFreeTurn(ctx, 'save', house._id);
+    if (busy) return busy;
+    await ctx.db.patch(house._id, { pendingEditSlug: undefined });
+    return { ok: true as const };
+  },
+});
+
+// Only the replacement link can finish. Retrying after a lost response is harmless.
+export const finishEditLink = mutation({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const { house, refusal } = await houseToEdit(ctx, slug);
+    if (!house) return refusal;
+    if (house.slug === slug && !house.pendingEditSlug) return { ok: true as const };
+    if (house.pendingEditSlug !== slug) return refuse('bad', 'Open the replacement edit link first.');
+    const busy = await takeFreeTurn(ctx, 'save', house._id);
+    if (busy) return busy;
+    await ctx.db.patch(house._id, { slug, pendingEditSlug: undefined });
+    return { ok: true as const };
   },
 });
 

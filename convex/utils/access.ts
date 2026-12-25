@@ -32,6 +32,11 @@ export async function houseToLook(ctx: QueryCtx, slug: string) {
     .withIndex('by_slug', (q) => q.eq('slug', slug))
     .unique();
   if (toEdit) return { house: toEdit, canEdit: true };
+  const pending = await ctx.db
+    .query('houses')
+    .withIndex('by_pendingEditSlug', (q) => q.eq('pendingEditSlug', slug))
+    .unique();
+  if (pending) return { house: pending, canEdit: true, pendingEdit: true };
   const toLook = await ctx.db
     .query('houses')
     .withIndex('by_viewSlug', (q) => q.eq('viewSlug', slug))
