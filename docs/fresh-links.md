@@ -61,3 +61,7 @@ An agent separately opened the IKEA MANNARP and Article Isla product pages and t
 ## West Elm selected-set excerpt, 24 December 2026
 
 An agent reopened the [same West Elm SKU](https://www.westelm.com/products/austin-swivel-armchair-h2232/?sku=32695). The rendered page showed the $1,998 price with a selected set of two and an individual option. A short transcription preserving those facts and their order was passed directly to the current parser (`test/links/page-excerpts.mjs`); it left the price blank. The excerpt is not the full page or the original Firecrawl response. No Firecrawl call was made; this is not a fresh end-to-end test or a new accuracy score.
+
+## Direct browser-text check, 24 December 2026
+
+`tools/probe-browser-pages.mjs` reopened the same eight URLs with a fresh headless Chrome profile, without Firecrawl or an account. It fed the visible page text and first heading directly to the current parser, while supplying the furniture type from the original test. Six pages returned non-200 responses (including blocks and the known missing Target page). Of the two HTTP 200 pages, the Burrow text yielded 1.016 × 0.991 × 0.800 m and no price; the IKEA text yielded no dimensions or price. The two pages were run again after preserving their first heading, with the same results. This is not a fresh hold-out or a Firecrawl/end-to-end test: browser-visible text differs from Firecrawl's output, the product type was supplied, and product variants and prices may have changed. The browser did not bypass blocked pages. No page text was retained.

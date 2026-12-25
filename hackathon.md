@@ -13,7 +13,7 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T02:32:10Z
+- **Last updated:** 2026-12-25T02:37:21Z
 
 ## What we have demonstrated
 
@@ -41,7 +41,7 @@
 
 ## Known limits
 
-- **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder (not independent) rechecked with answers visible, reported numbers matched, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun, and three short real-page excerpts now pass locally, including the set-price case; no Firecrawl retest (`docs/links.md`, `docs/fresh-links.md`).
+- **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder rechecked with answers visible, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun, and three short excerpts pass locally; a direct browser-text check yielded Burrow sizes and no IKEA size, with six pages unavailable. No Firecrawl retest (`docs/links.md`, `docs/fresh-links.md`).
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
