@@ -13,7 +13,7 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T03:12:49Z
+- **Last updated:** 2026-12-25T03:18:28Z
 
 ## What we have demonstrated
 
@@ -33,7 +33,7 @@
 
 **Collaboration is built into the house.** Rooms sync live with versioned saves. People can share an edit or view-only link, see who is present, and replace a view-only link if they need to stop future access. The two-door and link-replacement flows have also been exercised on the deployed site.
 
-**Four partners do real work.** Convex runs the shared state and checks, Firecrawl reads furniture pages, AssemblyAI turns speech into requests, and Sentry receives scrubbed browser errors. The tests and limits below distinguish live results from local stand-ins.
+**Four partners do real work.** Convex syncs and checks, Firecrawl reads shop pages, AssemblyAI handles speech, and Sentry receives scrubbed errors. Live results and stand-ins are distinguished below.
 
 ## How it works
 
@@ -51,11 +51,12 @@
 - **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
-**Tests:** `npm test` covers fit, page reading, access and AI failures, including 10,000 seeded synthetic size and price cases; not a shop accuracy score. The separating-axis overlap check agreed with independent polygon clipping on 20,000 seeded pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December local Convex tests checked updates, stale saves, fit, both measured doors, access, limits and view-link revocation, with partner stand-ins (`tools/play-convex.mjs`). WebKit passed local mouse, fake-shop and two-door checks, and view-link replacement against local Convex at desktop and phone sizes; it also moved a chair on the public frontend with backend off. Neither was a device test (`tools/play-share.mjs`, `tools/check-live-webkit.mjs`). Axe found no automatic WCAG 2.1 A/AA violations in 28 states; keyboard Enter and Escape move and restore focus for Ask, link and Share. Contrast and ARIA need manual review (`docs/accessibility.md`). A [GitHub-hosted run](https://github.com/thomasnguyen/houseos/actions/runs/51712659521) passed clean install, core tests and Convex typechecking without partner calls.
+**Tests:** `npm test` covers fit, page reading, access and AI failures, including 10,000 seeded synthetic size and price cases; not a shop accuracy score. The separating-axis overlap check agreed with independent polygon clipping on 20,000 seeded pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December local Convex tests checked updates, stale saves, fit, both measured doors, access, limits and view-link revocation, with partner stand-ins (`tools/play-convex.mjs`). WebKit passed local simulated desktop/phone checks and moved a chair on the live frontend with backend off. Neither was a device test (`docs/live-runs.md`). Axe found no automatic WCAG 2.1 A/AA violations in 28 states; keyboard Enter and Escape move and restore focus for Ask, link and Share. Contrast and ARIA need manual review (`docs/accessibility.md`). A [GitHub-hosted run](https://github.com/thomasnguyen/houseos/actions/runs/51712659521) passed clean install, core tests and Convex typechecking without partner calls.
 
 ## Known limits
 
 - **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder rechecked with answers visible, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun, and three short excerpts pass locally; a direct browser-text check yielded Burrow sizes and the IKEA price but no IKEA size; six pages were unavailable. No Firecrawl retest (`docs/links.md`, `docs/fresh-links.md`).
+- **Price safety.** A synthetic `-$99` was wrongly read as $99. The fix is deployed and tested locally, not retested with live Firecrawl (`docs/fresh-links.md`).
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
