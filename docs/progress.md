@@ -1,6 +1,6 @@
 # How it changed, in pictures
 
-Each old picture is that commit, started again on 24 December 2026 and photographed. The last one was taken on 23 December, with the demo film. The words are in the [build log](../hackathon.md).
+Each old picture is that commit, started again on 24 December 2026 and photographed. The last picture shows the later interface with a labeled saved shop reading; it is staged locally (`tools/capture-cover.mjs`). The words are in the [build log](../hackathon.md).
 
 **22 December, 01:48. A room editor** (`8516078`). One room, blocks for furniture, a panel of forms.
 
@@ -18,6 +18,6 @@ Each old picture is that commit, started again on 24 December 2026 and photograp
 
 ![The house with a smaller bar, and a round lamp in the middle of it for asking.](progress/4-ask.jpg)
 
-**23 December. Paste a link** (`3bace49`). The box at the top is what the app is now about: a real sofa from a real shop, at its real size.
+**24 December. Paste a link.** The current interface shows an IKEA sofa at its recorded size, using the saved reading rather than a new shop request.
 
-![The living room with a real IKEA sofa in it and a card that says it fits.](shot.jpg)
+![The living room with a 3D stand-in sized to an IKEA sofa; a card says it fits and labels the reading as saved.](shot.jpg)

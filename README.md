@@ -2,7 +2,7 @@
 
 **Paste a sofa link. See if it fits your house.**
 
-![The sample house at night. A real IKEA sofa stands in the living room, and the card says: Fits in the living room. KIVIK Sofa, 227 × 94.9 cm, 82.9 cm high, $1,299, ikea.com.](docs/shot.jpg)
+![The sample house at night. A 3D stand-in for an IKEA sofa stands in the living room. The card says it fits and labels its dimensions and price as a saved reading.](docs/shot.jpg)
 
 *The real page, with a real shop's sofa. Its size and price were read from the shop's page. The 3D shape is our nearest model, stretched to that size.*
 
