@@ -1,4 +1,10 @@
-// What is stored. A house is split into its rooms, so two people working in two rooms never get in each other's way.
+// HouseOS on Convex. Paste a shop's link and find out if the real piece fits your home, before you buy it.
+//   products  a shop's page, read once by Firecrawl for every house that asked, and believed only where plain code can point at the words
+//   rooms     a house is split into its rooms, so two people working in two rooms never get in each other's way. Each save carries a version
+//   asks      what someone typed or said, and an answer that has already passed the same fit check as a hand-made change
+//   presence  who is here and what they hold, live
+// Every screen is a subscription, so a change shows up everywhere at once. Every argument is validated (utils/shapes.ts), every paid call is limited three ways (utils/limits.ts),
+// and every id a browser sends is checked against the link it came with (utils/access.ts).
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 import { looseSize, storedFitting, storedOpening, storedPiece } from './utils/shapes.ts';
