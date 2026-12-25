@@ -28,10 +28,10 @@ import type { DataModel } from "./dataModel.js";
  * `convex.config.ts`.
  */
 type Env = {
-  readonly AI_PROXY_TOKEN: string | undefined;
-  readonly AI_PROXY_URL: string | undefined;
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly AI_PROXY_TOKEN: string | undefined;
+  readonly AI_PROXY_URL: string | undefined;
   readonly ASSEMBLYAI_API_KEY: string | undefined;
   readonly ASSEMBLYAI_BASE_URL: string | undefined;
   readonly FIRECRAWL_API_KEY: string | undefined;

@@ -32,7 +32,7 @@ On 24 December 2026:
 
 If the page doesn't give a size we can trust, the app asks you for it. You can also type a size without any link.
 
-Your own house works too. Under "Your own house", enter the width, length and ceiling height of an empty rectangular room in metres or feet, or open a scan file. On this branch you can add up to two doors (not deployed yet); check any other doors, windows and existing furniture yourself. Furniture taller than the entered ceiling is refused. Older measured rooms without a ceiling measurement still do not check height. The scan builds a house from the file’s rooms and sizes.
+Your own house works too. Under "Your own house", enter the width, length and ceiling height of an empty rectangular room in metres or feet, or open a scan file. You can add up to two doors; check any other doors, windows and existing furniture yourself. Furniture taller than the entered ceiling is refused. Older measured rooms without a ceiling measurement still do not check height. The scan builds a house from the file’s rooms and sizes.
 
 ## What each partner does
 
@@ -92,7 +92,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. On 24 December 2026 each of the three was pressed once on the live site: all three were read from the shop's page, in 2 to 4 seconds. The fallback has only been tried locally, against a stand-in.
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
-- There are no accounts. A house has two links: anyone with the first can change the house, anyone with the view-only one can only look. The edit link cannot be taken back. On this branch, an editor can replace the view-only link; old viewers cannot receive new changes but may retain what they already saw. This replacement is tested locally and is not deployed. The original view-only link was tried on the live site with two browsers on 24 December (sample house and a scanned one).
+- There are no accounts. A house has two links: anyone with the first can change the house, anyone with the view-only one can only look. The edit link cannot be taken back. An editor can replace the view-only link; old viewers cannot receive new changes but may retain what they already saw. Replacement was tested locally and on the live site with an anonymous test house. The original view-only link was tried on the live site with two browsers on 24 December (sample house and a scanned one).
 - Phone tests: the builder reported the live site worked on an iPhone 16 Pro, including a voice request for green walls. The builder also reports that another person tried a furniture link, moving an item and that voice request on a phone, and all worked. We have no direct notes from that person or phone model, browser, test date or shop link; Android is unconfirmed (`docs/live-runs.md`).
 
 ## Run it yourself

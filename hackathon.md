@@ -13,7 +13,7 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T02:37:21Z
+- **Last updated:** 2026-12-25T02:48:58Z
 
 ## What we have demonstrated
 
@@ -23,7 +23,7 @@
 
 ## How it works
 
-1. **Start from a house.** Use the sample, enter width, length, ceiling height and up to two doors (local, not yet deployed), or open a scan (`web/start.js`).
+1. **Start from a house.** Use the sample, enter width, length, ceiling height and up to two doors, or open a scan (`web/start.js`).
 2. **Paste a shop link.** The server reads name, price and size; if size is unclear, the app asks (`web/link.js`, `convex/products.ts`).
 3. **Get an answer.** One file, `web/core.js`, decides what fits: walls, doorways, a clear way through, other furniture, and the ceiling if it was measured. The browser runs it while you drag; the server runs the same file again before it saves.
 4. **Change the room by asking**, typed or spoken. The AI only proposes. Every change it names goes through the same check, and what doesn't fit is sent back to it, three rounds at most (`ask.js`, `convex/asks.ts`).
@@ -45,7 +45,7 @@
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
-- **No accounts.** Anyone with the edit link can change the house; that link cannot be revoked. Any editor can replace the view-only link (local tests, not deployed); old viewers keep what they saw.
+- **No accounts.** Anyone with the edit link can change the house; that link cannot be revoked. Any editor can replace the view-only link; old viewers keep what they saw.
 - **The separate iPhone scanner** builds unsigned for iOS devices, but has only run in a simulator. Eleven unit and three UI checks passed, including scan handoff; the real-scan test was skipped. An Apple-scanned home opens correctly. The landing film is an illustration; built-in catalog products and prices are made up. Shop links use page data or your input (`docs/FAKED.md`).
 - **Phone evidence is reported.** The builder also reported a successful iPhone 16 Pro voice test. For the other test, we have no direct notes, phone model, browser, test date or shop link; Android is unconfirmed (`docs/live-runs.md`).
 
@@ -65,5 +65,5 @@ Added Convex sharing, Firecrawl shop links, AssemblyAI voice and Sentry, first t
 ### 2026-12-24 - efe5d68, a141e52, d53c45d, 666ef51
 Deployed the site and backend on Convex. A chair moved between two live windows. View-only links refused five forged calls and received an edit. An Apple RoomPlan home revealed a hallway and cabinet bug, now fixed. Entering an empty measured room and refusing a shelf taller than its ceiling was tried on the live site (`docs/live-runs.md`).
 
-### 2026-12-25 - local branch
-Added view-link replacement and two-door measured rooms. Local Convex tests check old subscriptions are revoked and both entered doors block furniture; Chrome and WebKit tests cover the UI. These changes are not deployed (`tools/play-convex.mjs`, `tools/play-dock.mjs`, `docs/live-runs.md`).
+### 2026-12-25 - sharing and two doors
+Added view-link replacement and two-door measured rooms. Local Convex tests check old subscriptions are revoked and both entered doors block furniture; Chrome and WebKit tests cover the UI. Deployed to Convex, then an anonymous live test saved two doors, revoked an existing viewer and opened the replacement link. It used no shop, AI or speech calls; the test house remains (`tools/check-live-sharing.mjs`, `docs/live-runs.md`).
