@@ -22,8 +22,14 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(app.webViews.buttons.firstMatch.waitForExistence(timeout: 30))
         sleep(8) // the house is drawn, and its opening has played
         try shot("2-house")
-        app.buttons["Scan my home"].tap()
-        XCTAssertTrue(app.alerts["This device can't scan"].waitForExistence(timeout: 5))
+        let scan = app.buttons["Scan my home"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 15), "The scan control did not appear")
+        scan.tap()
+        let alert = app.alerts["This device can't scan"]
+        guard alert.waitForExistence(timeout: 15) else {
+            XCTFail("The no-LiDAR alert did not appear after tapping Scan. Accessibility hierarchy: \(app.debugDescription)")
+            return
+        }
         try shot("3-no-lidar")
         app.alerts.buttons["OK"].tap()
         app.buttons["Menu"].tap()

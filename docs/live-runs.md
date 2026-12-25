@@ -159,3 +159,7 @@ Also on 24 December, `node tools/play-share.mjs --real --webkit --only 'replace 
 ## Live view-link replacement and two-door room, 25 December 2026 UTC
 
 The tested update was deployed to the existing Convex site and backend. `node tools/check-live-sharing.mjs --live` used headless Chrome at a 390 × 844 viewport to enter a rectangular room with two doors and share it. An independent browser context opened the view-only link and saw both doors. Replacing the link made that existing viewer receive a revocation notice, an attempt to open the old link found no house, and the replacement opened the same room as view-only. This used desktop browser automation, not a physical phone. It made no Firecrawl, AI or speech calls. It created one anonymous empty test house, which remains because the app has no delete API. The static copy and backend passed local tests before deployment; a copy of the earlier release was prepared for rollback.
+
+## Hosted iOS simulator attempt, 25 December 2026 UTC
+
+The [GitHub-hosted run](https://github.com/thomasnguyen/houseos/actions/runs/51713124705) passed the core job and the iOS unit suite (with the real-scan test skipped), but the iOS UI suite failed: the no-LiDAR alert was not found after tapping Scan on that hosted simulator. The same suite passed locally. The cause is not established. The UI test now waits longer and prints its accessibility hierarchy if the alert still does not appear; it is not skipped. This is simulator evidence, not a real-device scan.
