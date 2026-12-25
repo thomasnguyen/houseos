@@ -16,7 +16,7 @@ Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://ww
 
 On 24 December 2026:
 
-- **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house. Three friends of the builder have tried the app, one of them on a phone ([what they said](docs/testers.md)).
+- **The app is online**, on Convex. A script tried it there in Chrome: the example links, a freshly pasted one, and two windows in one house.
 - **Firecrawl has read real shop pages.** On 23 December, of 8 links chosen beforehand: 5 right, 2 asked for the size, 1 wrong. On 24 December, of 8 new ones, the sizes were right on all 6 pages that could be checked; the other two were a deleted page and one we couldn't check. One of the 6 had a wrong price, so our stricter count, which also wants the price, is 5 right, 1 wrong, 1 failed, 1 unchecked. [The tests, and their limits](#the-test-of-real-links).
 - **AssemblyAI has turned one computer-spoken test phrase into words.** On 24 December 2026, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed.
 - **Sentry has accepted two test error reports,** the second without the fault of the first (below).
@@ -143,3 +143,7 @@ Its tests need no device: `cd ios && xcodebuild test -project RoomMakeover.xcode
 | [server.js](server.js), [ask.js](ask.js) | The local web server, and the rules for an answer from Ask |
 | [tools/](tools) | Tests that play the app, and the tools that made the models and pictures |
 | [HANDOFF.md](HANDOFF.md), [DESIGN.md](DESIGN.md) | How the parts work, and how it should look. Paths in them, and in code comments, under `docs/design/`, `.design/` and `factory/` are working notes that are not in this repository |
+
+## Licence
+
+Our code is under the [MIT licence](LICENSE). Work by others keeps its own: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
