@@ -43,7 +43,12 @@ try {
       const next = await page.locator('#sharelink').inputValue(); assert.notEqual(next, old); await page.keyboard.press('Escape');
       const oldSlug = new URL(old).searchParams.get('house'), newSlug = new URL(next).searchParams.get('house');
       assert.equal(back.does['houses.get']({ slug: oldSlug }), null); assert.equal(back.does['houses.get']({ slug: newSlug }).canEdit, false);
-      assert.deepEqual(faults, []); console.log(`${name}: moved a chair, pasted a stand-in shop link, kept the piece, replaced a view-only link; no page errors`);
+      await page.locator('#which').click(); await page.locator('#menu [data-start=mine]').click(); await page.locator('[data-start=measure]').click();
+      for (const [field, value] of Object.entries({ width: '4', length: '5', height: '2.5' })) await page.locator(`#room-form [name=${field}]`).fill(value);
+      await page.locator('#room-form summary').click(); await page.locator('[name=doorWall]').selectOption('0'); await page.locator('[name=doorWidth]').fill('.8'); await page.locator('[name=doorStart]').fill('1');
+      await page.locator('[name=doorWall2]').selectOption('2'); await page.locator('[name=doorWidth2]').fill('.8'); await page.locator('[name=doorStart2]').fill('1'); await page.locator('#room-form [type=submit]').click();
+      await page.waitForFunction(() => { const r = Core.roomsOf(window.__house.house)[0]; return r?.source === 'measured-ceiling' && r.openings.length === 2; }, null, { timeout: 30000 });
+      assert.deepEqual(faults, []); console.log(`${name}: moved a chair, pasted a stand-in shop link, replaced a view-only link and entered two doors; no page errors`);
     } finally { await context.close(); }
   }
   console.log(`WebKit ${browser.version()}: all checks passed; no real device or partners tested`);

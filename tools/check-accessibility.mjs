@@ -40,6 +40,7 @@ try {
     { name: 'product link open', path: '/?focus=room:Living%20room', open: '#linkbtn' },
     { name: 'share open', path: '/?showroom', open: '#share' },
     { name: 'share replacement confirmation', path: '/?showroom', open: '#share', replace: true },
+    { name: 'measured room doors', path: '/?showroom', measure: true },
   ];
   for (const motion of ['reduce', 'no-preference']) {
     for (const [size, width, height] of [['desktop', 1440, 900], ['phone viewport', 390, 844]]) {
@@ -80,6 +81,11 @@ try {
               await page.locator('#replace-view-start').focus(); await page.keyboard.press('Enter');
               if (await page.evaluate(() => document.activeElement?.id) !== 'replace-view-cancel') throw new Error('Replacement confirmation did not move focus to Cancel');
             }
+          }
+          if (screen.measure) {
+            await page.locator('#which').click(); await page.locator('#menu [data-start=mine]').click();
+            await page.locator('[data-start=measure]').click(); await page.locator('#room-form summary').click();
+            await page.locator('[name=doorWall2]').waitFor({ state: 'visible' });
           }
           await page.addScriptTag({ path: axe });
           const result = await page.evaluate(() => window.axe.run(document, {
