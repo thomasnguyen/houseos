@@ -13,13 +13,13 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T01:19:28Z
+- **Last updated:** 2026-12-25T01:29:29Z
 
 ## What we have demonstrated
 
 - **A house that moves together:** a chair moved in one live window moved in the other. Rooms have versioned saves, and the same fit-check code runs in the browser and on Convex (`web/core.js`, `convex/rooms.ts`, `docs/live-runs.md`).
 - **Voice on a real phone:** on 24 December the builder asked the live site for green walls on an iPhone 16 Pro; the walls changed. This was the builder's report, not an independent test (`docs/live-runs.md`).
-- **Real shop pages:** eight new links were selected before the test; sizes were right on the six pages that could be checked. One of those had a wrong price, one page was gone and one answer could not be checked. The price fix has not been retested live (`docs/fresh-links.md`).
+- **Real shop pages:** eight new links were selected before the test; an agent checked the shop pages separately before the app read them. Sizes were right on the six pages that could be checked. One of those had a wrong price, one page was gone and one answer could not be checked. The price fix has not been retested live (`docs/fresh-links.md`).
 
 ## How it works
 
@@ -37,7 +37,7 @@
 - **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
-**Tests:** `npm test` covers the fit check, page reading, access, input shapes and slow or failing AI calls. Scripts then play the app in Chrome at desktop and phone sizes: two people in one house, Ask, sharing, sound and the landing page. `tools/play-convex.mjs` runs the backend on a real local Convex.
+**Tests:** `npm test` covers the fit check, page reading, access, input shapes and slow or failing AI calls. On 24 December `npm run test:convex` ran the backend on a local Convex: two clients received live edits, stale saves and impossible fits were refused, and view-only access and rate limits were checked. Firecrawl, the model and AssemblyAI were stand-ins (`tools/play-convex.mjs`).
 
 ## Known limits
 
@@ -51,10 +51,15 @@
 
 ## Log
 
+Dates below are UTC. The public repository was created on 24 December and moved
+from a private repository with the commit dates retained. Some messages were
+rewritten and two large commits split; timestamps are not independent proof of
+when work was done (`docs/progress.md`).
+
 ### 2026-12-22 - d296d8f
-The first commit was already a working version, before any Convex: a room editor
+The early commits already held a working version, before any Convex: a room editor
 with a fit check, a scan file format, a makeover planner and an iPhone scanner
-(`web/core.js`, `server.js`, `ios/`). Then our own 3D models: 35 pieces,
+(`web/core.js`, `server.js`, `ios/`). By this commit it had our own 3D models: 35 pieces,
 kitchens, baths and stairs (`web/models/`).
 
 ### 2026-12-22 - aeb6242
@@ -90,32 +95,29 @@ through Firecrawl (`test/links/links.json`). Reading adverts as the product
 turned up and was fixed. Sentry's first report asked it to note the visitor's
 internet address; that was fixed too (`docs/live-runs.md`).
 
-### 2026-12-24 - 3bace49
+### 2026-12-24 - 87c90df
 The same page could read differently each time: of three fresh readings, one was
 right and two asked for the size. A language model had been choosing the lines.
 Plain code now does (`convex/utils/find.ts`), and eight repeat readings of three
 used links were right, which is no new accuracy score.
 
-### 2026-12-24 - 87c90df
+### 2026-12-24 - efe5d68
 Put online, backend and site both on Convex (`tools/make-public.mjs`). A chair
 moved in one window moved in the other.
 
-### 2026-12-24 - efe5d68
-Moved here from the private repository it was built in, so GitHub shows a newer
-date than the commits. The commits and their dates are real. Private notes and
-reference pictures were left out, vague messages were rewritten, and the two largest commits were split
-by subject and say so (`docs/progress.md`).
+### 2026-12-24 - 4583857
+Moved here from the private repository, leaving out private notes and pictures.
 
-### 2026-12-24 - df14b54
+### 2026-12-24 - b5e9053
+Ask's answer is carried in by up to five lit arrows, each named for its piece
+(`web/hands.js`). A returning browser mixed old and new scripts; a later fix
+gave each script an address based on its content (`63834b7`).
+
+### 2026-12-24 - c093ef9
 The backend was made easier to read, and what a browser may send is written down
 in one place (`convex/utils/shapes.ts`). Three faults found on the way were
 fixed: a house wider than 100 m was let in, failed links could fill a house for
 good, and a large crowd that left was cleared only 500 at a time.
-
-### 2026-12-24 - c093ef9
-Ask's answer is carried in by up to five lit arrows, each named for its piece
-(`web/hands.js`). A returning visitor's browser mixed old and new scripts and the
-page broke; every script now has its own address per version.
 
 ### 2026-12-24 - a141e52
 A view-only link beside the one that edits (`convex/utils/access.ts`). On the
