@@ -136,4 +136,10 @@ had both plants we sell. The wording was changed in `ask.js`. Then 4 of 4 tries 
 
 ## On a real phone, 2026-12-24
 
-The builder opened the live site on an iPhone 16 Pro and asked by voice for green walls. The walls turned green. They reported that everything else they tried worked too. This is the builder's own account: the steps, the browser and the sofa link were not written down, and nobody else has recorded a phone test. The iPhone scanner is a separate app and was not part of it.
+The builder opened the live site on an iPhone 16 Pro and asked by voice for green walls. The walls turned green. They reported that everything else they tried worked too. This is the builder's own account: the steps, the browser and the sofa link were not written down. The iPhone scanner is a separate app and was not part of it.
+
+**Another person's phone test, reported by the builder on 24 December 2026.** The builder reported that someone else tried the live app on a real phone and that pasting a furniture link, moving an item, and asking for green walls by voice all worked. This is a secondhand account; we do not have direct notes from the tester, a test date, the phone model, browser, or shop link. It does not establish that the separate iPhone scanner was tested.
+
+## iPhone scanner device build, 24 December 2026
+
+Xcode 27.3 and XcodeGen built the separate iPhone app for a generic iOS device with code signing disabled. The resulting executable is arm64. This was a build only: no phone was connected, the app was not installed, and no room was scanned. The app has otherwise only run in a simulator.

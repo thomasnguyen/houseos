@@ -82,7 +82,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 
 - **The 3D shape is not the product.** It is our nearest model of that type, stretched to the real size. The card says so.
 - **The sample house and its catalog are made up**, prices included. The app labels them as samples.
-- **The scan on the landing page is an illustration.** The iPhone scanner builds and has run in a simulator. It has never run on a real iPhone or scanned a real room.
+- **The scan on the landing page is an illustration.** The iPhone scanner builds for iOS devices without signing and has run in a simulator. It has never run on a real iPhone or scanned a real room.
 
 ## What it can't do yet
 
@@ -93,7 +93,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. A house has two links: anyone with the first can change the house, anyone with the view-only one can only look. Neither can be taken back once it is given out. The view-only link is tested on a local Convex, and was tried on the live site with two browsers on 24 December (sample house and a scanned one).
-- Tried on one real phone: the builder used the live site on an iPhone 16 Pro on 2026-12-24 and reported that it worked, with green walls asked for by voice. No Android phone has been tried.
+- Phone tests: the builder reported the live site worked on an iPhone 16 Pro, including a voice request for green walls. The builder also reports that another person tried a furniture link, moving an item and that voice request on a phone, and all worked. We have no direct notes from that person or phone model, browser, test date or shop link; Android is unconfirmed (`docs/live-runs.md`).
 
 ## Run it yourself
 
