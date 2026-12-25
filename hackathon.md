@@ -13,12 +13,12 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T04:09:55Z
+- **Last updated:** 2026-12-25T05:27:27Z
 
 ## What we have demonstrated
 
 - **Collaboration:** a chair moved in one live window moved in the other. Saves are versioned; browser and Convex share the fit check (`web/core.js`, `convex/rooms.ts`, `docs/live-runs.md`).
-- **Phone tests:** the builder reports another person tried the live app on a phone: pasting a furniture link, moving an item and asking for green walls by voice all worked. We have no direct notes, phone model, browser, test date or shop link; Android is unconfirmed. The builder also reported a successful iPhone 16 Pro voice test (`docs/live-runs.md`).
+- **Voice and phone:** synthetic speech in phone-sized Chrome went through live AssemblyAI and Ask; the green wall was saved to production Convex. This was not a physical phone. The builder reports another person tried a phone, but we lack direct notes, phone model, browser, date and shop link; Android is unconfirmed. The builder also reported a successful iPhone 16 Pro voice test (`docs/live-runs.md`).
 - **Real shop pages:** eight new links were selected before the test; an agent checked the shop pages separately before the app read them. Sizes were right on the six pages that could be checked. One of those had a wrong price, one page was gone and one answer could not be checked. The price fix has not been retested end to end (`docs/fresh-links.md`).
 
 ## Why HouseOS stands out
@@ -47,7 +47,7 @@
 
 - **Convex:** the backend and the hosting. Rooms have versions; stale saves are refused (`convex/rooms.ts`). Pages subscribe to the house, people, links and answers. Reading a page or asking AI schedules an action; the result arrives through a subscription. Saved prices and sizes use our records; crons clear stale people and answers. Paid services have per-house, hourly and daily limits (`convex/utils/limits.ts`). `test/access.test.mjs` checks every public function; 13 refuse the view-only link.
 - **Firecrawl:** one scrape call per link, from a scheduled action. Plain code, not a model, picks the name, price and size out of the page's text (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links are read live the same way, once a day for the whole site, in 2 to 4 seconds on 2026-12-24 (`convex/utils/readings.ts`). Results of 16 links chosen beforehand are under Known limits.
-- **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API; the request sends itself when you stop talking (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). On 2026-12-24 the builder said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed (`docs/live-runs.md`).
+- **AssemblyAI:** a Convex action creates a short-lived token; the browser streams the microphone to the realtime API (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). On 25 December, generated speech was transcribed, sent to the live model and saved as green walls in a browser test; no Firecrawl call. It was not a physical-device test (`tools/check-live-voice.mjs`, `docs/live-runs.md`).
 - **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
