@@ -93,7 +93,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 - A shop can refuse to be read. None of our 20 links was refused through Firecrawl on 23 December.
 - Only prices in US dollars count in a sum. Others are shown.
 - There are no accounts. A house has two links: anyone with the first can change the house, anyone with the view-only one can only look. Neither can be taken back once it is given out. The view-only link is tested on a local Convex, and was tried on the live site with two browsers on 24 December (sample house and a scanned one).
-- One friend used the website on a phone on 24 December 2026. We haven't tested it on real phones step by step.
+- Not yet tried: this version on a real phone.
 
 ## Run it yourself
 
