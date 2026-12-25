@@ -7,7 +7,7 @@ const NONE: Price = { price: null, currency: null };
 
 const MONTHLY_OR_FROM = /per month|\/\s?mo\b|monthly|a month|\bfrom\b|starting at|deposit/i; // not what the piece costs
 // A negative amount can be a discount or credit, never the item's price. Do not turn it positive by dropping its sign.
-const NEGATIVE_AMOUNT = /(?:^|[\s(])(?:[-−]\s*(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]?\s*\d|(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]\s*[-−]\s*\d)/i;
+const NEGATIVE_AMOUNT = /(?:^|[\s(:=])(?:[-−]\s*(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]?\s*\d|(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]\s*[-−]\s*\d)/i;
 const AMOUNT = /(?<![\d.,])(\d{1,3}(?:[ ,.']\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d]|\s?%)/g;
 const NOW = /\b(?:now|sale(?: price)?|current(?: price)?)\b\D{0,12}(?=\d)/i;
 const TOO_MUCH = 1e6;

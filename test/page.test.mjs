@@ -66,7 +66,7 @@ assert.deepEqual(at3('Size 95 x 228 x 83 cm'), [null, null, null, '', [95, 228, 
   for (const name of ['Lounge 2-Piece Sectional Sofa', 'Nightstand with Set of 2 Drawers', 'Oak Dining Table', 'Sunset of 4 Seasons Armchair']) assert.equal(price(['$1,998'], name), 1998, name);
 }
 // A negative amount is not the price of a product, even when it is the first price-like line.
-{ const r = readAnswer({ markdown: '# Cotton sofa\n\n-$99.00\n\nWidth 200 cm\nDepth 90 cm\nHeight 80 cm', json: { is_furniture_product: true, kind: 'sofa' }, metadata: { title: 'Cotton sofa | Shop', statusCode: 200 } }, URL_, null); assert.equal(r.price, null); assert.equal(r.currency, null); }
+for (const amount of ['-$99.00', 'Price:-$99.00', 'Price:−$99.00', 'Price:$-99.00', 'Price=-$99.00']) { const r = readAnswer({ markdown: `# Cotton sofa\n\n${amount}\n\nWidth 200 cm\nDepth 90 cm\nHeight 80 cm`, json: { is_furniture_product: true, kind: 'sofa' }, metadata: { title: 'Cotton sofa | Shop', statusCode: 200 } }, URL_, null); assert.equal(r.price, null, amount); assert.equal(r.currency, null, amount); }
 // A page that contradicts itself: neither size is filled in. Made-up pages
 { const says = 'Overall sofa size is 84 in D x 36 in W x 30 in H, with an 18 in seat height', table = '| Product Dimensions | 36"D x 84"W x 33"H |', overall = 'Overall: 84"W x 36"D x 30"H', f = (...rows) => at3(rows);
   assert.deepEqual(f(says, table), [null, null, null, 'wdh', null]); assert.deepEqual(f(overall, 'Product Dimensions', '84"W x 36"D x 33"H'), [2.134, 0.914, null, 'h', null], 'only the side in doubt is asked for');
