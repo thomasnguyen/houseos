@@ -34,6 +34,7 @@ export const SHOP = { // what the made-up shop's pages say
   bed: { name: 'Upholstered double bed', type: 'bed', price: 890, currency: 'USD', w: 1.8, d: 2.4, h: 1.1, color: '#8a8f7a', shop: 'shop.example' },
   saved: { name: 'Three-seat sofa, dark green', type: 'sofa', price: 799, currency: 'USD', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example', saved: true }, // an example whose page could not be read today
   noprice: { name: 'Sofa with unconfirmed price', type: 'sofa', price: null, currency: null, w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
+  negative: { name: 'Sofa with a negative amount', type: 'sofa', price: -99, currency: 'USD', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
   desk: { name: 'Oak desk', type: 'desk', price: 340, currency: 'USD', w: 1.3, d: .65, h: .74, color: '#c79a68', shop: 'shop.example' },
 }
 // answer: the name of a saved conversation, or a function of the room that gives the model's reply

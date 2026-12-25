@@ -163,3 +163,5 @@ The tested update was deployed to the existing Convex site and backend. `node to
 ## Hosted iOS simulator attempt, 25 December 2026 UTC
 
 The [GitHub-hosted run](https://github.com/thomasnguyen/houseos/actions/runs/51713124705) passed the core job and the iOS unit suite (with the real-scan test skipped), but the iOS UI suite failed: the no-LiDAR alert was not found after tapping Scan on that hosted simulator. The same suite passed locally. The cause is not established. The UI test now waits longer and prints its accessibility hierarchy if the alert still does not appear; it is not skipped. This is simulator evidence, not a real-device scan.
+
+A [later GitHub-hosted run](https://github.com/thomasnguyen/houseos/actions/runs/51715176048) passed both the core and iOS simulator jobs after the longer alert wait was added. The real-scan check remained skipped. A passing rerun does not establish the cause of the earlier failure or prove it cannot recur.
