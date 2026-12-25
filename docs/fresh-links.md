@@ -79,3 +79,7 @@ The price parser previously returned USD 899 for the synthetic text `USD £899`,
 ## Unsupported currency regression, 25 December 2026 UTC
 
 The synthetic price `COP $899` was interpreted as USD 899, and `CNY ¥899` on a Japanese domain as JPY 899, because those currency codes were not supported. The parser now leaves recognised unsupported currency codes unconfirmed; this can also withhold a price when an ordinary word beside the amount matches a currency code. Parser, page and local browser-to-Convex tests passed with a Firecrawl stand-in, including `node tools/play-share.mjs --files --only 'unsupported currency end to end'`. A test checks all 146 unsupported codes in this machine’s independent ICU currency inventory. The backend fix was deployed; no real shop was reread, and this is not a real-shop accuracy score.
+
+## Expanded IKEA measurement excerpt, 25 December 2026 UTC
+
+The previously used MANNARP page was checked again through a public web reader. Its measurement list includes armrest, seat, under-furniture and backrest values alongside the overall dimensions. The short regression excerpt in `test/links/page-excerpts.mjs` now includes those measurements and the packaging dimensions; the parser selected the checked overall size and $499 price. A separate fresh Chrome visit with page resources allowed returned HTTP 200 and the same price, but its measurements panel still exposed no width text after a click. This is a targeted excerpt from a previously used product, not Firecrawl output, a new holdout or an end-to-end accuracy score.

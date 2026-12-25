@@ -8,7 +8,7 @@ const cases = [
   {
     url: 'https://www.ikea.com/us/en/p/mannarp-3-seat-sofa-saxemara-gray-beige-s89604049/',
     title: 'MANNARP 3-seat sofa, Saxemara gray-beige - IKEA', kind: 'sofa',
-    markdown: '# MANNARP 3-seat sofa, Saxemara gray-beige\n\n$499.00\n\nMeasurements\n\nDepth 37 3/8 "\nHeight including back cushions 37 3/4 "\nWidth 78 "\n\nPackaging\n\nWidth: 30 1/2 "\nHeight: 16 1/4 "\nLength: 75 1/2 "',
+    markdown: '# MANNARP 3-seat sofa, Saxemara gray-beige\n\n$499.00\n\nMeasurements\n\nArmrest height 25 5/8 "\nArmrest width 3 7/8 "\nDepth 37 3/8 "\nHeight under furniture 6 1/4 "\nBackrest height 29 7/8 "\nHeight including back cushions 37 3/4 "\nSeat depth 19 5/8 "\nSeat height 17 3/4 "\nSeat width 70 1/8 "\nWidth 78 "\n\nPackaging\n\nWidth: 30 1/2 "\nHeight: 16 1/4 "\nLength: 75 1/2 "',
     expected: { w: 1.981, d: .949, h: .959, price: 499, currency: 'USD' },
   },
   {
