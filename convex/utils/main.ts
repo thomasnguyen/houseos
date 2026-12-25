@@ -135,8 +135,10 @@ export function isForSet(names: string[], rest: string, price: number): boolean 
     .slice(1, end < 0 ? FAR : Math.min(end, FAR))
     .filter((row) => !/^\s*[-*+]?\s*\[ \]/.test(row)) // a box that isn't ticked
     .map((row) => withoutPrice(plainRow(row), price));
+  // An explicit set price or selected set conflicts with a single choice; do not present that price as one piece.
+  if (own.some((row) => SAYS_SET.test(row))) return true;
   if (own.some((row) => SAYS_ONE.test(row))) return false;
-  return own.some((row) => SAYS_SET.test(row) || JUST_A_SET.test(row));
+  return own.some((row) => JUST_A_SET.test(row));
 }
 
 function plainRow(row: string) {
