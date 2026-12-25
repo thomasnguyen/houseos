@@ -149,7 +149,7 @@ try {
     await until('the move in the other window', async () => { const [x, y] = [await a.piece('armchair'), await b.piece('armchair')]; return Math.hypot(x.x - was.x, x.z - was.z) > .2 && Math.hypot(x.x - y.x, x.z - y.z) < .02 }); const t = Date.now(); await b.settled(); await wait(4200)
     return { caption: [['Share the link. Move a chair in one window…', 0], ['…and it moves in the other. Convex keeps them in step.', t]] }
   })
-  await a.page.setViewportSize(WIDE); await a.page.keyboard.press('Escape'); await a.settled(); await a.press('#orb'); await wait(400); let ask = !/AI is off here/.test(await a.text('#lrun'))
+  await a.page.setViewportSize(WIDE); await a.page.keyboard.press('Escape'); await a.settled(); await a.press('#orb'); await wait(400); const ask = !/AI is off here/.test(await a.text('#lrun'))
   if (ask) await shot('6 Ask', 9, [a], [['Or ask for a change. Whatever the AI suggests has to fit too.', 0]], async () => {
     const before = await a.piece('sofa'); await a.page.locator('#say').pressSequentially('Swap the sofa for a smaller one', { delay: 45 }); await a.press('#go'); const t0 = Date.now()
     const said = await until('an answer from Ask', async () => (await a.page.evaluate(() => !!document.querySelector('#lampline.fail'))) ? 'failed' : (await a.piece('sofa')).id !== before.id && 'done', 120000); if (said === 'failed') throw new Error('Ask gave no answer: ' + await a.text('#lrun')); const t1 = Date.now(); await a.settled(); await wait(2200); return { cuts: [[t0, t1]] }

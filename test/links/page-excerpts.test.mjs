@@ -2,7 +2,7 @@
 // This is a parser regression check on shortened text, not a hold-out, a Firecrawl
 // request, or a live end-to-end accuracy test. The first case was found after the earlier tests.
 import assert from 'node:assert/strict';
-import { readAnswer } from '../../convex/page.ts';
+import { readAnswer } from '../../convex/utils/page.ts';
 
 const cases = [
   {

@@ -36,6 +36,7 @@ type Env = {
   readonly ASSEMBLYAI_BASE_URL: string | undefined;
   readonly FIRECRAWL_API_KEY: string | undefined;
   readonly FIRECRAWL_BASE_URL: string | undefined;
+  readonly SENTRY_BASE_URL: string | undefined;
   readonly SENTRY_DSN: string | undefined;
 };
 

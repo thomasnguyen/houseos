@@ -1,8 +1,8 @@
 // What fits, decided on the server. This is a bridge to web/core.js, the very file the browser runs: neither side has rules of its own, so a
 // changed browser, a language model and a shop's page all get the same answer. rooms.ts asks it before every save, products.ts for every link.
-import type { Doc } from './_generated/dataModel';
-import CoreJs from '../web/core.js';
-import sampleCatalog from '../web/catalog.json';
+import type { Doc } from '../_generated/dataModel';
+import CoreJs from '../../web/core.js';
+import sampleCatalog from '../../web/catalog.json';
 
 export type Piece = Doc<'rooms'>['items'][number];
 export type Fitting = Doc<'rooms'>['fittings'][number];
@@ -57,7 +57,19 @@ export const CATALOG = Core.loadCatalog(sampleCatalog);
 
 export function toRoom(row: Doc<'rooms'>): Room {
   const { roomId, ground, name, source, height, ceiling, poly, openings, wall, items, fittings } = row;
-  return { id: roomId, name, source, height, ceiling: ceiling ?? null, poly, openings, wall, floor: ground, items, fittings };
+  return {
+    id: roomId,
+    name,
+    source,
+    height,
+    ceiling: ceiling ?? null,
+    poly,
+    openings,
+    wall,
+    floor: ground,
+    items,
+    fittings,
+  };
 }
 
 export function toHouse(house: Doc<'houses'>, rows: Doc<'rooms'>[]): House {

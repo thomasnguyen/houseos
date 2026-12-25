@@ -2,7 +2,7 @@
 // make a new house. The hour's keeps one script from using up everybody's day in seconds.
 import { DAY, HOUR, MINUTE, RateLimiter } from '@convex-dev/rate-limiter';
 import { components } from '../_generated/api';
-import type { MutationCtx } from '../_generated/server';
+import type { ActionCtx, MutationCtx } from '../_generated/server';
 import { refuse, type Refusal } from './access';
 
 const limiter = new RateLimiter(components.rateLimiter, {
@@ -24,6 +24,8 @@ const limiter = new RateLimiter(components.rateLimiter, {
   voice: { kind: 'token bucket', rate: 20, period: HOUR },
   voiceHour: { kind: 'token bucket', rate: 40, period: HOUR },
   voiceSite: { kind: 'fixed window', rate: 200, period: DAY },
+  // Sentry, for each partner and sort of trouble: a partner that is down for a day must not send a report for every visitor
+  report: { kind: 'token bucket', rate: 2, period: HOUR },
 });
 
 // Takes one turn from a limit that costs nothing. null: go ahead.
@@ -45,6 +47,11 @@ export async function takeExampleTurn(ctx: MutationCtx, url: string): Promise<Re
     'busy',
     'This example was read today, and that didn’t work out. Paste another link, or try tomorrow.',
   );
+}
+
+// May this trouble be reported to Sentry again?
+export async function takeReportTurn(ctx: ActionCtx, trouble: string): Promise<boolean> {
+  return (await limiter.limit(ctx, 'report', { key: trouble })).ok;
 }
 
 // Takes one turn from all three limits of a paid service, or from none. null: go ahead.

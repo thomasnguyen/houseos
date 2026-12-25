@@ -1,11 +1,11 @@
 // Furniture from a link: paste a shop's page, and get a piece at its real size to try in a room.
-// reading → ready, or needs_size (the page didn't say it all, so we ask), or failed. Firecrawl does the reading (firecrawl.ts), page.ts decides
-// what of it is believed, and web/core.js, through core.ts, says whether the piece fits.
+// reading → ready, or needs_size (the page didn't say it all, so we ask), or failed. Firecrawl does the reading (firecrawl.ts), utils/page.ts decides
+// what of it is believed, and web/core.js, through utils/core.ts, says whether the piece fits.
 import { env, mutation, query, type MutationCtx } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
-import { fitInPlaceOf, toHouse } from './core';
+import { fitInPlaceOf, toHouse } from './utils/core';
 import { houseToEdit, houseToLook, isVisitor, refuse, roomsIn } from './utils/access';
 import { cleanUrl } from './utils/address.ts';
 import { asRow, isExample, isSaved, keptFor } from './utils/examples.ts';

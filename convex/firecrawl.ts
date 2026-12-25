@@ -1,13 +1,14 @@
-// Firecrawl: opens a shop's page and returns its text. page.ts finds the name, price and size in that text, and writes the few questions a model
+// Firecrawl: opens a shop's page and returns its text. utils/page.ts finds the name, price and size in that text, and writes the few questions a model
 // answers about it. products.ts starts a reading, after the rate limits; `finish` stores what came of it.
 import { env, internalAction, internalMutation, type MutationCtx } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
-import { question, readAnswer, whatIsMissing, type Found } from './page.ts';
+import { question, readAnswer, whatIsMissing, type Found } from './utils/page.ts';
 import { asRow, keptFor } from './utils/examples.ts';
 import { logTrouble, post, type Trouble } from './utils/partner';
 import { isType } from './utils/pieces.ts';
+import { report } from './utils/report';
 import { looseSize } from './utils/shapes.ts';
 
 const LONGEST = 75_000; // ms
@@ -36,6 +37,7 @@ export const read = internalAction({
       await finish(found ? null : NOT_FURNITURE, found);
     } catch (e) {
       await finish(SORRY[logTrouble('firecrawl', e)], null);
+      await report(ctx, 'firecrawl', e);
     }
   },
 });

@@ -3,7 +3,7 @@
 //   node tools/replay-shop-pages.mjs --dir /path/to/captures
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { readAnswer } from '../convex/page.ts';
+import { readAnswer } from '../convex/utils/page.ts';
 import { score } from './links-test.mjs';
 
 const n = process.argv.indexOf('--dir');

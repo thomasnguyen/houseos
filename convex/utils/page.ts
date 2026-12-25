@@ -1,11 +1,11 @@
 // What we ask Firecrawl for, and what we read out of its answer. Pure functions (test/page.test.mjs).
 // Name, price and size come from the page's own text by plain rules (utils/main.ts, find.ts, sizes.ts, prices.ts), so the same page text always
 // gives the same ones. Firecrawl's language model only says whether the page sells one piece of furniture, and hints at its kind and colour.
-import { sizeLines } from './utils/find.ts';
-import { isForSet, mainOf, manySizes, moneyOf, priceLine, spelled } from './utils/main.ts';
-import { TYPES, colourFrom, isType, typeFrom, type Type } from './utils/pieces.ts';
-import { readPrice } from './utils/prices.ts';
-import { readLoose, readSizes, type Loose, type Size } from './utils/sizes.ts';
+import { sizeLines } from './find.ts';
+import { isForSet, mainOf, manySizes, moneyOf, priceLine, spelled } from './main.ts';
+import { TYPES, colourFrom, isType, typeFrom, type Type } from './pieces.ts';
+import { readPrice } from './prices.ts';
+import { readLoose, readSizes, type Loose, type Size } from './sizes.ts';
 
 export type Found = Size & {
   name: string;

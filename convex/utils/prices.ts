@@ -7,10 +7,12 @@ const NONE: Price = { price: null, currency: null };
 
 const MONTHLY_OR_FROM = /per month|\/\s?mo\b|monthly|a month|\bfrom\b|starting at|deposit/i; // not what the piece costs
 // A negative amount can be a discount or credit, never the item's price. Do not turn it positive by dropping its sign.
-const NEGATIVE_AMOUNT = /(?:^|[\s(:=])(?:[-−]\s*(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]?\s*\d|(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]\s*[-−]\s*\d)/i;
+const NEGATIVE_AMOUNT =
+  /(?:^|[\s(:=])(?:[-−]\s*(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]?\s*\d|(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]\s*[-−]\s*\d)/i;
 const AMOUNT = /(?<![\d.,])(\d{1,3}(?:[ ,.']\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d]|\s?%)/g;
 // Only an explicitly labelled former price can be ignored when more than one amount is present.
-const OLD_BEFORE = /\b(?:was|reg(?:ular)?|list|orig(?:inal)?(?:ly)?|compare at|rrp|msrp)\b\.?\s*(?:price\s*)?:?\s*(?:[A-Z]{2,3}\s*)?[$£€¥₹]?\s*$/i;
+const OLD_BEFORE =
+  /\b(?:was|reg(?:ular)?|list|orig(?:inal)?(?:ly)?|compare at|rrp|msrp)\b\.?\s*(?:price\s*)?:?\s*(?:[A-Z]{2,3}\s*)?[$£€¥₹]?\s*$/i;
 const TOO_MUCH = 1e6;
 
 // `text`: the words around a price. `url`: the page's address. `code`: the currency code the page gives, if any.
@@ -29,7 +31,9 @@ export function readPrice(text: string, url: string, code?: string | null): Pric
   const isRange = amounts.some((a, i) => i > 0 && RANGE_MARK.test(words.slice(amounts[i - 1].end, a.start)));
   if (isRange) return NONE;
 
-  const current = amounts.filter((a, i) => !OLD_BEFORE.test(words.slice(i ? amounts[i - 1].end : 0, a.start)));
+  const current = amounts.filter(
+    (a, i) => !OLD_BEFORE.test(words.slice(i ? amounts[i - 1].end : 0, a.start)),
+  );
   const different = new Set(current.map((a) => a.value));
   const price = different.size === 1 ? current[0].value : null;
   if (price == null || price <= 0 || price >= TOO_MUCH) return NONE;
@@ -44,8 +48,14 @@ const RANGE_MARK =
 const CODES = 'USD CAD AUD NZD GBP EUR SEK NOK DKK CHF JPY INR SGD HKD MXN PLN'.split(' ');
 // Other recognised currency codes cannot be inferred from a generic $ or ¥ sign.
 // They are deliberately withheld until their currency is supported.
-const OTHER_MONEY = 'AED AFN ALL AMD ANG AOA ARS AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CDF CLP CNY COP CRC CUC CUP CVE CZK DJF DOP DZD EGP ERN ETB FJD FKP GEL GHS GIP GMD GNF GTQ GYD HNL HRK HTG HUF IDR ILS IQD IRR ISK JMD JOD KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MYR MZN NAD NGN NIO NPR OMR PAB PEN PGK PHP PKR PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX UYU UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF XSU YER ZAR ZMW ZWG ZWL'.split(' ');
-const OTHER_CODE = new RegExp(`(?:\\b(?:${OTHER_MONEY.join('|')})\\b\\s*\\(?\\s*[$£€¥₹]?\\s*\\d|\\d\\s*(?:${OTHER_MONEY.join('|')})\\b)`, 'i');
+const OTHER_MONEY =
+  'AED AFN ALL AMD ANG AOA ARS AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CDF CLP CNY COP CRC CUC CUP CVE CZK DJF DOP DZD EGP ERN ETB FJD FKP GEL GHS GIP GMD GNF GTQ GYD HNL HRK HTG HUF IDR ILS IQD IRR ISK JMD JOD KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MYR MZN NAD NGN NIO NPR OMR PAB PEN PGK PHP PKR PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX UYU UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF XSU YER ZAR ZMW ZWG ZWL'.split(
+    ' ',
+  );
+const OTHER_CODE = new RegExp(
+  `(?:\\b(?:${OTHER_MONEY.join('|')})\\b\\s*\\(?\\s*[$£€¥₹]?\\s*\\d|\\d\\s*(?:${OTHER_MONEY.join('|')})\\b)`,
+  'i',
+);
 
 const DOLLAR_SIGNS: [RegExp, string][] = [
   [/\bUS\s?\$|\$\s?US\b/i, 'USD'],
@@ -77,8 +87,13 @@ function currencyOf(words: string, url: string, code: string): string | null {
     const signedDollar = DOLLAR_SIGNS.find(([pattern]) => pattern.test(words))?.[1];
     if (signedDollar && signedDollar !== said) return null;
     if (words.includes('$') && !['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'MXN'].includes(said)) return null;
-    if ((words.includes('£') && said !== 'GBP') || (words.includes('€') && said !== 'EUR') ||
-        (words.includes('₹') && said !== 'INR') || (words.includes('¥') && said !== 'JPY')) return null;
+    if (
+      (words.includes('£') && said !== 'GBP') ||
+      (words.includes('€') && said !== 'EUR') ||
+      (words.includes('₹') && said !== 'INR') ||
+      (words.includes('¥') && said !== 'JPY')
+    )
+      return null;
     return said;
   }
   const given = CODES.find((c) => c === code.toUpperCase());

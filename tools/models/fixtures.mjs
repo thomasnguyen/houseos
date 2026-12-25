@@ -1,9 +1,9 @@
 // Fixed things a scan finds (kitchen units, bathroom, stairs), plus a few shapes only scanned furniture borrows.
 // None of these are products: no price, never in catalog.json. `h` is the height a scanner measures (worktop, rim, tank);
 // taps, kettles and towels may stand above it, so the model scales by h and not by its full height.
-import { box, plate, Piece, V, rng, noise, smooth, rbox, cushion, sweep, curve, ell, tube, rod, lathe, slab, rings, loft, superell, rrect, leaf, displace, deform } from './kit.mjs'
+import { box, plate, Piece, V, rng, noise, rbox, cushion, sweep, curve, ell, tube, rod, lathe, slab, rings, loft, superell, rrect, leaf, displace, deform } from './kit.mjs'
 import { OAK, WALNUT, BRASS, LINEN, vase, basket, stack, bedding, framedBack } from './pieces.mjs'
-const { PI, sin, cos, abs, min, max } = Math
+const { PI, sin, cos, abs, min } = Math
 const SAGE = '#7f978a', CREAM = '#efe5d3', IRON = '#2c2e31', STEEL = '#b4babc', CHINA = '#f6f3ec'
 export const SHAPES = []
 const fixture = (kind, name, size, build) => SHAPES.push({ group: 'fixtures', kind, name, size, build })
@@ -167,7 +167,7 @@ borrowed('bed', 'single-bed', 'Single bed', [1, 2, .8], () => {
   bedding(p, { w: .88, l: 1.86, y: .45, z: .0, block: [.94, .965], duvet: d, sheet: s, thr: t, seed: 15, over: .36, throwL: .5, throwAt: .3, pillows: [[s, 0, 0, .18, .62, .4, .16, -.42, .05, 21, 1], [t, .06, 0, .35, .36, .32, .13, -.5, -.12, 22, 1]] }); return p })
 const legs = (p, m, w, d, y) => { for (const x of [-1, 1]) for (const z of [-1, 1]) p.add(rod([x * (w / 2 - .06), y, z * (d / 2 - .055)], [x * (w / 2 - .045), 0, z * (d / 2 - .045)], .02, .013), m) }
 borrowed('sideboard', 'dresser', 'Tall dresser', [1, .42, 1.1], () => {
-  const p = new Piece(121), w = p.mat('wood', 'walnut', WALNUT, { main: true }), m = p.mat('trim', 'metal', BRASS), o = p.mat('objects', 'paint', '#ffffff'), W = 1, D = .42, H = 1.1
+  const p = new Piece(121), w = p.mat('wood', 'walnut', WALNUT, { main: true }), m = p.mat('trim', 'metal', BRASS), _o = p.mat('objects', 'paint', '#ffffff'), W = 1, D = .42, H = 1.1
   p.add(slab(rrect(W, D, .025), .024, { r: .008 }), w, { at: [0, H - .024, 0], grain: 0 }); p.add(rbox(W - .03, H - .19, D - .06, { r: .005 }), w, { at: [0, .16 + (H - .19) / 2, .002], tone: .9 }); framedBack(p, w, W - .03, H - .19, .16 + (H - .19) / 2, -D / 2 + .006); legs(p, w, W, D, .17)
   const rows = [[.16, 2], [.21, 1], [.235, 1], [.255, 1]]; let y = H - .034; rows.forEach(([h, n]) => { for (let i = 0; i < n; i++) { const dw = (W - .05) / n, x = (i - (n - 1) / 2) * dw; p.add(rbox(dw - .008, h - .008, .02, { r: .006, seg: 3 }), w, { at: [x, y - h / 2, D / 2 - .021], grain: 0, tone: .96 + .04 * i }); for (const s of n > 1 ? [0] : [-1, 1]) knob(p, m, x + s * W * .27, y - h / 2, D / 2 - .012, .013) } y -= h })
   return p })

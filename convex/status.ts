@@ -2,6 +2,7 @@
 // address (its DSN), which is public by design: each browser sends its own errors there, cleaned first (web/errors.js).
 import { env, query } from './_generated/server';
 import { hasModel } from './model';
+import { publicDsn } from './utils/report';
 
 export const get = query({
   args: {},
@@ -12,8 +13,3 @@ export const get = query({
     sentryDsn: publicDsn(env.SENTRY_DSN),
   }),
 });
-
-// An old address with a secret half, or a key pasted here by mistake, stays on the server
-function publicDsn(dsn: string | undefined) {
-  return dsn && /^https:\/\/\w+@[\w.-]+\/\d+$/.test(dsn) ? dsn : null;
-}

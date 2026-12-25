@@ -90,7 +90,7 @@ const isPieceHeading = (row: string) =>
 // The sides listed under a heading like "Measurements", up to the next heading
 function listUnder(raw: string[], rows: string[], heading: number): SideLine[] {
   const list: SideLine[] = [];
-  for (let i = heading + 1; i <= heading + LONGEST_LIST && rows[i];) {
+  for (let i = heading + 1; i <= heading + LONGEST_LIST && rows[i]; ) {
     const isNextHeading =
       isShort(rows[i]) && (BOX.test(rows[i].toLowerCase()) || PIECE_HEADING.test(rows[i]));
     if (/^\s*#/.test(raw[i]) || isNextHeading) break;

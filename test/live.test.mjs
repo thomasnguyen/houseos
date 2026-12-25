@@ -1,5 +1,5 @@
 // The shared house and the shop's link, without a browser: merging two people's changes, trying a piece from outside the catalog, what counts as a
-// link, three numbers pasted at once, and what an error report may say. core.test.js runs this, so it is part of npm test.
+// link, three numbers pasted at once, and what an error report may say. No network.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'

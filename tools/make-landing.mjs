@@ -12,7 +12,7 @@
 //   node tools/make-landing.mjs bench           how long the film's frames take, and how many are drawn at rest. Run it alone
 // OUT=/tmp/x puts the pictures of the page somewhere else, CLIPS=/tmp/x the recordings. ONLY=1440x900 takes one size. Its own server on a free port. Pictures are JPEG.
 import { execFileSync, spawn } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { crc32, deflateSync, gzipSync } from 'node:zlib'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'

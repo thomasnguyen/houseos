@@ -101,7 +101,7 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
   // The house in view now has a link of its own, and is the shared house from here on. The sample house or the scan it came from goes back to how it was opened.
   function share() { if (at === 'live') return clean(); const s = sets[at], old = sets.live; sets.live = { house: s.house, view: s.view }; sets[at] = s.fresh ? { fresh: s.fresh, house: JSON.parse(s.fresh), view: null } : null; at = 'live'; if (old?.view && old.view !== s.view) old.view.destroy(); clean(); draw(); }
   async function visit(to) {
-    if (busy() || to === at || !sets[to]) return; going = to; mode = ''; refused = null; notes = []; draw(); let s = sets[to]; const old = view();
+    if (busy() || to === at || !sets[to]) return; going = to; mode = ''; refused = null; notes = []; draw(); const s = sets[to]; const old = view();
     try {
       if (!s.view) { dim(.4); s.view = await raise(s.house); }
       if (still()) { await appear(to, s.house, s.view); going = ''; draw(); return; }

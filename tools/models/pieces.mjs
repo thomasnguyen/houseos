@@ -1,6 +1,6 @@
 // The 35 catalog pieces. Each builds in metres, front to +Z, back to -Z. Names and prices are made up.
-import { Piece, V, rng, noise, smooth, clamp, rbox, box, cushion, pillow, sweep, curve, ell, tube, rod, lathe, slab, superell, rrect, drape, leaf, displace, deform, spin, move } from './kit.mjs'
-const { PI, sin, cos, abs, min, max, hypot, SQRT2 } = Math
+import { Piece, V, rng, noise, smooth, clamp, rbox, box, cushion, pillow, sweep, curve, ell, tube, rod, lathe, slab, superell, rrect, drape, leaf, displace, deform, spin, } from './kit.mjs'
+const { PI, sin, cos, abs, min, max, hypot } = Math
 export const OAK = '#c79a68', WALNUT = '#7a5138', ASH = '#dcc7a4', BLACK = '#2b2c2f', BRASS = '#b48f57', LINEN = '#efe9df'
 const BOOKS = ['#8f3f4a', '#d9a441', '#47688c', '#efe6d6', '#5f7f66', '#b05c37', '#2f3f4f', '#c9b79c', '#e2ded6', '#7c8f97']
 export const LIST = []
@@ -56,7 +56,7 @@ piece('SF-104', 'Channelled curved sofa, rust', 'sofa', 980, '#b0603a', ['warm',
   p.add(slab(rrect(1.86, .72, .3, 8, 6), .07, { r: .006 }), w)
   const seat = slab(rrect(1.8, .8, .3, 9, 14), .33, { edge: [[.03, 0], [.008, .06], [0, .15], [0, .4], [-.006, .62], [0, .8], [.012, .9], [.034, .97], [.07, 1]] }); p.add(displace(seat, (v, n) => .012 * smooth(.2, .33, v.y) * (1 - (v.x / .9) ** 4) * (1 - (v.z / .42) ** 4) + .003 * noise(v.x * 6, v.y * 6, v.z * 6)), f, { at: [0, .07, .06] })
   // one long padded back, wrapped round both ends and stitched into channels
-  const n = 330, path = wrapPath(1.88, .76, .33, n, .3); let len = 0; path.forEach((q, i) => { if (i) len += q.distanceTo(path[i - 1]) }); const ch = 43
+  const n = 330, path = wrapPath(1.88, .76, .33, n, .3); const ch = 43
   p.add(sweep(path, (t) => { const e = smooth(0, .16, min(t, 1 - t)), h = .5 + .13 * e, g = abs(sin(PI * t * ch)) ** .55, k = 1 - .055 * (1 - g); return ell(.2 * k, h - .012 * (1 - g), 26, 3.1, 0, .08 + h / 2) }, { up: [0, 1, 0], round: .06 }), f)
   p.both((s) => throwPillow(p, f, s * .56, .4, -.12, .4, { yaw: -s * .3, lean: -.35, seed: 5 + s, tone: s > 0 ? '#ffd9b8' : .82 }))
   return p })
@@ -126,7 +126,7 @@ piece('CT-402', 'Small oak coffee table', 'coffee table', 130, '#c79a68', ['ligh
   const p = new Piece(12), w = p.mat('wood', 'wood', OAK, { main: true }), b = p.mat('objects', 'paint', '#ffffff')
   p.add(slab(rrect(.8, .5, .06), .024, { r: .008 }), w, { at: [0, .376, 0] }); p.add(slab(rrect(.7, .4, .04), .016, { r: .005 }), w, { at: [0, .15, 0] })
   p.both((s) => { for (const z of [-1, 1]) p.add(rod([s * .345, .378, z * .195], [s * .365, 0, z * .215], .018, .012), w); p.add(rbox(.018, .04, .36), w, { at: [s * .345, .352, 0] }) }); for (const z of [-1, 1]) p.add(rbox(.66, .04, .018), w, { at: [0, .352, z * .195] })
-  const y = stack(p, b, -.16, .166, .02, 3, 4); vase(p, b, .18, .166, 0, .9, '#e7ddcb', 2)
+  stack(p, b, -.16, .166, .02, 3, 4); vase(p, b, .18, .166, 0, .9, '#e7ddcb', 2)
   return p })
 piece('CT-403', 'Glass and steel coffee table', 'coffee table', 190, '#9fb2b8', ['modern', 'light'], () => {
   const p = new Piece(13), m = p.mat('frame', 'metal', '#3a3d41'), g = p.mat('glass', 'glass', '#bcd6d6', { main: true }), s2 = p.mat('shelf', 'wood', '#4a3a30')

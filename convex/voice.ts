@@ -14,7 +14,7 @@ export const token = action({
     if (!env.ASSEMBLYAI_API_KEY) return refuse('off', 'Speaking is off: no AssemblyAI key is set.');
     const refused: Refusal | null = await ctx.runMutation(internal.voice.takeTurn, { slug });
     if (refused) return refused;
-    const made = await speechToken(env.ASSEMBLYAI_API_KEY);
+    const made = await speechToken(ctx, env.ASSEMBLYAI_API_KEY);
     return made ? { ok: true, ...made } : refuse('failed', 'Speaking had a problem. Type it instead.');
   },
 });

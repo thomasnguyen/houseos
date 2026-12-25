@@ -1,5 +1,5 @@
 // Writes web/sample-scan.json: a three-floor house in RoomPlan's shape, turned 23 degrees as a real scan would be.
-const fs = require('fs'), path = require('path'), A = 23 * Math.PI / 180, T = (x, y, z, r) => { const t = r + A, c = Math.cos(A), s = Math.sin(A), X = x * c + z * s, Z = -x * s + z * c; return [Math.cos(t), 0, -Math.sin(t), 0, 0, 1, 0, 0, Math.sin(t), 0, Math.cos(t), 0, X + 1.3, y - 1.4, Z - 2.1, 1].map(v => +v.toFixed(4)); };
+const fs = require('node:fs'), path = require('node:path'), A = 23 * Math.PI / 180, T = (x, y, z, r) => { const t = r + A, c = Math.cos(A), s = Math.sin(A), X = x * c + z * s, Z = -x * s + z * c; return [Math.cos(t), 0, -Math.sin(t), 0, 0, 1, 0, 0, Math.sin(t), 0, Math.cos(t), 0, X + 1.3, y - 1.4, Z - 2.1, 1].map(v => +v.toFixed(4)); };
 let n = 0; const id = () => 'scan-' + (++n), H = 2.5;
 // doors/windows: [side, centre, width]; side n/s runs along x, e/w along z. objects: [category, x, z, facing degrees, w, h, d, lift]
 function room(name, label, floor, [x0, z0, x1, z1], doors, windows, objects, openings = []) {

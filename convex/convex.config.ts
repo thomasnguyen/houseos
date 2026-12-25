@@ -17,6 +17,7 @@ const app = defineApp({
     // Only for tests against a local stand-in
     FIRECRAWL_BASE_URL: text,
     ASSEMBLYAI_BASE_URL: text,
+    SENTRY_BASE_URL: text,
   },
 });
 app.use(rateLimiter);

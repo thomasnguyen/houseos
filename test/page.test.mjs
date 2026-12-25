@@ -1,8 +1,8 @@
-// What is believed of a shop's page (convex/page.ts), and how a partner's failures are told apart (convex/utils/partner.ts). No network: a small server on this computer.
+// What is believed of a shop's page (convex/utils/page.ts), and how a partner's failures are told apart (convex/utils/partner.ts). No network: a small server on this computer.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
-import { question, readAnswer, whatIsMissing } from '../convex/page.ts';
+import { question, readAnswer, whatIsMissing } from '../convex/utils/page.ts';
 import { cleanUrl } from '../convex/utils/address.ts';
 import { sizeLines } from '../convex/utils/find.ts';
 import { agrees, manySizes, priceLine, spelled } from '../convex/utils/main.ts';

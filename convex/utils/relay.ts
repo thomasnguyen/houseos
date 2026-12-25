@@ -96,7 +96,10 @@ export function relay<M>({ call, backupCouldHelp, onTrouble = () => {}, pace = P
         const now = Date.now();
         const best = heard
           .filter((h) => usableAt(h) <= now)
-          .sort((a, b) => Number(b.good) - Number(a.good) || Number(a.who === 'backup') - Number(b.who === 'backup'))[0];
+          .sort(
+            (a, b) =>
+              Number(b.good) - Number(a.good) || Number(a.who === 'backup') - Number(b.who === 'backup'),
+          )[0];
         if (best) return take(best);
 
         const mayAsk = !shut && calls < MOST_CALLS;

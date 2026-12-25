@@ -2,7 +2,7 @@
 // view-only link can only show it.
 import { mutation, query } from './_generated/server';
 import { v } from 'convex/values';
-import { toHouse, type House } from './core';
+import { toHouse, type House } from './utils/core';
 import {
   UNKNOWN_BROWSER,
   houseToEdit,
@@ -64,7 +64,13 @@ export const get = query({
     const { house, canEdit } = found;
     const rooms = await roomsIn(ctx, house);
     const versions = Object.fromEntries(rooms.map((r) => [r.roomId, r.version]));
-    return { name: house.name, house: toHouse(house, rooms), versions, canEdit, ...(found.pendingEdit ? { pendingEdit: true } : {}) };
+    return {
+      name: house.name,
+      house: toHouse(house, rooms),
+      versions,
+      canEdit,
+      ...(found.pendingEdit ? { pendingEdit: true } : {}),
+    };
   },
 });
 

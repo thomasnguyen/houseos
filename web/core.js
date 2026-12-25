@@ -72,7 +72,7 @@
   }
 
   // ---------- fit check ----------
-  const seat = t => t === 'chair' || t === 'armchair', surf = t => t === 'dining table' || t === 'desk';
+  const surf = t => t === 'dining table' || t === 'desk';
   const stand = t => t === 'sideboard' || t === 'shelf';
   // A scan's wall height is not automatically a measured ceiling. Only a person's explicit value or a measured-room height counts.
   const ceilingOf = r => typeof r.ceiling === 'number' && Number.isFinite(r.ceiling) && r.ceiling >= 1.8 && r.ceiling <= 6 ? r.ceiling : r.source === 'measured-ceiling' ? r.height : null;
@@ -629,7 +629,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
       if (!part.trim()) continue; const v = VERBS.find(([, re]) => part.search(re) >= 0), body = (v ? part.replace(v[1], ' ') : part).replace(VERBS[3][1], ' '), again = /\b(?:another|more(?! compact))\b/.test(body), fresh = NEW.test(body);
       if (again && v && v[0] === 'remove') return null; if (v && v[0] === 'add' && /\b(?:put|place)\b/.test(part) && OURS.test(body) && !ANY.test(body) && !most(readSide(body, named).size)) return null; // "put the sofa there" is a move
       const [, a, b] = /^(.*?) (?:for|with|by|to) (.*)$/.exec(body) || [null, body, null], swap = v ? v[0] === 'swap' : verb === 'swap'; if (swap && b == null && /\bswitch\b/.test(part)) return null; // "switch the lamp on"
-      const [, head, tail] = / than /.test(body) ? /^(.*?) than (.*)$/.exec(body) : []; let one = readSide(swap ? a : head ?? body, named), two = swap && b != null ? readSide(b.replace(/ than .*/, ''), named) : null;
+      const [, head, tail] = / than /.test(body) ? /^(.*?) than (.*)$/.exec(body) : []; const one = readSide(swap ? a : head ?? body, named), two = swap && b != null ? readSide(b.replace(/ than .*/, ''), named) : null;
       const picked = selected && room.items.find(i => i.id === selected && movable(i)), meant = (x, words) => { if (!x.types && picked && /\b(?:it|this|that)\b/.test(words)) { x.types = [picked.type]; x.id = picked.id; x.noun = inWords(picked.name); } };
       if (tail != null) { // "something cheaper than this sofa": only against the piece that would go
         const old = readSide(tail, named); meant(old, tail); if (old.two || old.size.length || !(swap ? two && than(two.size) && !(two.types && two.types !== old.types && String(two.types) !== String(old.types)) : than(one.size) && !again) || !OURS.test(tail) || (v && !['swap', 'get'].includes(v[0])) || (verb && !swap)) return null;

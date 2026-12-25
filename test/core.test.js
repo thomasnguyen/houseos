@@ -1,4 +1,4 @@
-const C = require('../web/core.js'), fs = require('fs'), path = require('path'), assert = require('assert');
+const C = require('../web/core.js'), fs = require('node:fs'), path = require('node:path'), assert = require('node:assert');
 const read = f => JSON.parse(fs.readFileSync(path.join(__dirname, f === 'one-room.json' ? '.' : '../web', f)));
 const house = C.load(read('sample-scan.json')), room = C.roomsOf(C.load(read('one-room.json')))[0], cat = C.loadCatalog(read('catalog.json')), near = (a, b, t = .03) => assert(Math.abs(a - b) < t, `${a} vs ${b}`);
 // A typed ceiling is used for new pieces, including an item raised above the floor. Older rooms did not supply one.
@@ -110,7 +110,7 @@ house.floors.forEach(f => { const b = C.bounds(f.rooms); near(b.x0, 0); near(b.z
 }
 // The product's name is one string, and the words that carry it say it
 { assert.equal(C.NAME, 'HouseOS'); const r = C.readScan('{"a":1}'); assert(/walls from the HouseOS scanner or Apple RoomPlan\./.test(JSON.stringify(r)), JSON.stringify(r));
-  const fs = require('fs'), path = require('path'); for (const f of ['index.html', 'workbench.html']) assert(fs.readFileSync(path.join(__dirname, '../web', f), 'utf8').includes(`<title>${C.NAME}</title>`), f); for (const f of [...fs.readdirSync(path.join(__dirname, '../web')).filter((f) => /\.(js|html)$/.test(f)).map((f) => 'web/' + f), 'server.js']) assert(!/house makeover/i.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f + ' says the old name'); }
+  const fs = require('node:fs'), path = require('node:path'); for (const f of ['index.html', 'workbench.html']) assert(fs.readFileSync(path.join(__dirname, '../web', f), 'utf8').includes(`<title>${C.NAME}</title>`), f); for (const f of [...fs.readdirSync(path.join(__dirname, '../web')).filter((f) => /\.(js|html)$/.test(f)).map((f) => 'web/' + f), 'server.js']) assert(!/house makeover/i.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f + ' says the old name'); }
 // Rows of rooms over the dock: the floor in view with its neighbours, top floor first, never more than three
 assert.deepEqual(C.rowsShown(1, null), [0]); assert.deepEqual(C.rowsShown(2, 0), [1, 0]); assert.deepEqual(C.rowsShown(3, 1), [2, 1, 0]); assert.deepEqual(C.rowsShown(5, null), [4, 3, 2]); assert.deepEqual(C.rowsShown(5, 0), [2, 1, 0]); assert.deepEqual(C.rowsShown(5, 2), [3, 2, 1]); assert.deepEqual(C.rowsShown(5, 4), [4, 3, 2]);
 // The bar on a picked piece: over it, pointing at it, always inside its frame, and under the piece when there is no height above
@@ -165,7 +165,7 @@ assert.deepEqual(C.rowsShown(1, null), [0]); assert.deepEqual(C.rowsShown(2, 0),
     // another room in the words is not this one: the wish for it is not carried out here
     assert.equal(plan('Swap the living room sofa for something smaller, and add a rug in the study').changes.length, 0); assert.equal(plan('Swap the living room sofa for something smaller').changes.length, 1);
     // every example it offers is one it carries out, in the room and from outside it, where the words lead to that room
-    let n = 0; for (const h of [show, C.load(read('sample-scan.json')), C.load(read('one-room.json')), C.load(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'long-house.json'), 'utf8')))]) for (const r of C.roomsOf(h).filter(C.furnishable)) {
+    let n = 0; for (const h of [show, C.load(read('sample-scan.json')), C.load(read('one-room.json')), C.load(JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'long-house.json'), 'utf8')))]) for (const r of C.roomsOf(h).filter(C.furnishable)) {
       for (const where of [false, true]) { const list = C.planTries(r, cat, { where }); assert(list.length >= 2, `${r.name}: ${list}`); for (const q of list) { const to = where ? C.mentions(h, q).can[0] : r; assert(!where || (to && to.name === r.name), q); const a = C.planAnswer(to, q, cat); assert.equal(a.status, 'done', q); assert(a.total.limit == null || a.total.bought <= a.total.limit); n++; } }
       for (const i of r.items.filter(C.movable)) for (const q of C.planTries(r, cat, { selected: i.id })) { const a = C.planAnswer(r, q, cat, i.id); assert.equal(a.status, 'done', q); assert(a.changes.every(c => c.from.id === i.id), `${q} is about the ${i.name}`); n++; }
     } assert(n > 150, n + ' examples'); }
@@ -225,14 +225,14 @@ for (const base of [room, rect]) for (const q of ['movie nights', 'work from hom
 }
 // Claude loop: bad answer, then a failing layout, then a good one
 (async () => {
-  const lock = C.clone(room); lock.items.find(i => i.type === 'shelf').locked = true; const shelf = lock.items.find(i => i.type === 'shelf'), s = sofa(lock); let calls = [];
+  const lock = C.clone(room); lock.items.find(i => i.type === 'shelf').locked = true; const shelf = lock.items.find(i => i.type === 'shelf'), s = sofa(lock); const calls = [];
   const ans = ['sorry', JSON.stringify({ options: [{ title: 'x', add: [{ sku: 'SF-101', x: 3, z: 2, rot: 180 }, { sku: 'AC-203', x: 1, z: 1, rot: 0 }] }] }), 'Here: ' + JSON.stringify({ options: [{ title: 'Good', add: [{ sku: 'RG-121', x: 3.4, z: 1.7, rot: 0 }], move: [{ id: s.id, x: 3.6, z: 2.4, rot: 180 }], remove: [shelf.id] }] })];
   const out = await C.makeover({ room: lock, request: 'movie', budget: 900, catalog: cat, ask: async p => { calls.push(p); C.makeoverPrompt(p); return ans[calls.length - 1]; } });
   assert.equal(calls.length, 3); assert(calls[2].issues.some(i => /budget/.test(i))); assert.equal(out[0].title, 'Good'); assert(out[0].room.items.some(i => i.id === shelf.id)); assert.deepEqual(out[0].issues, []);
   const est = C.fromEstimate({ poly: [[0, 0], [4, 0], [4, 3], [0, 3]], items: [{ type: 'sofa', x: 2, z: 0, rot: 0, w: 2, d: .9, h: .8 }] }); assert.deepEqual(C.check(est), []); near(C.scale(est, 1.5).poly[1][0], 6);
   assert.throws(() => C.load('{"a":1}')); assert.throws(() => C.load({ walls: [] }));
-  { // A piece from outside in the place of one of ours. The server runs its own bridge to this file (convex/core.ts, taken here as it is written); the page asks tryHere and reason itself
-    globalThis.__core = C; globalThis.__cat = read('catalog.json'); const { stripTypeScriptTypes } = require('module'), warn = process.emitWarning; process.emitWarning = () => {}; const js = stripTypeScriptTypes(require('fs').readFileSync(require('path').join(__dirname, '../convex/core.ts'), 'utf8')).replace(/^import CoreJs .*$/m, 'const CoreJs = globalThis.__core;').replace(/^import sampleCatalog .*$/m, 'const sampleCatalog = globalThis.__cat;'); process.emitWarning = warn;
+  { // A piece from outside in the place of one of ours. The server runs its own bridge to this file (convex/utils/core.ts, taken here as it is written); the page asks tryHere and reason itself
+    globalThis.__core = C; globalThis.__cat = read('catalog.json'); const { stripTypeScriptTypes } = require('node:module'), warn = process.emitWarning; process.emitWarning = () => {}; const js = stripTypeScriptTypes(require('node:fs').readFileSync(require('node:path').join(__dirname, '../convex/utils/core.ts'), 'utf8')).replace(/^import CoreJs .*$/m, 'const CoreJs = globalThis.__core;').replace(/^import sampleCatalog .*$/m, 'const sampleCatalog = globalThis.__cat;'); process.emitWarning = warn;
     const { fitInPlaceOf } = await import('data:text/javascript,' + encodeURIComponent(js)), house = C.furnish(C.load(read('sample-scan.json')), read('showroom.json'), cat), seen = {}, p = (i, w, d) => ({ sku: 'link-1', name: 'From a shop', type: i.type, w: i.w * w, d: i.d * d, h: i.h, price: 0, color: '#aaaaaa', tags: [] });
     for (const f of house.floors) for (const r of f.rooms) for (const i of r.items) { if (i.type === 'fixture') continue; const was = JSON.stringify(r); for (const [w, d] of [[1, 1], [2, 1.3], [1, 3]]) {
       const v = C.tryHere(r, i.id, C.asItem(p(i, w, d), { id: 'new' })), page = v.fits ? null : C.reason(f.rooms, r, v.why, v.at), server = fitInPlaceOf(f.rooms, r.id, i.id, p(i, w, d)); assert.deepEqual(server, { fits: v.fits, reason: page }, `${r.name}, ${i.name}: the page and the server say the same`); const k = v.why?.kind || 'fits'; seen[k] = (seen[k] || 0) + 1;
@@ -243,5 +243,5 @@ for (const base of [room, rect]) for (const q of ['movie nights', 'work from hom
     for (const name of ['Main bedroom', "Kids' room"]) { const f = house.floors.find((f) => f.rooms.some((r) => r.name === name)), r = f.rooms.find((r) => r.name === name), says = (rooms) => r.items.filter((i) => i.type !== 'fixture').flatMap((i) => [[1.4, 1.2], [2, 1.3], [3, 1], [1, 3]].map(([w, d]) => fitInPlaceOf(rooms, r.id, i.id, p(i, w, d)).reason || '')); assert(says(f.rooms).includes('That blocks the door to the landing.'), name); assert(!says(f.rooms).some((t) => /entry hall/.test(t)), name); assert(says(C.roomsOf(house)).some((t) => /entry hall/.test(t)), 'every floor at once is the mistake this guards against'); }
     const kitchen = C.roomsOf(house).find((r) => r.name === 'Kitchen'), table = kitchen.items.find((i) => i.type === 'dining table'), long = fitInPlaceOf(house.floors.find((f) => f.rooms.includes(kitchen)).rooms, kitchen.id, table.id, { ...p(table, 1, 1), w: 3, d: 1 }); assert.deepEqual(long, { fits: false, reason: 'That blocks the door to the living room.' }); for (const [rooms, id] of [[house.floors[0].rooms, 'nobody'], [[], table.id]]) assert.deepEqual(fitInPlaceOf(rooms, kitchen.id, id, p(table, 1, 1)), { fits: false, reason: 'Pick a piece for it to replace.' });
   }
-  console.log('all checks passed'); await import('./live.test.mjs'); // the shared house and the shop's link
+  console.log('all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

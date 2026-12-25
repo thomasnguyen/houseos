@@ -3,7 +3,7 @@
 // The engine is ported from another project of ours. Any context will do: the live one, or an OfflineAudioContext (tools/make-sound.mjs writes the WAVs with it).
 // The pages load this file after their first picture and never wait for it: they call cue(name), and without this file nothing happens.
 
-const VOICES = 14, HAND = 4; // sounds at once, and how many of those the film leaves for the hand
+const VOICES = 14; // sounds at once
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- the engine: hand and film -> a gentle limiter -> out (the mute) -> the speakers ----------

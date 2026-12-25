@@ -5,9 +5,10 @@ import { env, internalAction } from './_generated/server';
 import { internal } from './_generated/api';
 import { v, type Infer } from 'convex/values';
 import AskJs from '../ask.js';
-import type { CatalogPiece, Room } from './core';
+import type { CatalogPiece, Room } from './utils/core';
 import { PartnerError, logTrouble, post, type Trouble } from './utils/partner';
 import { relay, type Caller } from './utils/relay';
+import { report } from './utils/report';
 import type { askAnswer } from './utils/shapes.ts';
 
 const MAIN = '@cf/openai/gpt-oss-120b';
@@ -49,22 +50,28 @@ export const think = internalAction({
       return;
     }
     const startedAt = Date.now();
+    const troubles = new Set<unknown>(); // also those another call made up for
     try {
-      const found = await ask({ ...material, send: sender(startedAt + ONE_QUESTION) });
+      const found = await ask({ ...material, send: sender(startedAt + ONE_QUESTION, troubles) });
       const seconds = Math.round((Date.now() - startedAt) / 100) / 10;
       await ctx.runMutation(internal.asks.finish, { askId, answer: inCents({ ...found, seconds }) });
     } catch (e) {
       const message = isFromAskJs(e) ? e.message : SORRY[logTrouble('model', e)];
       await ctx.runMutation(internal.asks.finish, { askId, message });
+      if (!isFromAskJs(e)) troubles.add(e);
     }
+    for (const e of troubles) await report(ctx, 'model', e);
   },
 });
 
-function sender(deadline: number): Send {
+function sender(deadline: number, troubles: Set<unknown>): Send {
   return relay<Message[]>({
     call: (who, messages, signal) => callModel(who, messages, deadline, signal),
     backupCouldHelp: (e) => e instanceof PartnerError && ['timeout', 'busy', 'error'].includes(e.trouble),
-    onTrouble: (e) => logTrouble('model', e),
+    onTrouble: (e) => {
+      logTrouble('model', e);
+      troubles.add(e);
+    },
   });
 }
 

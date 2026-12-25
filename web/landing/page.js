@@ -189,6 +189,7 @@ let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = s
 }
 
 // ---------- one sofa, followed: the step nearest the middle of what the picture leaves free has the picture ----------
+// biome-ignore lint/correctness/noUnusedVariables: `due ||=` below reads it
 { const box = $('#follow'), frame = $('#frame'), steps = [...document.querySelectorAll('.tale > li')], both = [...document.querySelectorAll('.both button')]; let on = null, choice = 'fits', due = 0;
   const show = (k) => { for (const p of frame.querySelectorAll('.pic')) p.classList.toggle('on', p.dataset.pic === k); }, of = (s) => (s.dataset.pic === 'fits' ? choice : s.dataset.pic);
   const look = () => { due = 0; const b = box.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return; const f = frame.getBoundingClientRect(), from = innerWidth < 1024 ? Math.max(0, f.bottom) : 0, mid = from + (innerHeight - from) * (innerWidth < 1024 ? .3 : .5), s = steps.find((s) => s.getBoundingClientRect().bottom > mid) || steps.at(-1); if (s === on) return;

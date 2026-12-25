@@ -1,7 +1,7 @@
 // The furniture a house has from links: finding it, and giving it to core.js the way the catalog's pieces look.
 import type { Doc } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
-import type { CatalogPiece } from '../core';
+import type { CatalogPiece } from './core';
 import { roomsIn } from './access';
 
 export const MOST_LINKS = 60; // in one house

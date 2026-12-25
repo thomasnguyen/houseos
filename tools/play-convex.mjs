@@ -18,7 +18,7 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), say = (s) => conso
 const until = async (what, f, ms = 20000) => { for (const end = Date.now() + ms; ;) { const v = await f(); if (v) return v; if (Date.now() > end) throw new Error('waited too long for ' + what); await wait(150); } };
 
 // ---------- the stand-in for the three partners ----------
-const KEYS = { FIRECRAWL_API_KEY: 'standin-firecrawl-k3y', ASSEMBLYAI_API_KEY: 'standin-assembly-k3y' }, heard = [], unanswered = [], slowOnce = []; // the last two: questions that wait a long time, kept apart because their later calls come at any moment
+const KEYS = { FIRECRAWL_API_KEY: 'standin-firecrawl-k3y', ASSEMBLYAI_API_KEY: 'standin-assembly-k3y' }, heard = [], reports = [], unanswered = [], slowOnce = []; // the last two: questions that wait a long time, kept apart because their later calls come at any moment
 let modelSays = () => ({}), tokenMode = 'ok';
 const page = (name, lines, price) => ({ markdown: `# ${name}\n\n${price}\n\n${lines.join('\n')}`, json: { is_furniture_product: true, name, kind: 'sofa', size_lines: lines, price_text: price }, metadata: { title: name, statusCode: 200 } });
 const PAGES = {
@@ -30,7 +30,9 @@ const PAGES = {
 };
 const EXAMPLES = json('web/examples.json').map((e) => e.url), examplePrice = {}, exampleDown = new Set();
 const standIn = http.createServer(async (q, r) => {
-  let raw = ''; for await (const d of q) raw += d; const body = JSON.parse(raw || '{}'), send = (code, o) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); }; (raw.includes('NEVER-ANSWER') ? unanswered : raw.includes('SLOW-ONCE') ? slowOnce : heard).push({ path: q.url, auth: q.headers.authorization, body });
+  let raw = ''; for await (const d of q) raw += d;
+  if (q.url === '/api/1/envelope/') { reports.push({ auth: q.headers['x-sentry-auth'], raw, lines: raw.split('\n').map((l) => JSON.parse(l)) }); return r.end('{}'); }
+  const body = JSON.parse(raw || '{}'), send = (code, o) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); }; (raw.includes('NEVER-ANSWER') ? unanswered : raw.includes('SLOW-ONCE') ? slowOnce : heard).push({ path: q.url, auth: q.headers.authorization, body });
   if (q.url === '/v2/scrape') { const p = new URL(body.url).pathname; if (EXAMPLES.some((e) => new URL(e).pathname === p)) { await wait(400); return exampleDown.has(p) ? send(500, { success: false }) : send(200, { success: true, data: page('Example sofa', ['Overall: 62"W x 33"D x 32"H'], examplePrice[p] || '$900.00') }); } return p === '/down' ? send(500, { success: false, error: 'LEAK-ME from outside' }) : send(200, { success: true, data: PAGES[p] || PAGES['/article'] }); }
   if (q.url === '/chat/completions' && raw.includes('NEVER-ANSWER')) return;
   if (q.url === '/chat/completions' && raw.includes('SLOW-ONCE')) { const n = slowOnce.length; if (n === 1) r.once('close', () => { slowOnce.stopped = !r.writableEnded; }); return n === 1 ? undefined : send(200, { choices: [{ message: { content: JSON.stringify({ reply: 'Painted.', changes: [{ do: 'wall', colour: '#9db79a', name: 'sage', why: 'Calm.' }], cannot: [] }) } }], usage: { completion_tokens: 321 } }); }
@@ -114,6 +116,7 @@ async function main() {
     const two = await put((b) => (/gpt-oss/.test(b.model) ? { status: 503 } : gone)); assert.equal(two.answer.status, 'done'); assert.match(heard.at(-1).body.model, /llama-4-scout/); const n = heard.length, shut = await put(() => ({ status: 401 })); assert.equal(shut.status, 'failed'); assert.equal(heard.length, n + 1, 'a refused key is not tried twice'); }
   say('Ask on our own proxy: the main model answers, the backup steps in when it is busy');
   setEnv({ ...KEYS, SENTRY_DSN: 'https://public:LEAK-ME@o0.ingest.sentry.io/1', FIRECRAWL_BASE_URL: base, ASSEMBLYAI_BASE_URL: base }); await until('the keys', async () => (await q(api.status.get, {})).firecrawl); assert.equal((await q(api.status.get, {})).sentryDsn, null, 'an address with a secret in it stays here');
+  setEnv({ SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1', SENTRY_BASE_URL: base }); await until('Sentry’s address', async () => (await q(api.status.get, {})).sentryDsn); assert.equal(reports.length, 0, 'nothing is reported without a proper address');
   { const before = heard.length; for (const request of ['under £500', 'budget 500 euros', '€500 budget', 'under $500 CAD', '€2k budget', '2k CAD to spend', 'under CAD500']) await no(m(api.asks.start, { slug, roomId, request, visitor: ann }), 'bad', /Only US-dollar/); assert.equal(heard.length, before, 'foreign-currency budgets are refused before a model call'); }
   const asked = Date.now(), silent = await m(api.asks.start, { slug, roomId, request: 'NEVER-ANSWER', visitor: ann }); assert(silent.ok); // The model says nothing: looked at again near the end
   const slowAsk = await m(api.asks.start, { slug, roomId, request: 'SLOW-ONCE', visitor: ann }); assert(slowAsk.ok); // Its first call says nothing, the second one answers
@@ -178,7 +181,7 @@ async function main() {
 
   // A replacement invalidates the old view link, including an existing subscription, but leaves the edit link alone.
   let editTestHouse; { const createdNew = await m(api.houses.create, { house: made, visitor: ann }); assert(createdNew.ok); const editor = editTestHouse = createdNew.slug;
-    const old = (await m(api.houses.viewLink, { slug: editor })).viewSlug, observer = new ConvexClient(at.CONVEX_URL); clients.push(observer); let observed = undefined;
+    const old = (await m(api.houses.viewLink, { slug: editor })).viewSlug, observer = new ConvexClient(at.CONVEX_URL); clients.push(observer); let observed;
     observer.onUpdate(api.houses.get, { slug: old }, (h) => { observed = h; }); await until('viewer subscription', () => observed?.canEdit === false);
     await no(m(api.houses.resetViewLink, { slug: old }), 'look'); const fresh = await m(api.houses.resetViewLink, { slug: editor }); assert(fresh.ok); assert.notEqual(fresh.viewSlug, old);
     await until('old subscription revoked', () => observed === null); assert.equal(await q(api.houses.get, { slug: old }), null); assert.equal((await q(api.houses.get, { slug: fresh.viewSlug })).canEdit, false); assert.equal((await q(api.houses.get, { slug: editor })).canEdit, true);
@@ -244,7 +247,12 @@ async function main() {
   setEnv({ SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1' }); assert.equal(await until('the address', async () => (await q(api.status.get, {})).sentryDsn), 'https://public@o0.ingest.sentry.io/1'); say(`Model silent: told plainly (within ${took.toFixed(0)} s), main twice and backup once`);
   { const a = await q(api.asks.get, { slug, askId: slowAsk.askId }); assert.equal(a.status, 'ready', JSON.stringify(a)); assert(a.answer.seconds >= 10 && a.answer.seconds < 17, `${a.answer.seconds} s`); assert.equal(a.answer.changes.length, 1); assert.equal(slowOnce.length, 2); assert(slowOnce.stopped, 'the slow call is hung up on'); assert.match(log, /model: main answered in \d+\.\d s, 321 tokens/); say(`Model slow once: a second call answered in ${a.answer.seconds} s, and the first was stopped`); }
 
-  const everything = log + JSON.stringify([given, got, seen, people, small, down, nice, broken, voice, await q(api.houses.get, { slug })]); for (const s of [...Object.values(KEYS), ann, ben, 'LEAK-ME']) assert(!everything.includes(s), 'leaked: ' + s);
+  { // Each partner's failure reached Sentry from the server, in our own words, and a repeated one stops being sent
+    await until('the last report', () => reports.some((r) => r.lines[2].message === 'model: timeout')); const sent = reports.map((r) => r.lines[2]), said = sent.map((e) => e.message), times = (m) => said.filter((x) => x === m).length;
+    for (const m of ['firecrawl: error', 'model: busy', 'model: timeout', 'assemblyai: timeout']) assert(times(m) >= 1 && times(m) <= 3, `${m}: ${times(m)} reports of ${JSON.stringify(said)}`);
+    assert.equal(sent.find((e) => e.message === 'firecrawl: error').tags.status, '500'); for (const r of reports) { assert.match(r.auth, /sentry_key=public$/); assert.equal(r.lines[0].event_id, r.lines[2].event_id); assert.deepEqual(Object.keys(r.lines[2]).sort(), ['event_id', 'fingerprint', 'level', 'message', 'platform', 'tags', 'timestamp']); assert.deepEqual(Object.keys(r.lines[2].tags).sort(), ['partner', 'side', 'status', 'trouble']); assert(!r.raw.includes(slug) && !r.raw.includes('http'), 'no house and no link in a report'); }
+    say(`Sentry: ${reports.length} reports of partners’ failures, with the partner, the trouble and the status, and nothing else`); }
+  const everything = log + JSON.stringify([reports, given, got, seen, people, small, down, nice, broken, voice, await q(api.houses.get, { slug })]); for (const s of [...Object.values(KEYS), ann, ben, 'LEAK-ME']) assert(!everything.includes(s), 'leaked: ' + s);
   assert(!/Uncaught|Server Error/.test(log), log.slice(-3000)); say('no key, secret id or outside error text in any answer or in the log');
 }
 let failed = false; process.on('SIGINT', () => stop().then(() => process.exit(1)));

@@ -57,7 +57,7 @@ export function createLink({ cue = () => {}, live, dock, at, draw, view, hands, 
   // ---------- which room, which piece, and does it fit ----------
   // core.js's whereFits answers for a room, or, from outside every room, for all that have such a piece: "doesn't fit" is then true of each of them
   async function judge(j, where) { // where: { room } chosen by the visitor
-    const t = j.p.type, it = j.it = C.asItem({ ...j.p, ...(j.typed ? { sku: undefined } : {}), price: j.p.currency === 'USD' ? j.p.price || 0 : 0 }, j.typed ? { id: 'typed-' + C.uid('p') } : undefined), no = new Map(); let r = where?.room || at().room, o, plan, V;
+    const it = j.it = C.asItem({ ...j.p, ...(j.typed ? { sku: undefined } : {}), price: j.p.currency === 'USD' ? j.p.price || 0 : 0 }, j.typed ? { id: 'typed-' + C.uid('p') } : undefined), no = new Map(); let r = where?.room || at().room, o, plan, V;
     if (where || !j.room) j.all = !r; if (j.all) r = null;
     for (let tries = 0; ; tries++) { // the server runs the same check on the room it holds. When they differ, no is no, and the next room is asked for
       const rooms = at().rooms, look = () => C.whereFits(j.all ? rooms : [r], it, { no, want: j.all ? null : j.want }); plan = look(); while (j.id && plan[0]?.v?.fits) { const s = await live.fit(j.id, plan[0].room.id, plan[0].old.id); if (!now(j)) return; if (!s || s.fits !== false || no.has(plan[0].room.id)) break; no.set(plan[0].room.id, String(s.reason || 'It doesn’t fit there.').slice(0, 160)); plan = look(); }

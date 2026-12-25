@@ -3,7 +3,7 @@
 import { mutation, type MutationCtx } from './_generated/server';
 import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
-import { CATALOG, refusal, toRoom, type Piece } from './core';
+import { CATALOG, refusal, toRoom, type Piece } from './utils/core';
 import { houseToEdit, isVisitor, refuse, roomIn, tooLong } from './utils/access';
 import { MOST_PIECES, asKnown, cleanFittings, cleanItems, isColour } from './utils/clean';
 import { takeFreeTurn } from './utils/limits';
@@ -38,7 +38,8 @@ export const save = mutation({
     if ((args.wall && !isColour(args.wall)) || (args.floor && !FLOORS.includes(args.floor))) {
       return refuse('bad', 'That colour or floor couldn’t be read.');
     }
-    if (args.ceiling != null && (!Number.isFinite(args.ceiling) || args.ceiling < 1.8 || args.ceiling > 6)) return refuse('bad', 'Use a ceiling height from 1.8 to 6 metres.');
+    if (args.ceiling != null && (!Number.isFinite(args.ceiling) || args.ceiling < 1.8 || args.ceiling > 6))
+      return refuse('bad', 'Use a ceiling height from 1.8 to 6 metres.');
     if (args.baseVersion !== row.version) {
       return refuse('stale', 'Someone else just changed this room. You’re seeing their version now.');
     }

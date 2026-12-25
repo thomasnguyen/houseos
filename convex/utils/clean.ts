@@ -1,7 +1,7 @@
 // Everything a browser sends goes through here first. core.js rebuilds each house, room and piece field by field, so nothing unknown is stored,
 // and no text or list can be longer than it should be.
 import type { Infer } from 'convex/values';
-import { CATALOG, Core, type CatalogPiece, type Fitting, type House, type Piece, type Room } from '../core';
+import { CATALOG, Core, type CatalogPiece, type Fitting, type House, type Piece, type Room } from './core';
 import type { sentFitting, sentHouse, sentPiece } from './shapes.ts';
 
 export const MOST_PIECES = 80; // in one room; core.js keeps no more either

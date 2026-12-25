@@ -2,7 +2,7 @@
 //   npm start        reads AI_PROXY_URL and AI_PROXY_TOKEN from .env.local; or set ANTHROPIC_API_KEY to use Claude
 // AI=proxy|claude|off picks one (default: the proxy when it's set, then Claude). AI_MODEL picks the proxy's model.
 // The keys are read here and nowhere else. They go into one request header, never into a log, a reply or an error.
-const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const Core = require('./web/core.js'), Ask = require('./ask.js'), env = process.env;
 const PORT = +env.PORT || 8787, KEY = env.ANTHROPIC_API_KEY, MODEL = env.CLAUDE_MODEL || 'claude-opus-5-6';
 const PROXY = env.AI_PROXY_URL && env.AI_PROXY_TOKEN && { url: env.AI_PROXY_URL.replace(/\/+$/, '') + '/chat/completions', token: env.AI_PROXY_TOKEN };

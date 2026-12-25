@@ -1,6 +1,6 @@
 // The 12 requests both models were tried on, in rooms of the sample house. good(out, base) lists what is wrong with a result.
 // Used by tools/try-ai.mjs (live) and test/ask.test.js (saved replies, no network).
-const fs = require('fs'), path = require('path'), C = require('../web/core.js');
+const fs = require('node:fs'), path = require('node:path'), C = require('../web/core.js');
 const web = f => JSON.parse(fs.readFileSync(path.join(__dirname, '../web', f), 'utf8'));
 const catalog = C.loadCatalog(web('catalog.json')), house = C.load(web('sample-scan.json'));
 const room = (name, fn) => { const r = C.clone(C.roomsOf(house).find(x => x.name === name)); if (fn) fn(r); return r; };

@@ -4,7 +4,7 @@ import { internalMutation, internalQuery, mutation, query } from './_generated/s
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
 import { hasModel } from './model';
-import { CATALOG, Core, toRoom, type CatalogPiece } from './core';
+import { CATALOG, Core, toRoom, type CatalogPiece } from './utils/core';
 import { houseToEdit, isVisitor, refuse, roomIn, roomsIn } from './utils/access';
 import { takePaidTurn } from './utils/limits';
 import { linkedCatalog } from './utils/links';
@@ -33,7 +33,10 @@ export const start = mutation({
       return refuse('bad', `That’s a long one. Keep it under ${LONGEST} characters.`);
     }
     if (Core.foreignBudget(request)) {
-      return refuse('bad', 'Only US-dollar spending limits are supported. Please give the amount in US dollars.');
+      return refuse(
+        'bad',
+        'Only US-dollar spending limits are supported. Please give the amount in US dollars.',
+      );
     }
     if (!(await roomIn(ctx, house, args.roomId))) return refuse('missing', 'That room isn’t in this house.');
     if (!hasModel()) return refuse('off', 'Ask is off: no AI is set up.');

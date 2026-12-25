@@ -1,5 +1,5 @@
 // Ask AI, without a network: hand-written answers, then every saved reply from both models, then server.js against a stand-in proxy.
-const assert = require('assert'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
+const assert = require('node:assert'), http = require('node:http'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn } = require('node:child_process');
 const C = require('../web/core.js'), Ask = require('../ask.js'), { cases, catalog, room } = require('./ask-cases.js');
 const saved = JSON.parse(fs.readFileSync(path.join(__dirname, 'ask-replies.json'), 'utf8')), json = o => JSON.stringify(o), find = (r, t) => r.items.find(i => i.type === t);
 const near = (a, b) => assert(Math.abs(a - b) < .03, `${a} vs ${b}`);

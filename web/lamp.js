@@ -144,7 +144,7 @@ export function createLamp({ cue = () => {}, hush = () => {}, start, dock, at, d
     const sent = { ...C.clone(r), items: C.clone(r.items).map(({ mine, ...i }) => i) }; delete sent.fittings; // what stands in the room now, with every move, swap and lock. The lamps on tables are ours, not the room's
     let res, raw; try {
       res = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: me.ctl.signal, body: JSON.stringify({ room: sent, request: me.text, selected: me.selected, budget: null, house: C.roomsOf(house).filter((o) => o !== r).map((o) => o.name).join(', ') }) }); raw = await res.text();
-    } catch (e) { return { fail: me.late ? 'timeout' : 'network' }; } // only the way to the server is in here: what the answer says cannot look like a lost connection
+    } catch { return { fail: me.late ? 'timeout' : 'network' }; } // only the way to the server is in here: what the answer says cannot look like a lost connection
     let j = null; try { j = JSON.parse(raw); } catch {} if (!res.ok) { const code = j && j.code; return code === 'off' ? { plan: true } : { fail: CODES.includes(code) ? code : res.status === 504 ? 'timeout' : 'server', why: j && j.error }; } if (!j) return { fail: 'unread' };
     try { const ans = C.takeAnswer(r, j, catalog(), me.text); return ans ? { ans } : { fail: 'bad_answer' }; } catch (e) { console.warn(e); return { fail: 'bad_answer' }; }
   }

@@ -39,9 +39,9 @@ Your own house works too. Under "Your own house", enter the width, length and ce
 | Partner | Its job here | State | Where to look |
 | --- | --- | --- | --- |
 | Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Two components: the rate limiter, and static hosting to serve the site | Live, 24 December 2026 | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
-| Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/page.ts) |
+| Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md) | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/utils/page.ts) |
 | AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
-| Sentry | Gets errors from visitors' browsers. Each report is rebuilt first, without the house's links, the shop's link or what you asked | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is switched off, and on 24 December a second report went from the live site without it and was accepted | [web/errors.js](web/errors.js), [status.ts](convex/status.ts) |
+| Sentry | Gets errors from visitors' browsers, each rebuilt first without the house's links, the shop's link or what you asked. The server also reports a partner that fails, with only its name, the kind of trouble and the HTTP status; that part is tested on a local Convex | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is switched off, and on 24 December a second report went from the live site without it and was accepted | [web/errors.js](web/errors.js), [report.ts](convex/utils/report.ts) |
 
 Every key is optional. Without one, that feature says it is off and the rest works.
 
@@ -97,7 +97,7 @@ The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most:
 
 ## Run it yourself
 
-You need Node 22.9 or later.
+You need Node 22.18 or later.
 
 1. `npm install`
 2. `npm run convex` starts a local Convex, with no account. Leave it running.
@@ -113,8 +113,9 @@ Step 2 is optional. Without it there are no links, sharing or live sync, and the
 
 | Command | What it checks |
 | --- | --- |
+| `npm run check` | Formatting of the backend, linting of all our code, types, then `npm test`. GitHub runs this on every push |
 | `npm test` | The fit rules, the models, Ask, reading sizes and prices, merging two people's changes, what an error report may hold, and that a view-only link can't change a house, for every function a browser can call |
-| `npm run test:convex` | The whole backend on a local Convex, with stand-ins for Firecrawl, the AI and AssemblyAI |
+| `npm run test:convex` | The whole backend on a local Convex, with stand-ins for Firecrawl, the AI, AssemblyAI and Sentry |
 | `npm run test:accessibility` | Automated axe checks of five local screens at desktop and phone viewport sizes, with reduced motion on and off; manual checks remain |
 | `node tools/play-share.mjs` | Two browser windows in one house, both editing, or one that can only look. Add `--real` for a real local Convex; the partners stay stand-ins |
 | `node tools/play-sound.mjs` | Listens to both pages: nothing before a tap, each cue once, muted, hidden and listening are silent |

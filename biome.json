@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/vendor",
+      "!**/_generated",
+      "!**/*.json",
+      "!**/*.html",
+      "!**/*.css"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 110
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "rules": {
+      "suspicious": {
+        "noAssignInExpressions": "off",
+        "useIterableCallbackReturn": "off",
+        "noGlobalIsFinite": "off",
+        "noGlobalIsNan": "off",
+        "noApproximativeNumericConstant": "off",
+        "noDuplicateElseIf": "off"
+      },
+      "correctness": {
+        "noUnusedFunctionParameters": "off",
+        "noEmptyCharacterClassInRegex": "off"
+      },
+      "complexity": {
+        "useOptionalChain": "off",
+        "noCommaOperator": "off",
+        "useArrowFunction": "off",
+        "noUselessStringRaw": "off",
+        "noUselessLoneBlockStatements": "off",
+        "noAdjacentSpacesInRegex": "off"
+      },
+      "style": {
+        "useTemplate": "off",
+        "noNonNullAssertion": "off",
+        "useExponentiationOperator": "off"
+      },
+      "performance": {
+        "useDomNodeTextContent": "off",
+        "noDynamicNamespaceImportAccess": "off"
+      },
+      "preset": "recommended"
+    }
+  }
+}

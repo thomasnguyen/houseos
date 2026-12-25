@@ -2,7 +2,7 @@
 // No cookies or sign-in; page text stays in memory. Stores can block automation or change their price and selected variant.
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
-import { readAnswer } from '../convex/page.ts';
+import { readAnswer } from '../convex/utils/page.ts';
 const only = process.argv.indexOf('--only'), filter = only < 0 ? null : new Set((process.argv[only + 1] || '').split(','));
 const expand = process.argv.includes('--expand-ikea-measurements');
 const chosen = JSON.parse(fs.readFileSync(new URL('../test/links/fresh.json', import.meta.url), 'utf8')).links.filter((entry) => !filter || filter.has(entry.id));
