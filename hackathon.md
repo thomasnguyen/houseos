@@ -13,7 +13,7 @@
 - **Auth:** none; a house opens with a random edit link or a view-only link
 - **AI models:** assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming), gpt-oss-120b with llama-4-scout as backup (Cloudflare Workers AI)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T06:00:30Z
+- **Last updated:** 2026-12-25T06:32:50Z
 
 ## Partner evidence
 
@@ -26,11 +26,11 @@
 
 ### 2026-12-22 - 07b9167 to 48fcb72
 
-Built the core: a room file format, one deterministic check of what fits (walls, doors, paths, other furniture), a floor plan and 3D editor, and an iPhone RoomPlan scanner app (`web/core.js`, `ios/`).
+Built the core: a room file format, one deterministic check of what fits (walls, doors, paths, other furniture), a floor plan and 3D editor, and an iPhone RoomPlan scanner app, run so far in a simulator, not on a phone (`web/core.js`, `ios/`).
 
 ### 2026-12-22 - 0948f62 to d296d8f
 
-Made our own 3D furniture in code: 35 catalog pieces, plus kitchens, baths and stairs (`web/models/`, `test/models.test.mjs`).
+Made our own 3D furniture in code: 35 sample catalog pieces with made-up prices, plus kitchens, baths and stairs (`web/models/`, `test/models.test.mjs`).
 
 ### 2026-12-22 - 0416560 to d8c99e4
 
@@ -54,11 +54,11 @@ Moved the backend to Convex: houses saved room by room, who else is here, shop l
 
 ### 2026-12-24 - 571b0ae to 87c90df
 
-Ran 20 real shop links chosen before the app had read any. Fixed from it: adverts read as the product, and answers that changed between readings. Plain code replaced the model that picked the lines, and eight repeat readings then all came out right (`convex/utils/find.ts`, `docs/links.md`).
+Ran 20 real shop links chosen before the app had read any. Of the eight held out, 5 were right, 2 asked for the size and 1 was wrong. Fixed from it: adverts read as the product, and answers that changed between readings. Plain code replaced the model that picked the lines, and eight repeat readings then all came out right (`convex/utils/find.ts`, `docs/links.md`).
 
 ### 2026-12-24 - efe5d68
 
-Put it online: site and backend both on Convex. A chair moved in one live window moved in the other.
+Put it online: site and backend both on Convex. The public repo was made from our private one, without private notes and photos: commit messages were reworded and two commits split, author dates kept (`docs/build-journal.md`). A chair moved in one live window moved in the other.
 
 ### 2026-12-24 - 2c69262 to b5e9053
 
@@ -115,9 +115,3 @@ Spending limits in US dollars, typed or spoken, are enforced; foreign currencies
 ### 2026-12-25 - 0874e89 to 2130c84
 
 A ceiling height syncs to everyone, and the live server refused a 2.5 m shelf under a 2.4 m ceiling. A repeatable live test speaks "Make the walls green" in a generated voice, and checks the words, the answer and the green wall saved in Convex (`tools/check-live-voice.mjs`).
-
-## Limits
-
-- Shop pages vary. An earlier set of eight held-out links gave 5 right, 2 that asked for the size and 1 wrong. When unsure, the app asks.
-- The iPhone scanner has run in a simulator, not yet on a phone. The sample catalog and its prices are made up; pasted links are real.
-- Built from 22 December in a private repo; the public one was made from it on 24 December. Private notes and photos were removed, commit messages reworded and two commits split. Author dates were kept, and `docs/build-journal.md` ties each step to its commits.
