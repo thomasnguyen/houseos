@@ -16,10 +16,11 @@ try {
         const page = await context.newPage(), hostname = new URL(entry.url).hostname.replace(/^www\./, '');
         await page.route('**/*', (r) => { const u = new URL(r.request().url()); return (u.hostname === hostname || u.hostname.endsWith('.' + hostname)) && !['image', 'media', 'font'].includes(r.request().resourceType()) ? r.continue() : r.abort(); });
         const response = await page.goto(entry.url, { waitUntil: 'domcontentloaded', timeout: 25000 }); await page.waitForTimeout(2000);
-        const title = await page.title(), heading = await page.locator('h1').first().textContent({ timeout: 1000 }).catch(() => ''), text = (await page.locator('body').innerText({ timeout: 5000 })).slice(0, 100000), status = response?.status() || 0;
+        const title = await page.title(), heading = (await page.locator('h1').first().innerText({ timeout: 1000 }).catch(() => '')).trim(), text = (await page.locator('body').innerText({ timeout: 5000 })).slice(0, 100000), status = response?.status() || 0;
         if (status !== 200 || /access denied|verify you are human|captcha/i.test(title)) { console.log(JSON.stringify({ id: entry.id, status, outcome: 'unavailable or blocked' })); continue; }
         if (truth[entry.id]?.nameMust && !truth[entry.id].nameMust.every((word) => (title + '\n' + text).toLowerCase().includes(word))) { console.log(JSON.stringify({ id: entry.id, status, outcome: 'product not verified' })); continue; }
-        const product = readAnswer({ markdown: heading ? `# ${heading.trim()}\n\n${text}` : text, json: { is_furniture_product: true, kind: entry.kind }, metadata: { title, statusCode: status } }, entry.url, null);
+        const where = heading ? text.indexOf(heading) : -1, markdown = where < 0 ? text : text.slice(0, where) + '# ' + heading.replace(/\s+/g, ' ') + text.slice(where + heading.length);
+        const product = readAnswer({ markdown, json: { is_furniture_product: true, kind: entry.kind }, metadata: { title, statusCode: status } }, entry.url, null);
         console.log(JSON.stringify({ id: entry.id, status, outcome: product ? 'parsed' : 'no product', ...(product ? { w: product.w, d: product.d, h: product.h, price: product.price, currency: product.currency } : {}) }));
       } catch (e) { console.log(JSON.stringify({ id: entry.id, outcome: 'unavailable', reason: String(e.message).split('\n')[0].slice(0, 140) })); }
       finally { await context.close(); }
