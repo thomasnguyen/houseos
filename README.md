@@ -46,7 +46,7 @@ No sign-up. The sample house, its catalog and its prices are made up, and the ap
 What HouseOS does with this:
 
 - **Measure once, in the shop's own words.** The size is copied from the product page, never guessed. If the page is unclear, you are asked, and the card says which it was.
-- **Check the whole trip, not just the spot.** The doors on the way in, room to open them, and a clear path left to everything else in the room.
+- **Check known doors and the spot.** Known doors on the way in, room to open them, and a clear path left to everything else in the room.
 - **One set of rules for everybody.** Your hand, a shop's link, the person you live with and the AI all get the same answer from the same code, and none of them can talk their way past it.
 
 ## Features
@@ -113,12 +113,11 @@ Under **Your own house**, enter the width, length and ceiling height of an empty
 
 | Claim | Measured |
 | --- | --- |
-| The fit maths is right | 20,000 of 20,000 random pairs agree with an independent polygon library (`test/geometry.test.cjs`) |
-| The door check is right | 3,000 of 3,000 random pieces and doors agree with a separate calculation (`test/core.test.js`) |
+| Rectangle overlap | 20,000 synthetic rectangle pairs agree with an independent polygon library (`test/geometry.test.cjs`) |
+| Door orientation rule | 3,000 synthetic boxes and openings agree with a separate 90-degree orientation calculation (`test/core.test.js`); this is not a delivery test |
 | A view-only link can't change anything | 13 of 13 functions refuse it, and so did the live site, five times out of five (`test/access.test.mjs`) |
-| One visitor can't run up the bill | 14 rate limits; past them, 0 requests reach a partner (`tools/play-convex.mjs`) |
-| Anyone can use it | 0 WCAG 2.1 A or AA violations found by axe in 28 screen states (`tools/check-accessibility.mjs`) |
-| The tests really catch bugs | 12 fixes taken out again, 12 tests failed |
+| Paid service limits | 14 limits checked with stand-ins; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
+| Automated accessibility | axe found no WCAG 2.1 A or AA violations in 28 screen states; manual review remains (`tools/check-accessibility.mjs`) |
 
 **One file decides what fits.** [web/core.js](web/core.js) measures the piece against walls, doorways, paths and other furniture. The browser runs it to answer you. Convex imports the same file and runs it again before it saves ([rooms.ts](convex/rooms.ts)), so a forged request can't put a sofa through a wall. No AI has a say in it.
 
@@ -155,13 +154,13 @@ Every key is optional. Without one, that feature says it is off and the rest wor
 
 ## What it can't do yet
 
-- It checks the piece in one part, carried straight, through the doors on the way to the room. Stairs, corners, lifts and legs that come off are not checked, and the card says so.
+- It checks known doors for the piece in one part, carried straight. Beds and rugs are not checked because their packed shape can differ. The card flags missing or partial routes; stairs, corners and lifts are not checked.
 - It treats every piece as a plain box. An L-shaped sofa takes up the whole rectangle.
 - A shop can change its page, or write a size in a way our code doesn't know. Then you type the size. An answer is kept for a day. A shop can also refuse to be read; none of our 20 links was refused through Firecrawl on 23 December 2026.
 - The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. On 24 December 2026 each of the three was pressed once on the live site: all three were read from the shop's page, in 2 to 4 seconds. The fallback has only been tried locally, against a stand-in.
 - Readings used to vary: of three fresh readings made for the earlier film, one was right and two asked for the size, because a language model chose the lines and chose differently each time. Now plain code finds them. Eight fresh readings since, of the app's three example links, were all right. That is a check of the repair, not a new score, and the 8 held-out links were not run again.
 - Only prices in US dollars count in a sum. Others are shown. A price for a set is left blank.
-- Ask is slow sometimes. Most answers take 4 to 25 seconds; the slowest of 11 on 24 December took 58. A slow call now gets a second one beside it and the first answer that passes the checks wins; on the same 12 live requests the median was 9 seconds and the slowest went from 49 to 29 ([relay.ts](convex/utils/relay.ts)).
+- Ask is slow sometimes. Most answers take 4 to 25 seconds; the slowest of 11 on 24 December took 58. A slow call now gets a second one beside it with preference for the main model until its waiting window expires; on the same 12 live requests the median was 9 seconds and the slowest went from 49 to 29 ([relay.ts](convex/utils/relay.ts)).
 - There are no accounts. Anyone with an edit link can change the house; a view-only link can only look. An editor can replace either link. For an edit link, first make and open a working replacement, then finish there; until then the old link works and anyone holding it can retrieve the replacement. The current editor can cancel an unfinished replacement. After finishing, the old link stops opening the house, but people may keep what they already saw. Both replacement flows were tested locally and on the live site with anonymous test houses.
 - Phone tests: the builder reported the live site worked on an iPhone 16 Pro, including a voice request for green walls, and reports that another person tried a furniture link, moving an item and that voice request on a phone, and all worked. We have no direct notes from that person, or the phone model, browser, date or shop link. Android is unconfirmed ([docs/live-runs.md](docs/live-runs.md)).
 - Older measured rooms without a ceiling measurement still do not check height. Furniture taller than an entered ceiling is refused.

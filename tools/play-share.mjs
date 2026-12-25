@@ -31,7 +31,7 @@ if (captured) {
     savedPages.set(link.url, { markdown: saved.markdown, metadata, json: { is_furniture_product: model.is_furniture_product, kind: model.kind, colour: model.colour } })
   }
 }
-if (WEBKIT && !['replace view-only link', 'replace edit link', 'unconfirmed prices in totals', 'unconfirmed price changes', 'foreign currency in totals', 'typed after a failed read', 'confirmed ceiling', 'mandatory pair end to end'].includes(only)) throw new Error('--webkit needs one of the supported --only scenarios')
+if (WEBKIT && !['replace view-only link', 'replace edit link', 'unconfirmed prices in totals', 'unconfirmed price changes', 'foreign currency in totals', 'typed after a failed read', 'confirmed ceiling', 'mandatory pair end to end', 'unchecked delivery access'].includes(only)) throw new Error('--webkit needs one of the supported --only scenarios')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (what, f, ms = 12000) => { let v, e; for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { try { v = await f(); if (v) return v; e = null } catch (x) { e = x } } throw new Error(`waited too long: ${what}${e ? ' (' + e.message.slice(0, 200) + ')' : ''}`) }
 const free = () => new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) }), DESK = [1440, 900], PHONE = [390, 844], shop = (k) => 'https://www.nice-sofas.example.com/p/' + k, ends = []
 
@@ -236,6 +236,13 @@ for (const size of [DESK, PHONE]) run('fits the room, not the door ' + size.join
   assert.match(said, /Its smallest side is 82\.9 cm, and the door to the kids' room is 80 cm wide/); assert.match(said, /Stairs and corners are not checked/); await v.rest(); await until('the door to be marked', async () => /80 cm door/.test(await v.page.locator('.mk.no').allTextContents().then((l) => l.join()))); await v.shot('door');
   await v.press('[data-link=back]'); await v.rest(); assert.equal(flat(await v.data("Kids' room")), was); assert.equal(await v.page.locator('.mk').count(), 0);
 })
+run('unchecked delivery access', async (back, visit) => {
+  const init = () => { const house = { name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'measured-ceiling', poly: [[0,0],[4,0],[4,5],[0,5]], height: 2.4, openings: [], items: [] }] }] }; localStorage.setItem('room-makeover-v2', JSON.stringify({ house, own: true })); localStorage.setItem('house-in-view', 'mine') }
+  for (const size of [DESK, PHONE]) for (const type of ['sofa', 'bed']) {
+    const v = await visit(size, '/?showroom', { init }); await v.go('Living room'); await v.paste(shop('nope')); await v.says(/Type the size/); await v.press('[data-link=type]'); await v.page.selectOption('#sizes [name=type]', type); await typed(v, type === 'bed' ? [160, 200, 100] : [198, 90, 80]); await v.says(new RegExp('No ' + type)); await v.press('[data-link=spot]'); const said = await v.says(/^Fits/);
+    assert.match(said, type === 'bed' ? /Delivery access is not checked for beds or rugs/ : /No doorway route was found, so delivery access was not checked/); await v.shot('unchecked-' + type);
+  }
+}, { real: true })
 run('numbers with no unit', async (back, visit) => { const v = await visit(DESK, '/?focus=room:Living%20room'); await v.paste(shop('nounit')); assert.match(await v.says(/^Which unit/), /78 x 35 x 31/); await v.press('[data-link=unit3][data-k="in"]'); await v.says(/^Which is the width/); await v.press('[data-link=side][data-n="0"]'); await v.press('[data-link=side][data-n="1"]'); assert.match(await v.says(/^Fits/), /198\.1 × 88\.9 cm/) }, { real: true })
 if (FILES) for (const size of [DESK, PHONE]) run('files alone, with no Convex ' + size.join('x'), async (_, visit) => { const v = await visit(size, bare + '/?showroom', { faultsOk: /nothing is excused/ }); assert.equal(await v.text('#top') + await v.text('#linkbtn'), ''); await v.press('#orb'); await wait(500); assert.deepEqual(await v.sound(), []) }, { real: true })
 run('an unconfirmed price says so', async (back, visit) => { for (const size of [DESK, PHONE]) { const a = await visit(size, '/?focus=room:Living%20room'); await a.paste(shop('noprice')); const said = await a.says(/^Fits/); assert.match(said, /Price not confirmed/); assert(!/No price on the page/.test(said)); } }, { real: true })

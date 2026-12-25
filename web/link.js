@@ -81,10 +81,11 @@ export function createLink({ cue = () => {}, live, dock, at, draw, view, hands, 
   function doorName({ door, room: r, to }, home) { const n = (o) => esc(low(o)), kind = door.type === 'door' ? 'door' : 'opening'; return !to ? `the ${kind} into the ${n(r)}` : r.id === home.id || to.id === home.id ? `the ${kind} to the ${n(home)}` : `the ${kind} between the ${n(r)} and the ${n(to)}`; }
   function carried(j) { // one sentence about the doors, or none when no door is known
     const w = j.way; if (!w) return ''; const name = doorName(w, j.room), wide = long(w.door.width);
-    if (w.spare >= TIGHT) return `It goes through the doors on the way. The narrowest is ${wide}.`; if (w.spare >= 0) return `Tight at ${name}: its smallest side is ${long(w.side)} and the way through is ${wide}.`;
-    return w.side > w.door.width ? `Its smallest side is ${long(w.side)}, and ${name} is ${wide} wide.` : `It is too big for ${name}, which is ${wide} wide and ${long(w.door.h)} high.`;
+    const partial = w.partial ? ' Only this doorway was checked; the rest of the route is unknown.' : '';
+    if (w.spare >= TIGHT) return `It fits through ${name}, the tightest doorway on the checked route (${wide} wide).${partial}`; if (w.spare >= 0) return `Tight at ${name}: its smallest side is ${long(w.side)} and the way through is ${wide}.${partial}`;
+    return (w.side > w.door.width ? `Its smallest side is ${long(w.side)}, and ${name} is ${wide} wide.` : `It is too big for ${name}, which is ${wide} wide and ${long(w.door.h)} high.`) + partial;
   }
-  const carriedFine = (j) => (j.way ? ' Doors are checked for the piece in one part, carried straight. Parts that come off or a tilt can help; an open door takes some width. Stairs and corners are not checked.' : '');
+  const carriedFine = (j) => (j.way ? ' Only known doors are checked, for the piece in one part, carried straight. Parts that come off or a tilt can help; an open door takes some width. Stairs and corners are not checked.' : ['bed', 'rug'].includes(j.it.type) ? ' Delivery access is not checked for beds or rugs because their packed shape can differ. Ask the shop for packaging dimensions.' : ' No doorway route was found, so delivery access was not checked.');
 
   // ---------- the card ----------
   const size = (o) => (unit === 'in' ? [o.w, o.d, o.h].map((v) => Math.round(v / .0254 * 10) / 10 + '″') : [o.w, o.d, o.h].map((v) => Math.round(v * 1000) / 10)), row = (o) => { const [w, d, h] = size(o); return `${w} × ${d}${unit === 'cm' ? ' cm' : ''}, ${h}${unit === 'cm' ? ' cm' : ''} high`; };

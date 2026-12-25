@@ -20,8 +20,10 @@
 A picture of a sofa in your room answers "do I like it?". HouseOS answers "can I have it?", and that takes three things together:
 
 - **The real size, from the shop's own words,** or a question back to you when the page isn't clear.
-- **The whole trip, not just the spot:** the doors on the way in, room to open them, and a clear path left to everything else.
+- **Known doors and the spot:** known doors on the way in, room to open them, and a clear path left to everything else.
 - **One set of rules for everybody.** A hand, a shop's link, the person you live with and the AI all get the same answer from the same code, and none of them can talk their way past it.
+
+The door calculation uses known doors and a straight, one-piece carry. It flags missing or partial routes; beds and rugs are excluded because their packed shape can differ. Stairs and corners are not checked.
 
 ## Review it in two minutes
 
@@ -36,12 +38,11 @@ Short on time? Read three files: `convex/rooms.ts` (no save gets past the fit ch
 
 | Claim | Measured |
 | --- | --- |
-| The fit maths is right | 20,000 of 20,000 random pairs agree with an independent polygon library (`test/geometry.test.cjs`) |
-| The door check is right | 3,000 of 3,000 random pieces and doors agree with a separate calculation (`test/core.test.js`) |
+| Rectangle overlap | 20,000 synthetic rectangle pairs agree with an independent polygon library (`test/geometry.test.cjs`) |
+| Door orientation rule | 3,000 synthetic boxes and openings agree with a separate 90-degree orientation calculation (`test/core.test.js`); this is not a delivery test |
 | A view-only link can't change anything | 13 of 13 functions refuse it, and so did the live site, five times out of five (`test/access.test.mjs`) |
-| One visitor can't run up the bill | 14 rate limits; past them, 0 requests reach a partner (`tools/play-convex.mjs`) |
-| Anyone can use it | 0 WCAG 2.1 A or AA violations found by axe in 28 screen states (`tools/check-accessibility.mjs`) |
-| The tests really catch bugs | 12 fixes taken out again, 12 tests failed |
+| Paid service limits | 14 limits checked with stand-ins; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
+| Automated accessibility | axe found no WCAG 2.1 A or AA violations in 28 screen states; manual review remains (`tools/check-accessibility.mjs`) |
 
 ## One sofa, four partners
 
@@ -96,7 +97,7 @@ A real eleven-room home, scanned with Apple RoomPlan and published by Apple, ope
 
 ### 2026-12-24 - 55583e5 to 311ece0: the slowest answer, from 49 to 29 seconds
 
-A slow AI call gets a second one beside it, and the first answer that passes the checks wins. Median 9 seconds on the same 12 live requests (`convex/utils/relay.ts`, `test/relay.test.mjs`).
+A slow AI call gets a second one beside it, with preference for the main model until its waiting window expires. Median 9 seconds on the same 12 live requests (`convex/utils/relay.ts`, `test/relay.test.mjs`).
 
 ### 2026-12-25 - 370b976 to 1bf1eae: take a link back
 

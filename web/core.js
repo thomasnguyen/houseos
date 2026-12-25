@@ -927,19 +927,19 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   // The floor a doorway needs, for the picture of what is wrong: the one `i` stands in the most.
   function doorIn(room, i) { const c = corners(i); return doorZones(room).map(z => ({ z, k: overlap(c, z) })).sort((a, b) => b.k - a.k).filter(o => o.k > 0).map(o => o.z)[0] || null; }
   // Will it go through the doors? Room for a piece is no use if it can't be carried in. A box goes through end first, so its two smallest sides have to pass.
-  // `spare`: metres left at that door, below 0 when it is too big. Pieces that come in parts (a bed) or bend (a rug) are not asked about.
+  // `spare`: metres left at that door, below 0 when it is too big. Beds and rugs are skipped because their delivery shape is unknown.
   const IN_PARTS = ['bed', 'rug'];
   function spareAt(o, it) { const [a, b] = [it.w, it.d, it.h].sort((p, q) => p - q); return Math.max(Math.min(o.width - a, o.h - b), Math.min(o.width - b, o.h - a)); }
   // The easiest way from outside to `room`, over one floor's `rooms`, and the tightest door on it: { spare, side, door, room, to }. `to`: the room behind that door,
-  // null for outside. A floor with no door to the outside starts at its stairs, which are not checked. null: no door is known, so nothing can be said.
+  // null for outside. A floor with no door to the outside starts at its stairs, which are not checked. `partial`: only the room's door was found.
   function wayIn(rooms, room, it) {
     if (IN_PARTS.includes(it.type)) return null;
     const side = Math.min(it.w, it.d, it.h), best = new Map(), doors = rooms.flatMap(r => r.openings.filter(o => o.type !== 'window').map(o => ({ spare: spareAt(o, it), side, door: o, room: r, to: (behind(rooms, r, edges(r.poly)[o.edge], o.start + o.width / 2) || {}).room || null })));
     const reach = (id, way) => { if (best.has(id) && best.get(id).spare >= way.spare) return false; best.set(id, way); return true; }, out = doors.filter(d => !d.to), stairs = rooms.filter(r => r.items.some(i => i.type === 'fixture' && /^stairs?$/i.test(i.name)));
     if (out.some(d => d.door.type === 'door')) out.filter(d => d.door.type === 'door').forEach(d => reach(d.room.id, d)); else if (stairs.length) stairs.forEach(r => best.set(r.id, { spare: Infinity })); else out.forEach(d => reach(d.room.id, d));
     for (let more = true; more;) { more = false; for (const d of doors) if (d.to && best.has(d.room.id)) { const so = best.get(d.room.id); if (reach(d.to.id, so.spare < d.spare ? so : d)) more = true; } }
-    const way = best.get(room.id) || doors.filter(d => d.room.id === room.id).sort((a, b) => b.spare - a.spare)[0]; // cut off from the rest of the scan: its own widest door
-    return way && way.door ? way : null;
+    const route = best.get(room.id), way = route || doors.filter(d => d.room.id === room.id).sort((a, b) => b.spare - a.spare)[0]; // cut off from the rest of the scan: its own widest door
+    return way && way.door ? { ...way, partial: !route } : null;
   }
   // the floor of that door inside `room`, to show it. null: it is a door somewhere else on the way
   function doorAt(room, way) { const o = way.room.id === room.id ? way.door : way.to && way.to.id === room.id ? room.openings.find(q => q.type !== 'window' && (behind([way.room], room, edges(room.poly)[q.edge], q.start + q.width / 2) || {}).room && Math.abs(q.width - way.door.width) < .05) : null; return o ? doorZones({ ...room, openings: [o] })[0] || null : null; }
