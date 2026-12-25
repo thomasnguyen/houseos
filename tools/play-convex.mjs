@@ -110,6 +110,7 @@ async function main() {
     const two = await put((b) => (/gpt-oss/.test(b.model) ? { status: 503 } : gone)); assert.equal(two.answer.status, 'done'); assert.match(heard.at(-1).body.model, /llama-4-scout/); const n = heard.length, shut = await put(() => ({ status: 401 })); assert.equal(shut.status, 'failed'); assert.equal(heard.length, n + 1, 'a refused key is not tried twice'); }
   say('Ask on our own proxy: the main model answers, the backup steps in when it is busy');
   setEnv({ ...KEYS, SENTRY_DSN: 'https://public:LEAK-ME@o0.ingest.sentry.io/1', FIRECRAWL_BASE_URL: base, ASSEMBLYAI_BASE_URL: base }); await until('the keys', async () => (await q(api.status.get, {})).firecrawl); assert.equal((await q(api.status.get, {})).sentryDsn, null, 'an address with a secret in it stays here');
+  { const before = heard.length; for (const request of ['under £500', 'budget 500 euros', '€500 budget', 'under $500 CAD', '€2k budget', '2k CAD to spend', 'under CAD500']) await no(m(api.asks.start, { slug, roomId, request, visitor: ann }), 'bad', /Only US-dollar/); assert.equal(heard.length, before, 'foreign-currency budgets are refused before a model call'); }
   const asked = Date.now(), silent = await m(api.asks.start, { slug, roomId, request: 'NEVER-ANSWER', visitor: ann }); assert(silent.ok); // The model says nothing: looked at again near the end
   const slowAsk = await m(api.asks.start, { slug, roomId, request: 'SLOW-ONCE', visitor: ann }); assert(slowAsk.ok); // Its first call says nothing, the second one answers
 

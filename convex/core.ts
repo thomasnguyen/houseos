@@ -48,6 +48,7 @@ type CoreFunctions = {
   asItem(product: CatalogPiece, at?: Partial<Piece>): Piece;
   loadCatalog(list: unknown): CatalogPiece[];
   limitIn(request: string): number | null;
+  foreignBudget(request: string): boolean;
   SCAN_MOST: { rooms: number; pieces: number; corners: number; across: number };
 };
 export const Core = CoreJs as unknown as CoreFunctions;

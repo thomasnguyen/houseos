@@ -40,7 +40,7 @@
 1. **Start from a house.** Use the sample, enter width, length, ceiling height and up to two doors, or open a scan (`web/start.js`).
 2. **Paste a shop link.** The server reads name, price and size; if size is unclear, the app asks (`web/link.js`, `convex/products.ts`).
 3. **Get an answer.** One file, `web/core.js`, decides what fits: walls, doorways, a clear way through, other furniture, and the ceiling if it was measured. The browser runs it while you drag; the server runs the same file again before it saves.
-4. **Change the room by asking**, typed or spoken. The AI only proposes. Every change it names goes through the same check, and what doesn't fit is sent back to it, three rounds at most (`ask.js`, `convex/asks.ts`).
+4. **Change the room by asking**, typed or spoken. The AI only proposes. Every change it names goes through the same check, and what doesn't fit is sent back to it, three rounds at most. Recognized US-dollar limits are enforced; common foreign currencies are refused (`ask.js`, `convex/asks.ts`).
 5. **Share it.** Everyone on the link sees each move, and who is there (`web/live.js`, `web/share.js`).
 
 ## Partner evidence
@@ -55,7 +55,7 @@
 
 ## Known limits
 
-- **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder rechecked with answers visible, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun; 13 old responses replayed; four Wayfair sizes match later views, two prices differ; a direct browser-text check yielded Burrow sizes and the IKEA price but no IKEA size; six pages were unavailable. No Firecrawl retest (`docs/links.md`, `docs/fresh-links.md`).
+- **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder rechecked with answers visible, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun; 13 old responses replayed; four Wayfair sizes match later views, two prices differ; direct browser checks remained incomplete. No Firecrawl retest (`docs/links.md`, `docs/fresh-links.md`).
 - **Price safety.** Misread synthetic prices were fixed; totals now flag unconfirmed or non-USD prices. Local stand-in checks passed; no live Firecrawl retest. Typed items have no price (`docs/fresh-links.md`).
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.

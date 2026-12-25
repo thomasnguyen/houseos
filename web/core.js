@@ -471,12 +471,28 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
     hit.sort((a, b) => (b.end - b.at) - (a.end - a.at) || rank(a) - rank(b) || a.at - b.at).forEach(h => { if (!kept.some(k => h.at < k.end && k.at < h.end)) kept.push(h); });
     const rooms = [...new Set(kept.sort((a, b) => a.at - b.at).map(h => h.r))]; return { can: rooms.filter(furnishable), skip: rooms.filter(r => !furnishable(r)) };
   }
-  // "under $1,500" or "budget of 2k" in the request caps what this request may buy.
-  const CAP = /\b(?:under|below|within|less than|up to|at most|max(?:imum)?(?: of)?|no more than|not more than|budget(?: is| of)?|for|spend)\s+(?:about |around )?(\$?)\s?(\d[\d,]*(?:\.\d+)?)(\s?k\b)?(?!\d|\s*(?:cm|mm|m\b|in\b|inch|ft|feet|%|'|"|people|days|nights|hours|person))/i;
+  // A price limit is in US dollars. A named foreign currency cannot be compared without an exchange rate.
+  const LIMIT_WORDS = String.raw`\b(?:under|below|within|less than|up to|at most|max(?:imum)?(?: of)?|no more than|not more than|budget(?: is| of)?|for|spend)(?:\s*:\s*|\s+)(?:about |around )?`;
+  const FOREIGN_CODES = 'AED|AFN|ALL|AMD|ANG|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BGN|BHD|BIF|BMD|BND|BOB|BRL|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHF|CLP|CNY|COP|CRC|CUC|CUP|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HRK|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SLL|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|UYU|UZS|VES|VND|VUV|WST|XAF|XCD|XCG|XDR|XOF|XPF|XSU|YER|ZAR|ZMW|ZWG|ZWL';
+  const FOREIGN_BEFORE = String.raw`(?:£|€|¥|₹|\b(?:CA|C|AU|A|NZ|HK|S|MX)\s?\$|\b(?:${FOREIGN_CODES})(?=\s|\$|\d))`;
+  const FOREIGN_AFTER = String.raw`(?:[£€¥₹]|(?:${FOREIGN_CODES}|euros?|pounds?|yen|yuan|rupees?|pesos?|francs?|lira|won|riyals?|kron(?:a|or|er)|baht|rand|dirhams?|ringgit|rubles?|roubles?|(?:canadian|australian|new zealand|hong kong|singapore|mexican)(?:\s+dollars?)?)\b)`;
+  const FOREIGN_BUDGET = new RegExp(LIMIT_WORDS + String.raw`(?:${FOREIGN_BEFORE}\s*\$?\s*\d|\$?\s*\d[\d,]*(?:\.\d+)?(?:\s?k\b)?\s*${FOREIGN_AFTER})`, 'i');
+  const FOREIGN_TRAILING = new RegExp(String.raw`(?:${FOREIGN_BEFORE}\s*\$?\s*\d[\d,]*(?:\.\d+)?(?:\s?k\b)?|\$?\s*\d[\d,]*(?:\.\d+)?(?:\s?k\b)?\s*${FOREIGN_AFTER})\s*(?:budget|max(?:imum)?|to spend)\b`, 'i');
+  // Some ISO codes are ordinary English words (for example, “2 top chairs”). In lowercase or title case before another word,
+  // treat them as words; an uppercase code or a code at the end of a limit still counts as currency.
+  const AMBIGUOUS_MONEY = new Set('ALL TOP TRY MAD GEL PEN CUP MOP BAM BOB RUB SOS ANG RON GIP'.split(' '));
+  const foreignBudget = request => {
+    const text = String(request).replace(/\b[A-Za-z]{3}\b(?=\s+[A-Za-z])/g, (word) => word !== word.toUpperCase() && AMBIGUOUS_MONEY.has(word.toUpperCase()) ? '___' : word);
+    return FOREIGN_BUDGET.test(text) || FOREIGN_TRAILING.test(text);
+  };
+  // "under $1,500", "under USD 1,500" or "for 500 dollars" caps what this request may buy.
+  const CAP = new RegExp(LIMIT_WORDS + String.raw`(?:(US\s?\$|USD|\$)\s*)?(\d[\d,]*(?:\.\d+)?)(\s?k\b)?(?:\s*(USD|(?:US\s*)?dollars?))?(?!\d|\s*(?:cm|mm|m\b|in\b|inch|ft|feet|square\s+(?:feet|foot|ft|met(?:er|re)s?)|%|'|"|people|days|nights|hours|person))`, 'i');
+  const CAP_TRAILING = /(?<![A-Za-z0-9])(?:(US\s?\$|USD|\$)\s*)?(\d[\d,]*(?:\.\d+)?)(\s?k\b)?(?:\s*(USD|(?:US\s*)?dollars?))?\s*(?:budget|max(?:imum)?|to spend)\b/i;
   function limitIn(request) {
-    const m = String(request).match(CAP);
+    if (foreignBudget(request)) return null;
+    const m = String(request).match(CAP) || String(request).match(CAP_TRAILING);
     if (!m) return null; const v = parseFloat(m[2].replace(/,/g, '')) * (m[3] ? 1000 : 1);
-    return m[1] || m[3] || (v >= 50 && !/^for/i.test(m[0])) ? v : null;
+    return m[1] || m[3] || m[4] || (v >= 50 && !/^for/i.test(m[0])) ? v : null;
   }
   const words = s => String(s).toLowerCase().match(/[a-z]+/g) || [];
   const SYN = { movie: ['cosy', 'dark', 'lounge'], film: ['cosy', 'dark', 'lounge'], tv: ['lounge'], cosy: ['cosy', 'warm'], cozy: ['cosy', 'warm'], warm: ['warm', 'cosy'], work: ['work', 'compact'], office: ['work'], study: ['work'], host: ['social', 'dining'], dinner: ['dining', 'social'], friends: ['social', 'lounge'], small: ['compact'], space: ['compact', 'light'], open: ['compact', 'light'], bright: ['light'], airy: ['light'], light: ['light'], minimal: ['light', 'compact'], modern: ['modern'], scandi: ['light', 'natural'], natural: ['natural'], dark: ['dark'], read: ['cosy', 'reading'], reading: ['cosy', 'reading'], plants: ['natural'] };
@@ -600,7 +616,8 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   }
   // The words as a list of wishes, or null when any of them is beyond it.
   function readWishes(room, request, selected) {
-    let t = ` ${String(request).replace(limitIn(request) == null ? /$^/ : CAP, ' ').toLowerCase().replace(/[’']/g, '').replace(/[@#]/g, ' x ').replace(/\b(?:id|i would|wed|we would) like\b/g, 'i want').replace(/\b(?:want|need) to\b/g, ' ').replace(/\s+/g, ' ')} `; const named = []; // @ and # are its own marks below
+    const text = String(request), limit = limitIn(text) == null ? null : text.match(CAP) || text.match(CAP_TRAILING);
+    let t = ` ${(limit ? text.replace(limit[0], ' ') : text).toLowerCase().replace(/[’']/g, '').replace(/[@#]/g, ' x ').replace(/\b(?:id|i would|wed|we would) like\b/g, 'i want').replace(/\b(?:want|need) to\b/g, ' ').replace(/\s+/g, ' ')} `; const named = []; // @ and # are its own marks below
     const safe = k => k.replace(/[^a-z0-9 ]/g, '.'), rn = room.name.toLowerCase().replace(/[’']/g, ''), rooms = [safe(rn), ...(/^kids?\b/.test(rn) ? ['kids? (?:bed)?room'] : /^main bed/.test(rn) ? ['bedroom'] : /living/.test(rn) ? ['living room', 'lounge'] : [])];
     const whole = room.items.filter(movable).map(i => ({ i, n: inWords(i.name).replace(/[’']/g, '').toLowerCase() })).filter(({ n }) => n && !NOUNS.some(([re]) => n.replace(re, '').trim() === '')).sort((a, b) => b.n.length - a.n.length);
     whole.forEach(({ i, n }) => { const it = selected && room.items.find(o => o.id === selected && inWords(o.name) === inWords(i.name)) || i; t = t.replace(new RegExp(`(?<![\\w@-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g'), () => { named.push(it); return `@${named.length - 1}`; }); });
@@ -632,6 +649,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   function planAnswer(room, request, catalog, selected = null) {
     const cap = limitIn(request), changes = [], refused = [], has = (c, l) => l.every(w => words(c.name).includes(w)); let now = clone(room), step = 0; const spent = () => spend(now) - spend(room);
     const nothing = why => ({ status: 'none', reply: 'Nothing has changed. ' + why, changes: [], refused: refused.filter(r => r.why !== why), total: sums(room, room, request), seconds: 0, room: clone(room) }), no = (name, why) => { if (!refused.some(r => r.why === why)) refused.push({ name: name[0].toUpperCase() + name.slice(1), why }); return false; };
+    if (foreignBudget(request)) return nothing('Only US-dollar spending limits are supported. Please give the amount in US dollars.');
     const wishes = readWishes(room, request, selected); if (!wishes) return nothing(CAN);
     for (const w of wishes) { // a word that is in no name it could mean is a word it does not know
       const { of, to } = w, mine = room.items.filter(i => of.types.includes(i.type)), sold = catalog.filter(c => of.types.includes(c.type));
@@ -1009,5 +1027,5 @@ Reply with JSON only, in this shape:
     const mid = Math.max(left + w / 2, Math.min(right - w / 2, x)), above = Math.min(y, y0 + 26) - 16 - h, under = above < top;
     return { x: mid - w / 2, y: Math.max(top, Math.min(bottom - h, under ? y1 + 14 : above)), under, tip: Math.min(w - 22, Math.max(22, x - (mid - w / 2))) };
   }
-  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, tryHere, placeNew, whyNowhere, whereFits, doorIn, merge, sameRoom, openHouse, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, newIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, defaultRoom, roomInText, requestRoom, mentions, limitIn, landChanges, takeAnswer, twin, planAnswer, planTries, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
+  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, tryHere, placeNew, whyNowhere, whereFits, doorIn, merge, sameRoom, openHouse, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, newIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, defaultRoom, roomInText, requestRoom, mentions, limitIn, foreignBudget, landChanges, takeAnswer, twin, planAnswer, planTries, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
 });

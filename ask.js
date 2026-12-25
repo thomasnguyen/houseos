@@ -184,6 +184,7 @@ function wrap(base, best, budget, cap, tries) {
 }
 async function ask({ room: raw, request, selected = null, budget = null, catalog, house, send, onTry }) {
   if (!line(request)) throw Object.assign(new Error('Type what you would like to change.'), { status: 400, code: 'bad_request' });
+  if (C.foreignBudget(request)) throw Object.assign(new Error('Only US-dollar spending limits are supported. Please give the amount in US dollars.'), { status: 400, code: 'bad_request' });
   const placed = C.normalise(raw), all = C.loadCatalog(catalog).filter(c => c.type !== 'fixture'), o = C.bounds([placed]);
   placed.items.forEach(i => { const c = i.sku && all.find(x => x.sku === i.sku); if (c) i.price = c.price; }); // our prices, not the caller's
   const base = C.shift(C.clone(placed), -o.x0, -o.z0); // the model sees the room from 0,0

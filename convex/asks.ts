@@ -32,6 +32,9 @@ export const start = mutation({
     if (request.length > LONGEST) {
       return refuse('bad', `That’s a long one. Keep it under ${LONGEST} characters.`);
     }
+    if (Core.foreignBudget(request)) {
+      return refuse('bad', 'Only US-dollar spending limits are supported. Please give the amount in US dollars.');
+    }
     if (!(await roomIn(ctx, house, args.roomId))) return refuse('missing', 'That room isn’t in this house.');
     if (!hasModel()) return refuse('off', 'Ask is off: no AI is set up.');
     const busy = await takePaidTurn(ctx, 'ask', house._id);
