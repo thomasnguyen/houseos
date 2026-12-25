@@ -41,7 +41,7 @@ assert.deepEqual(at3('Size 95 x 228 x 83 cm'), [null, null, null, '', [95, 228, 
 // The price under the heading, or none when it isn't plain which one it is
 { const f = (...rows) => read({}, { markdown: ['# Harper Sofa', ...rows].join('\n\n'), metadata: { title: 'Harper Sofa' } }).price;
   for (const [want, ...rows] of [[1299, '$1,299.00Price $ 1299.00'], [820, '$820.00', 'was ~~$1,499.97~~45% Off', 'As low as $52/mo.', 'Click for $20 off in cart'], [820, 'Click for $20 off in cart', '$820.00'], [299.99, '$299.99 reg $399.99', '$100 off'], [899, 'Sale $899 was $1,299'], [899, '**$899**', '~~$1,299~~'], [799, '- $799'], [639.99, '$639.99 $639.99'], [899, 'Regular price $1,299', 'Sale price $899'],
-    [null, '$1,999', '$1,499'], [null, 'Limited Time Offer $1,439.20 - $2,299$1,599 - $2,299 Up to 20% Off'], [null, 'From $899'], [null, 'As low as $52/mo.'], [null, 'Call us'], [null, ...'x'.repeat(45), '$146.99']]) assert.equal(f(...rows), want, rows.join(' / ').slice(0, 90)); assert.equal(priceLine('# Sofa'), null); }
+    [null, '$1,999', '$1,499'], [null, 'Sale $899 $1,099'], [null, 'Sale $899', '$1,099'], [null, 'Sale $899', 'Sale $1,099'], [null, 'Now $899', '$1,099'], [null, 'Limited Time Offer $1,439.20 - $2,299$1,599 - $2,299 Up to 20% Off'], [null, 'From $899'], [null, 'As low as $52/mo.'], [null, 'Call us'], [null, ...'x'.repeat(45), '$146.99']]) assert.equal(f(...rows), want, rows.join(' / ').slice(0, 90)); assert.equal(priceLine('# Sofa'), null); }
 // A price for two or more is not the price of one piece. Made-up pages, after the kind of fault found on 24 December 2026
 {
   const price = (rows, name = 'Harper Armchair', title = `${name} | Shop`) =>

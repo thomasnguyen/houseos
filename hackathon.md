@@ -56,7 +56,7 @@
 ## Known limits
 
 - **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder rechecked with answers visible, but the two-chair price is wrong. Fixes followed; neither set was rerun. 13 old responses were replayed; six later retailer views matched dimensions, two prices differed. Two old responses also passed through the local app; neither comparison was blind. No Firecrawl retest (`docs/links.md`, `docs/fresh-links.md`).
-- **Price safety.** Misread synthetic prices were fixed; totals now flag unconfirmed or non-USD prices. Local stand-in checks passed; no live Firecrawl retest. Typed items have no price (`docs/fresh-links.md`).
+- **Price safety.** Detected ambiguous sale prices are withheld; totals flag unconfirmed or non-USD prices. Stand-in checks passed; no live Firecrawl retest. Typed items have no price (`docs/fresh-links.md`).
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).

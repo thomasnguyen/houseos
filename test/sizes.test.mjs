@@ -66,6 +66,8 @@ price('$1,299.00', 1299, 'USD'); price('USD 1299.5', 1299.5, 'USD'); price('Sale
 price('1.299,00 €', 1299, 'EUR'); price('€1 299', 1299, 'EUR'); price('£899', 899, 'GBP'); price('CA$1,299', 1299, 'CAD'); price('$899', 899, 'CAD', 'https://www.shop.com/ca/en/p/1'); price('$899', 899, 'AUD', 'https://shop.com.au/p'); price('$899', 899, 'CAD', 'https://shop.com/p', 'CAD'); price('1 299 kr', 1299, 'SEK', 'https://shop.se/p', 'SEK');
 for (const t of ['$1,299.00 $1,599.00', 'from $899', '$49/mo', '899', '$0', 'Call us', '', '$999 - $1,499', '99999999 USD']) price(t, null, null);
 for (const t of ['Sale $999 - $1,499', 'Now $999–$1,499', 'Sale $999 to $1,499', 'Current price USD 999 — USD 1499', 'Sale $999-1499']) price(t, null, null);
+for (const t of ['Sale $899 | $1,099', 'Sale $899 | Sale $1,099', 'Now $899 | $1,099']) price(t, null, null);
+price('Regular $1,299 Sale $999', 999, 'USD'); price('Sale $999 Was $1,299', 999, 'USD');
 for (const t of ['-$99.00', '−$99.00', '$-99.00', 'USD -99.00', 'Price: -$99.00', 'Price:-$99.00', 'Price:−$99.00', 'Price:$-99.00', 'Price=-$99.00', 'Sale -$99.00']) price(t, null, null);
 
 // "$" and "¥" are many countries' money. When the page or its address points to one we don't know, there is no price

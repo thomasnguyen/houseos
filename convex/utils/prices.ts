@@ -9,7 +9,8 @@ const MONTHLY_OR_FROM = /per month|\/\s?mo\b|monthly|a month|\bfrom\b|starting a
 // A negative amount can be a discount or credit, never the item's price. Do not turn it positive by dropping its sign.
 const NEGATIVE_AMOUNT = /(?:^|[\s(:=])(?:[-−]\s*(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]?\s*\d|(?:(?:[A-Z]{2,3})\s*)?[$£€¥₹]\s*[-−]\s*\d)/i;
 const AMOUNT = /(?<![\d.,])(\d{1,3}(?:[ ,.']\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d]|\s?%)/g;
-const NOW = /\b(?:now|sale(?: price)?|current(?: price)?)\b\D{0,12}(?=\d)/i;
+// Only an explicitly labelled former price can be ignored when more than one amount is present.
+const OLD_BEFORE = /\b(?:was|reg(?:ular)?|list|orig(?:inal)?(?:ly)?|compare at|rrp|msrp)\b\.?\s*(?:price\s*)?:?\s*(?:[A-Z]{2,3}\s*)?[$£€¥₹]?\s*$/i;
 const TOO_MUCH = 1e6;
 
 // `text`: the words around a price. `url`: the page's address. `code`: the currency code the page gives, if any.
@@ -28,10 +29,9 @@ export function readPrice(text: string, url: string, code?: string | null): Pric
   const isRange = amounts.some((a, i) => i > 0 && RANGE_MARK.test(words.slice(amounts[i - 1].end, a.start)));
   if (isRange) return NONE;
 
-  const now = NOW.exec(words);
-  const current = now && amounts.find((a) => a.start === now.index + now[0].length);
-  const different = new Set(amounts.map((a) => a.value));
-  const price = current ? current.value : different.size === 1 ? amounts[0].value : null;
+  const current = amounts.filter((a, i) => !OLD_BEFORE.test(words.slice(i ? amounts[i - 1].end : 0, a.start)));
+  const different = new Set(current.map((a) => a.value));
+  const price = different.size === 1 ? current[0].value : null;
   if (price == null || price <= 0 || price >= TOO_MUCH) return NONE;
   return { price: Math.round(price * 100) / 100, currency };
 }

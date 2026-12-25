@@ -36,6 +36,7 @@ export const SHOP = { // what the made-up shop's pages say
   noprice: { name: 'Sofa with unconfirmed price', type: 'sofa', price: null, currency: null, w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
   negative: { name: 'Sofa with a negative amount', type: 'sofa', price: -99, currency: 'USD', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
   currencyconflict: { name: 'Sofa with conflicting currencies', type: 'sofa', price: 899, priceText: 'USD £899.00', currency: 'USD', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
+  ambiguousprices: { name: 'Sofa with ambiguous sale prices', type: 'sofa', price: 899, priceText: 'Sale $899.00\n\n$1,099.00', currency: 'USD', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
   euro: { name: 'Sofa priced in euros', type: 'sofa', price: 899, priceText: '€899.00', currency: 'EUR', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
   unknowncurrency: { name: 'Sofa with unsupported currency', type: 'sofa', price: 899, priceText: 'COP $899.00', currency: 'USD', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
   desk: { name: 'Oak desk', type: 'desk', price: 340, currency: 'USD', w: 1.3, d: .65, h: .74, color: '#c79a68', shop: 'shop.example' },
