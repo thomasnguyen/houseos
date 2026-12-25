@@ -75,3 +75,7 @@ A follow-up test found `Price:-$99.00` was also incorrectly read as positive $99
 ## Conflicting currency regression, 25 December 2026 UTC
 
 The price parser previously returned USD 899 for the synthetic text `USD £899`, and accepted other conflicting symbols or multiple currency codes. It now leaves those prices unconfirmed. Matching codes and symbols remain accepted. Parser, page and browser-to-local-Convex checks passed, including `node tools/play-share.mjs --files --only 'conflicting currency end to end'` at desktop and phone viewport sizes using a Firecrawl stand-in. The backend fix was deployed; these synthetic checks do not measure real-shop accuracy.
+
+## Unsupported currency regression, 25 December 2026 UTC
+
+The synthetic price `COP $899` was interpreted as USD 899, and `CNY ¥899` on a Japanese domain as JPY 899, because those currency codes were not supported. The parser now leaves recognised unsupported currency codes unconfirmed; this can also withhold a price when an ordinary word beside the amount matches a currency code. Parser, page and local browser-to-Convex tests passed with a Firecrawl stand-in, including `node tools/play-share.mjs --files --only 'unsupported currency end to end'`. A test checks all 146 unsupported codes in this machine’s independent ICU currency inventory. The backend fix was deployed; no real shop was reread, and this is not a real-shop accuracy score.

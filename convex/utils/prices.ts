@@ -42,6 +42,10 @@ const RANGE_MARK =
 
 // ---------- which money it is ----------
 const CODES = 'USD CAD AUD NZD GBP EUR SEK NOK DKK CHF JPY INR SGD HKD MXN PLN'.split(' ');
+// Other recognised currency codes cannot be inferred from a generic $ or ¥ sign.
+// They are deliberately withheld until their currency is supported.
+const OTHER_MONEY = 'AED AFN ALL AMD ANG AOA ARS AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CDF CLP CNY COP CRC CUC CUP CVE CZK DJF DOP DZD EGP ERN ETB FJD FKP GEL GHS GIP GMD GNF GTQ GYD HNL HRK HTG HUF IDR ILS IQD IRR ISK JMD JOD KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MYR MZN NAD NGN NIO NPR OMR PAB PEN PGK PHP PKR PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX UYU UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF XSU YER ZAR ZMW ZWG ZWL'.split(' ');
+const OTHER_CODE = new RegExp(`(?:\\b(?:${OTHER_MONEY.join('|')})\\b\\s*\\(?\\s*[$£€¥₹]?\\s*\\d|\\d\\s*(?:${OTHER_MONEY.join('|')})\\b)`, 'i');
 
 const DOLLAR_SIGNS: [RegExp, string][] = [
   [/\bUS\s?\$|\$\s?US\b/i, 'USD'],
@@ -65,6 +69,7 @@ const COUNTRIES: [RegExp, string][] = [
 const ANYWHERE = /(^|\.)(?!com?\.)[a-z0-9-]+\.(us|co|io|ai|me|tv|shop|store|[a-z]{3,})$/;
 
 function currencyOf(words: string, url: string, code: string): string | null {
+  if (OTHER_CODE.test(words)) return null;
   const named = CODES.filter((c) => new RegExp(`\\b${c}\\b`, 'i').test(words));
   if (named.length > 1) return null; // conflicting currency codes on the price line
   const said = named[0];
