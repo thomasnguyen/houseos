@@ -117,7 +117,7 @@ Under **Your own house**, enter the width, length and ceiling height of an empty
 | Door orientation rule | 3,000 synthetic boxes and openings agree with a separate 90-degree orientation calculation (`test/core.test.js`); this is not a delivery test |
 | A view-only link can't change anything | 13 of 13 functions refuse it, and so did the live site, five times out of five (`test/access.test.mjs`) |
 | Paid service limits | 14 limits checked with stand-ins; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
-| Automated accessibility | axe found no WCAG 2.1 A or AA violations in 28 screen states; manual review remains (`tools/check-accessibility.mjs`) |
+| Automated accessibility | axe found no WCAG 2.2 A or AA violation in 54 screen states, down to 320 px wide; manual review remains (`tools/check-accessibility.mjs`) |
 
 **One file decides what fits.** [web/core.js](web/core.js) measures the piece against walls, doorways, paths and other furniture. The browser runs it to answer you. Convex imports the same file and runs it again before it saves ([rooms.ts](convex/rooms.ts)), so a forged request can't put a sofa through a wall. No AI has a say in it.
 
@@ -147,7 +147,8 @@ Every key is optional. Without one, that feature says it is off and the rest wor
 | `npm run check` | Formatting of the backend, linting of all our code, types, then `npm test`. GitHub runs this on every push |
 | `npm test` | The fit rules, the models, Ask, reading sizes and prices, merging two people's changes, what an error report may hold, and that a view-only link can't change a house, for every function a browser can call |
 | `npm run test:convex` | The whole backend on a local Convex, with stand-ins for Firecrawl, the AI, AssemblyAI and Sentry |
-| `npm run test:accessibility` | Automated axe checks of five local screens at desktop and phone viewport sizes, with reduced motion on and off; manual checks remain |
+| `npm run test:accessibility` | Automated axe checks of nine local screens at three widths, with reduced motion on and off; manual checks remain |
+| `npm run test:keyboard` | The main journey with a keyboard alone: paste a link, read the answer, keep the sofa, undo it |
 | `node tools/play-share.mjs` | Two browser windows in one house, both editing, or one that can only look. Add `--real` for a real local Convex; the partners stay stand-ins |
 | `node tools/play-sound.mjs` | Listens to both pages: nothing before a tap, each cue once, muted, hidden and listening are silent |
 | `node tools/links-test.mjs` | The link test on a stand-in, to prove the tool. `--live` runs the real one, which costs money |

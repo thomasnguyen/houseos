@@ -1,15 +1,11 @@
 # Automated accessibility checks
 
-On 24 December 2026, `npm run test:accessibility` checked the local app with axe-core 4.10.3 and headless Chrome 159. It opened the landing page, showroom, Ask panel, product-link panel, Share dialog, view-link replacement confirmation and the measured-room door form at desktop (1440 × 900) and phone (390 × 844) viewport sizes, with reduced motion on and off: 28 combinations. The phone size is a desktop-browser emulation, not a real device.
+On 25 December 2026, `npm run test:accessibility` checked nine local screens with axe-core 4.10.3 and headless Chrome, at 1440 × 900, 390 × 844 and 320 × 640, with reduced motion on and off: 54 states. It found **no violation** of the WCAG 2.0, 2.1 and 2.2 A and AA rules or of axe's best practices, no missing `aria-controls` target, and no page wider than its window. The narrow sizes are a desktop browser's emulation, not a phone.
 
-There were **zero automatically detected violations** among the WCAG 2.0 and 2.1 A/AA rules run. An additional check found no missing `aria-controls` targets in these states. For Ask, the product-link panel and Share, keyboard Enter opened the panel with focus inside and Escape closed it and returned focus; Share used a simulated successful clipboard write; replacement confirmation moved focus to Cancel. Axe marked color contrast for manual review throughout, and ARIA attribute values for manual review in the showroom states; the extra target check does not settle the whole ARIA rule. These results are not a WCAG conformance claim. Screen-reader operation, keyboard journeys beyond existing browser tests, actual phone accessibility, and the contrast of text over the animated and translucent backgrounds still need human review.
+What it led to: the showroom had no page regions for a screen reader to jump between, and now has; and the link and Ask boxes showed focus only as a slightly lighter shade, and now have a ring.
 
-The check runs a local web server, blocks outside browser requests, and uses the project's Convex stand-in. Shop pages, speech, the AI and the real hosted backend were not tested. It opens `landing.html` directly because the app's bare address skips its landing page when it detects browser automation.
+`npm run test:keyboard` plays the main journey with a keyboard alone at two sizes: reach "Try a sofa", paste a link, get the answer in a live region, keep the sofa, undo it. Every stop has a name and a visible focus.
 
-To repeat, install the development dependencies, make Google Chrome available, then run:
+**Not checked:** nobody has used the app with a screen reader yet. Axe asks for a person's eye on text contrast over the lit, moving house, and on some ARIA values. This is not a claim of WCAG conformance.
 
-```sh
-npm run test:accessibility
-```
-
-The command lists violations and axe's incomplete rules for each state and fails if it finds a violation, a missing `aria-controls` target, or a failed keyboard focus check. `npm run test:accessibility -- --only share` runs only the Share states. A clean run does not remove the manual checks above.
+Both checks run a local server with the project's Convex stand-in; shops, speech, the AI and the live backend are not asked. They need Google Chrome. `-- --only share` limits the first to matching screens.

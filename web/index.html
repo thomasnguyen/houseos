@@ -153,7 +153,7 @@
   .lkeys { flex: none; margin-left: auto; padding: 0 8px; color: var(--ink-3); font-size: 12px; white-space: nowrap; } .lkeys kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin: 0 3px 0 8px; padding: 0 5px; border-radius: 5px; background: var(--well); font: 600 11.5px/1 var(--font); color: var(--ink-2); } @media (max-width: 1023px), (pointer: coarse) { .lkeys { display: none; } }
   .lsec { flex: none; padding: 0 8px; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .lbox .leaving { position: absolute; right: 5px; bottom: 0; pointer-events: none; } .stop.growing { white-space: nowrap; overflow: hidden; }
-  .lbox { position: relative; display: flex; align-items: flex-end; gap: 6px; min-height: 48px; padding: 0 5px 0 16px; border-radius: 16px; background: var(--surface); transition: background var(--dur-quick) var(--ease-glide); } .lbox:focus-within { background: rgba(244, 234, 217, .15); }
+  .lbox { position: relative; display: flex; align-items: flex-end; gap: 6px; min-height: 48px; padding: 0 5px 0 16px; border-radius: 16px; background: var(--surface); transition: background var(--dur-quick) var(--ease-glide); } .lbox:focus-within { background: rgba(244, 234, 217, .15); } .lbox:has(:is(input, textarea):focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
   .lbox textarea { flex: 1; min-width: 0; box-sizing: content-box; height: 20px; margin: 0; padding: 14px 0; border: 0; outline: 0; background: none; resize: none; overflow: hidden; scrollbar-width: none; font: 500 15px/20px var(--font); } .lbox textarea::placeholder { color: var(--ink-2); opacity: 1; } .lbox textarea:placeholder-shown { white-space: nowrap; }
   .send .cd { position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); opacity: 0; pointer-events: none; transition: opacity var(--dur-quick) var(--ease-glide); } .send .cd rect { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; } .send .cd .rest { stroke: rgba(244, 234, 217, .16); }
   .send.counting .cd { opacity: 1; } .send.counting .cd .run-out { animation: run-out var(--due, 1200ms) linear both; } @keyframes run-out { from { stroke-dasharray: 0 100; } to { stroke-dasharray: 100 100; } } .lampline .lnote + [data-lamp=hold] { margin-left: auto; } /* spoken words are about to be sent: the lamp's ring, on the button that will press itself */
@@ -357,7 +357,8 @@
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 </style>
 
-<canvas id="c" aria-label="The sample house in 3D: two floors, lit from inside"></canvas>
+<main>
+<canvas id="c" role="img" aria-label="The sample house in 3D: two floors, lit from inside"></canvas>
 <img class="poster" id="poster" alt="The sample house at night: two floors, lit from inside">
 <script>/* coming from the landing page: its last frame, the house already where this page keeps it, stands here until our own house is drawn (landing/page.js, leave(); home.js takes it away). If a script fails, or home.js has not started in 9 s, it goes by itself */
 (function () { try { var k = 'houseos:handoff', h = sessionStorage.getItem(k); sessionStorage.removeItem(k); h = JSON.parse(h); if (!h || Date.now() - h.at > 1e4 || h.to !== location.search || h.w !== innerWidth || h.h !== innerHeight || !/^data:image\/jpeg;/.test(h.frame)) return; var i = new Image(); i.id = 'handoff'; i.alt = ''; i.decoding = 'sync'; i.style.cssText = 'position:fixed;left:0;top:0;height:100%;pointer-events:none;width:' + Number(h.cw) + 'px'; i.src = h.frame; document.getElementById('poster').after(i); var off = function () { i.remove(); }; window.__handed = setTimeout(off, 9000); addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') off(); }, true); } catch (e) {} })();</script>
@@ -380,7 +381,7 @@
     </div>
   </div>
   <div class="bottom" id="bottom">
-    <aside class="slot glass" id="slot" aria-label="What is new, and what fits" hidden>
+    <section class="slot glass" id="slot" aria-label="What is new, and what fits" hidden>
       <section data-kind="start" id="startcard" hidden>
         <header class="big"><b id="start-title">Your house</b><button class="x" id="start-x"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button><span id="start-sub"></span></header>
         <div class="body">
@@ -429,7 +430,7 @@
         <div class="body" id="link-body"></div>
       </section>
       <section data-kind="plain" class="plain-card" id="plain" hidden></section>
-    </aside>
+    </section>
     <p class="said" id="said" hidden><span></span></p>
     <div class="chips" id="chips" role="group" aria-label="Rooms"></div>
     <div class="lampline" id="lampline" role="dialog" aria-label="Ask for a change" hidden>
@@ -441,7 +442,7 @@
       <div class="lrow"><span class="scope" id="linkscope"></span><div class="lrun" id="tries" hidden></div></div>
       <form class="lbox paste" id="paste" novalidate><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.4 11.6a3 3 0 0 0 4.3 0l2.6-2.6a3 3 0 0 0-4.3-4.3L10 5.7M11.6 8.4a3 3 0 0 0-4.3 0L4.7 11A3 3 0 0 0 9 15.3l1-1"/></svg><input id="url" type="text" inputmode="url" enterkeyhint="go" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="A link to a piece in a shop"><span class="offnote" id="offnote" hidden>Reading shop links is off here.</span><button class="send go-fit" aria-label="See if it fits"><span class="w">Type a size</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></form>
     </div>
-    <div class="dock glass" id="dock" role="toolbar">
+    <div class="dock glass" id="dock" role="toolbar" aria-label="House controls">
       <i class="pool" aria-hidden="true"></i>
       <div class="well nav">
         <div class="stack" id="stack" role="group" aria-label="Floors"></div>
@@ -465,6 +466,7 @@
   </div>
 </div>
 <div id="tags"></div> <!-- after the interface, so the name is the first stop of the Tab key; it lies under it -->
+</main>
 <input type="file" id="file" accept=".json,application/json" hidden>
 
 <script src="core.js"></script>

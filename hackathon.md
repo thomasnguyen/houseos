@@ -42,7 +42,8 @@ Short on time? Read three files: `convex/rooms.ts` (no save gets past the fit ch
 | Door orientation rule | 3,000 synthetic boxes and openings agree with a separate 90-degree orientation calculation (`test/core.test.js`); this is not a delivery test |
 | A view-only link can't change anything | 13 of 13 functions refuse it, and so did the live site, five times out of five (`test/access.test.mjs`) |
 | Paid service limits | 14 limits checked with stand-ins; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
-| Automated accessibility | axe found no WCAG 2.1 A or AA violations in 28 screen states; manual review remains (`tools/check-accessibility.mjs`) |
+| Automated accessibility | axe found no WCAG 2.2 A or AA violation in 54 screen states, down to 320 px wide; manual review remains (`tools/check-accessibility.mjs`) |
+| Keyboard alone | Link pasted, answer read, sofa kept and undone, with a visible focus and a name at every stop (`tools/check-keyboard.mjs`) |
 
 ## One sofa, four partners
 
@@ -114,3 +115,7 @@ A script says "Make the walls green" to the live site and checks the words, the 
 ### 2026-12-25 - f5e0ba3: it fits the room, but can you get it in?
 
 HouseOS follows known doors from outside, or from the stairs, to the room and marks a door that is too narrow. A measured stairway or hallway opening can be checked separately in cm or inches. Both are straight, one-piece checks; stair slopes, landings, corners and legs that come off are not checked (`web/core.js`, `web/link.js`, `tools/play-share.mjs`).
+
+### 2026-12-25 - usable without a mouse
+
+Page regions for screen readers, a focus ring that was missing on two boxes, WCAG 2.2 rules at three widths, and the whole sofa journey played with a keyboard alone (`tools/check-keyboard.mjs`).

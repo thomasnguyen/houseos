@@ -1,4 +1,4 @@
-// Automated accessibility checks for selected local screens. An axe pass is not a WCAG audit:
+// Automated accessibility checks (axe: WCAG 2.0 to 2.2, A and AA, and its best practices) for selected local screens. An axe pass is not a WCAG audit:
 // contrast on animated or translucent backgrounds and screen-reader behaviour need human review.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -44,10 +44,13 @@ try {
     { name: 'share edit finishing', path: '/?showroom', open: '#share', editReplace: true, editFinish: true },
     { name: 'measured room doors', path: '/?showroom', measure: true },
   ];
-  for (const motion of ['reduce', 'no-preference']) {
-    for (const [size, width, height] of [['desktop', 1440, 900], ['phone viewport', 390, 844]]) {
-      for (const screen of screens) {
-        if (only && !screen.name.toLowerCase().includes(only)) continue;
+  // The narrowest window WCAG asks a page to work in without scrolling sideways (1.4.10), 320 CSS pixels, is checked too
+  const sizes = [['desktop', 1440, 900], ['phone viewport', 390, 844], ['320 px', 320, 640]];
+  const jobs = ['reduce', 'no-preference'].flatMap((motion) => sizes.flatMap((size) => screens
+    .filter((screen) => !only || screen.name.toLowerCase().includes(only)).map((screen) => [motion, size, screen])));
+  const total = jobs.length;
+  let passed = 0;
+  const check = async ([motion, [size, width, height], screen]) => {
         const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
         try {
           // No shop, AI, speech, analytics or cloud Convex is contacted in this check.
@@ -102,17 +105,19 @@ try {
           }
           await page.addScriptTag({ path: axe });
           const result = await page.evaluate(() => window.axe.run(document, {
-            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
           }));
           const missing = await page.evaluate(() => [...document.querySelectorAll('[aria-controls]')].flatMap((element) =>
             element.getAttribute('aria-controls').trim().split(/\s+/).filter((id) => !document.getElementById(id))
               .map((id) => `${element.id || element.tagName}: ${id}`)));
+          const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          if (sideways > 0) { console.log(`  ${screen.name}, ${size}: ${sideways}px wider than the window`); failed = true; }
           const label = `${screen.name}, ${size}, ${motion}`;
           console.log(`${label}: ${result.violations.length} violations, ${missing.length} missing aria-controls targets; manual review: ${result.incomplete.map((v) => v.id).join(', ') || 'none flagged'}`);
           for (const violation of result.violations) console.log(`  ${violation.id} (${violation.impact}): ${violation.nodes.map((n) => n.target.join(' ')).join(', ')}`);
           for (const violation of result.violations) for (const node of violation.nodes) for (const check of node.any) if (check.data) console.log(`    ${JSON.stringify(check.data)}`);
           for (const id of missing) console.log(`  Missing target: ${id}`);
-          if (result.violations.length || missing.length) failed = true;
+          if (result.violations.length || missing.length) failed = true; else passed++;
           if (screen.open) {
             await page.keyboard.press('Escape');
             const returned = await page.evaluate((selector) => document.activeElement === document.querySelector(selector), screen.open);
@@ -123,9 +128,9 @@ try {
         } finally {
           await context.close();
         }
-      }
-    }
-  }
+  };
+  await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await check(jobs.shift()); }));
+  console.log(`${passed} of ${total} screen states: no violation of the WCAG 2.2 A and AA rules, or of axe's best practices`);
 } finally {
   if (browser) await browser.close();
   server.kill('SIGTERM');
