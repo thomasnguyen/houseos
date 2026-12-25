@@ -147,3 +147,7 @@ Xcode 27.3 and XcodeGen built the separate iPhone app for a generic iOS device w
 ## iPhone simulator tests, 24 December 2026
 
 In a newly created iPhone 17 Pro simulator with iOS 26.5, Xcode 27.3 ran the app against a local web server. Eleven unit checks passed, including exporting a made-up three-room scan and handing it to the web app. Three UI checks passed, including opening the app and its no-LiDAR alert. One additional test that needs real scan files was skipped. The simulator was deleted after the run. These checks do not test a physical iPhone, LiDAR, the production deployment, or a real scan.
+
+## Local WebKit browser check, 24 December 2026
+
+`npm run test:webkit` passed with headless Playwright WebKit 27.2 on this Mac at 1440 × 900 and 390 × 844. At each size it moved an armchair with the mouse, pasted a made-up shop link, kept the resulting piece and replaced a view-only link. It checked the old link no longer opened the house and the new link was view-only. The server and shop were local stand-ins, and outside requests were blocked. No voice or touch input was tested; the phone viewport was desktop automation, not a real iPhone or Safari. To repeat, install the matching Playwright browser with `node node_modules/playwright-core/cli.js install webkit`, then run the command above.

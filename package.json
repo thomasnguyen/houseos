@@ -9,6 +9,7 @@
     "models": "node tools/make-models.mjs",
     "test:convex": "tsc -p convex/tsconfig.json && node tools/play-convex.mjs",
     "test:accessibility": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/check-accessibility.mjs",
+    "test:webkit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/check-webkit.mjs",
     "convex": "CONVEX_AGENT_MODE=anonymous convex dev",
     "vendor": "node tools/vendor.mjs"
   },
