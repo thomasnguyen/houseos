@@ -13,7 +13,7 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T00:54:46Z
+- **Last updated:** 2026-12-25T01:04:37Z
 
 ## How it works
 
@@ -40,8 +40,8 @@
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
 - **No accounts.** Whoever has the edit link can change the house, and a link can't be taken back.
-- **The iPhone scanner has never run on a phone,** only in a simulator. A real home that Apple scanned with RoomPlan opens correctly. The scan in the landing page's film is an illustration, and the catalog's products and prices are made up (`docs/FAKED.md`).
-- **Not tried on a real phone.**
+- **The iPhone scanner, a separate app, has never run on a phone,** only in a simulator. A real home that Apple scanned with RoomPlan opens correctly. The scan in the landing page's film is an illustration, and the catalog's products and prices are made up (`docs/FAKED.md`).
+- **One real phone so far.** On 2026-12-24 the builder used the live site on an iPhone 16 Pro, asked by voice for green walls and got them, and reported that the rest worked too. The steps were not written down one by one, and no Android phone has been tried (`docs/live-runs.md`).
 
 ## Log
 
