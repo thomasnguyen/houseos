@@ -44,7 +44,7 @@ export function createLink({ cue = () => {}, live, dock, at, draw, view, hands, 
     if (g.status === 'reading') return; clearTimeout(j.late); if (g.status === 'ready') { j.got = j.sent; j.sent = j.fixing = false; return judge(j); } if (g.status === 'needs_size') { if (j.sent) return; j.note = String(g.message || '').slice(0, 160); cue('ready'); return state(j, g.product?.loose ? 'sides' : 'size'); }
     fail(j, 'That page couldn’t be read.', fresh(g.message) || 'Some shops don’t let their pages be read.', true);
   }
-  // no page to read, or none we could: the size is typed, and core.js answers here. Such a piece has no record on the server; it is saved like one of your own, without a price
+  // no page to read, or none we could: the size is typed, and core.js answers here. Such a piece has no shop record on the server; its dimensions are saved without a price
   function typeIt(from) {
     const w = at(), k = w.piece && C.movable(w.piece) ? w.piece.type : 'sofa'; if (busy()) return tell('Wait until the room is finished, then try again.', { ms: 4000 });
     tell(null); close(true); clear(); shut(false, true); const j = job = { url: from?.url || null, typed: true, asks: true, want: from ? from.want : w.piece && C.movable(w.piece) ? w.piece.id : null, p: { type: k }, from: w.room?.id || null }; state(j, 'size'); $('.dims input', body)?.focus({ preventScroll: true });

@@ -25,7 +25,7 @@ export function roll(el, text) {
 // draw() is home.js drawing everything again, quiet() its one line over the chips, lamp() what the lamp has to say to the slot and the bar (lamp.js)
 export function createDock({ start, view, draw, quiet, lamp, link, worth, money, esc, count, area, listed, tally }) {
   const el = Object.fromEntries(['mark', 'on', 'bar', 'bubble', 'bottom', 'slot', 'said', 'chips', 'dock', 'stack', 'path', 'menu', 'floors', 'tally'].map((k) => [k, $('#' + k)])), cards = [...el.slot.children];
-  const fresh = (r) => r.items.filter((i) => i.sku), sum = (rs) => rs.reduce((s, r) => s + C.spend(r), 0), m2 = (rs) => rs.reduce((s, r) => s + area(r), 0).toFixed(0);
+  const fresh = (r) => r.items.filter((i) => i.sku || worth.typed(i)), sum = (rs) => rs.reduce((s, r) => s + C.spend(r), 0), m2 = (rs) => rs.reduce((s, r) => s + area(r), 0).toFixed(0);
   document.title = C.NAME; el.dock.setAttribute('aria-label', C.NAME + ' dock'); el.mark.setAttribute('aria-label', C.NAME + ': the whole house'); $('b', el.mark).innerHTML = esc(C.NAME).replace(/OS$/, '<i>OS</i>');
 
   // ---------- where you are: the floor stack and the path ----------
@@ -114,11 +114,11 @@ export function createDock({ start, view, draw, quiet, lamp, link, worth, money,
     const a = leaving = el.slot.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: from(8) }], { duration: 160, easing: GLIDE, fill: 'forwards' }); a.onfinish = () => { if (leaving !== a) return; leaving = null; gone(); a.cancel(); };
   }
   // two of the same thing are one line. data-piece holds every one of them: each click goes to the next (home.js)
-  const alike = (l, by) => { const m = new Map(); for (const i of l) { const g = m.get(i[by]); if (g) g.ids.push(i.id); else m.set(i[by], { ...i, ids: [i.id] }); } return [...m.values()]; }, ids = (i) => `data-piece="${esc(i.ids.map(encodeURIComponent).join(' '))}"`;
+  const alike = (l, by) => { const m = new Map(); for (const i of l) { const key = i[by] ?? i.id, g = m.get(key); if (g) g.ids.push(i.id); else m.set(key, { ...i, ids: [i.id] }); } return [...m.values()]; }, ids = (i) => `data-piece="${esc(i.ids.map(encodeURIComponent).join(' '))}"`;
   function news(w) {
     const { house, room, rooms, k } = w, all = rooms.flatMap(fresh), size = (i) => `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m`, sel = w.piece?.id, cur = (i) => (i.ids.includes(sel) ? 'aria-current="true"' : ''); let html;
     if (room) { // what you have, then what is new, each with its price. The sum is in the dock, once
-      const mine = fresh(room), here = listed(room).filter((i) => !i.sku), added = here.filter((i) => i.added).length, rest = all.length - mine.length, some = room.items.some(C.movable), takes = C.furnishable(room);
+      const mine = fresh(room), here = listed(room).filter((i) => !i.sku && !worth.typed(i)), added = here.filter((i) => i.added).length, rest = all.length - mine.length, some = room.items.some(C.movable), takes = C.furnishable(room);
       words($('#new-title'), `In the ${room.name.toLowerCase()}`); words($('#new-count'), tally(room));
       html = `<div class="inroom">${here.length ? `<div class="sub"><b>${w.look ? 'Already here' : 'Yours'}</b><span>${[here.length > added ? count(here.length - added, 'piece') : '', added ? `${added} added` : ''].filter(Boolean).join(' · ')}</span></div><div class="yours">${alike(here, 'name').map((i) => `<button ${ids(i)} ${cur(i)} title="${esc(i.name)}, ${size(i)}${i.ids.length > 1 ? '. Each click goes to the next one' : ''}">${esc(i.name)}${i.ids.length > 1 ? `<small>× ${i.ids.length}</small>` : ''}</button>`).join('')}</div>` : ''}`
         + (mine.length ? `<div class="sub"><b>New</b><span>${count(mine.length, 'piece')}</span></div><ul class="pieces">${alike(mine, 'sku').map((i) => `<li><button ${ids(i)} ${cur(i)}${i.ids.length > 1 ? ' title="Each click goes to the next one"' : ''}><span class="thumb">${worth.pic(i)}${i.ids.length > 1 ? `<i>${i.ids.length}</i>` : ''}</span><span class="n"><b>${esc(i.name)}</b><small>${i.ids.length > 1 ? `${i.ids.length} × ${worth(i)}` : `${size(i)} · ${worth(i)}`}</small></span></button></li>`).join('')}</ul><p class="fine">${worth.fine(mine)}</p>`

@@ -25,7 +25,7 @@ export function createArranger({ view, house, catalog, look, draw, dock, set, mo
   function sub() {
     const i = item(), el = $('#line'), say = $('#bubble'); if (!i) return; const was = el.textContent; el.className = note ? note.cls : ''; say.className = 'bubble ' + (note ? note.cls : '');
     const text = note ? note.text : C.movable(i) ? '' : i.added ? 'We added this light. It stays where it is.' : 'Part of the house. It stays where it is.'; say.textContent = text; // the phone's bar has no words of its own: these show by it
-    if (text) el.textContent = text; else el.innerHTML = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m · ${i.sku ? `<span class="new">${esc(worth(i))}</span>` : /^typed-/.test(i.id) ? 'size you typed' : locked() ? 'already here' : 'yours'}${C.group(room(), i.id).fittings.some((f) => f.kind !== 'laptop') ? ' · carries its lamp' : ''}`;
+    if (text) el.textContent = text; else el.innerHTML = `${i.w.toFixed(2)} × ${i.d.toFixed(2)} m · ${i.sku ? `<span class="new">${esc(worth(i))}</span>` : /^typed-/.test(i.id) ? esc(worth(i)) : locked() ? 'already here' : 'yours'}${C.group(room(), i.id).fittings.some((f) => f.kind !== 'laptop') ? ' · carries its lamp' : ''}`;
     if (el.textContent !== was) { el.title = text; if (!still) for (const e of [el, say]) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }); dock.fit(); }
   }
   const lockedNote = (i) => { cue('no'); say(`The ${C.inWords(i.name)} is locked. Unlock it to move it.`, 'soft'); };
