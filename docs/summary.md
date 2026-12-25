@@ -1,8 +1,8 @@
 # Submission title and summaries
 
-**Title:** HouseOS — Know if furniture fits before you buy it
+**Title:** HouseOS — Will it fit? Ask your home before you buy
 
-Each summary is under 280 characters, including spaces. Suggested: the fifth, which includes collaboration and checked AI. The voice option reflects the builder’s reported real-microphone test on 24 December 2026 (`docs/live-runs.md`).
+Each summary is under 280 characters, including spaces. Suggested: the fifth, which starts from the moment the app is for. The voice option reflects the builder’s reported real-microphone test on 24 December 2026 (`docs/live-runs.md`).
 
 **1. The buying decision**
 
@@ -28,8 +28,8 @@ Each summary is under 280 characters, including spaces. Suggested: the fifth, wh
 
 (225 characters)
 
-**5. Recommended: shared home and checked AI**
+**5. Recommended: the sofa that blocks the door**
 
-> Paste a furniture link into your shared 3D home. HouseOS checks fit, explains obstacles and asks for missing sizes. Rearrange furniture together in real time or speak a redesign; the same geometry checks every AI-proposed change.
+> The sofa arrives, and now the door won't open. Paste its link before you buy: HouseOS reads the real size, stands it in a 3D copy of your home and says yes, or no and why. Move things around together, live, or just say what you want. AI ideas have to fit too.
 
-(229 characters)
+(259 characters)

@@ -2,7 +2,7 @@
 
 - **Project:** HouseOS
 - **Event:** Build Break
-- **What it does:** Shopping photos cannot tell you whether a sofa will block your doorway. Paste a shop link and HouseOS reads the real size, stands the piece in your 3D room, and says yes, or no and why. Share the house and everyone sees each move live. Ask for a redesign by typing or speaking, and only changes that fit are saved.
+- **What it does:** The sofa arrives, and now the door won't open. Shop photos never told you, and a tape measure can't show the person you live with. So paste the link before you buy. HouseOS reads the real size from the shop's page, stands the piece in a 3D copy of your home, and says yes, or no and why: "The coffee table is in the way." Everyone you share the house with sees each move as it happens. Or say "make it cosier for movie nights" and watch the room change, because even the AI may only suggest what fits.
 - **Live app:** https://determined-okapi-225.convex.site/?showroom
 - **Repo:** https://github.com/thomasnguyen/houseos
 - **Frontend:** Convex static hosting (`@convex-dev/static-hosting`), same address as the live app
@@ -13,7 +13,7 @@
 - **Auth:** none; a house opens with a random edit link or a view-only link
 - **AI models:** assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming), gpt-oss-120b with llama-4-scout as backup (Cloudflare Workers AI)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T06:32:50Z
+- **Last updated:** 2026-12-25T07:02:17Z
 
 ## Partner evidence
 
@@ -23,6 +23,8 @@
 - **Sentry, errors without the person in them:** each report is rebuilt from a short list of allowed fields, and house links, requests, shop links, ids and email addresses are cut out before it leaves. Testing it live caught the library asking for the visitor's IP address even with `sendDefaultPii` off; that is fixed, and a live report was then accepted with no IP field (`web/errors.js`, `tools/check-live-sentry.mjs`)
 
 ## Log
+
+We put the old code back behind 12 of the fixes and checks below, and each one's own test failed, as it should.
 
 ### 2026-12-22 - 07b9167 to 48fcb72
 
@@ -54,7 +56,7 @@ Moved the backend to Convex: houses saved room by room, who else is here, shop l
 
 ### 2026-12-24 - 571b0ae to 87c90df
 
-Ran 20 real shop links chosen before the app had read any. Of the eight held out, 5 were right, 2 asked for the size and 1 was wrong. Fixed from it: adverts read as the product, and answers that changed between readings. Plain code replaced the model that picked the lines, and eight repeat readings then all came out right (`convex/utils/find.ts`, `docs/links.md`).
+Ran 20 real shop links chosen before the app had read any. Of the eight held out, 5 were right, 2 asked for the size and 1 was wrong. Fixed from it: adverts read as the product, and answers that changed between readings (`test/page.test.mjs`). Plain code replaced the model that picked the lines, and eight repeat readings then all came out right (`convex/utils/find.ts`, `docs/links.md`).
 
 ### 2026-12-24 - efe5d68
 
@@ -66,11 +68,11 @@ Speech sends itself when the sentence ends, with a moment to stop it. Up to five
 
 ### 2026-12-24 - ba4141b to c093ef9
 
-Reviewed the whole backend and wrote down every shape a browser may send in one file (`convex/utils/shapes.ts`). Three faults found on the way are fixed: oversized houses, failed links filling a house, and slow clearing of large crowds.
+Reviewed the whole backend and wrote down every shape a browser may send in one file (`convex/utils/shapes.ts`). Three faults found on the way are fixed, each with a test: houses over 100 m wide (`test/shapes.test.mjs`), failed links filling a house, and large crowds cleared too slowly (`tools/play-convex.mjs`). A returning browser no longer mixes old scripts with new ones (`test/public.test.mjs`).
 
 ### 2026-12-24 - 699763c to df14b54
 
-Read eight new shop links picked in advance: sizes were right on all 6 pages we could check. One price was for a set of two chairs; set prices are now left out, tested on the page's text but not yet on a live reading (`convex/utils/main.ts`, `docs/fresh-links.md`).
+Read eight new shop links picked in advance: sizes were right on all 6 pages we could check. One price was for a set of two chairs; set prices are now left out, tested on the page's text but not yet on a live reading (`convex/utils/main.ts`, `test/page.test.mjs`, `docs/fresh-links.md`).
 
 ### 2026-12-24 - 1be9aef to a141e52
 
@@ -78,11 +80,11 @@ A view-only link beside the edit link. On the live site five forged edits with i
 
 ### 2026-12-24 - 7be23b8 to d53c45d
 
-A real eleven-room home scanned with Apple RoomPlan opens with its walls, doors and furniture in place. It exposed a hallway losing half its floor and wall cabinets standing on the ground; both are fixed (`test/apple-home.json`).
+A real eleven-room home scanned with Apple RoomPlan opens with its walls, doors and furniture in place. It exposed a hallway losing half its floor and wall cabinets standing on the ground; both are fixed, and its floor areas and cabinets are now pinned (`test/core.test.js`, `test/apple-home.json`).
 
 ### 2026-12-24 - 55583e5 to 311ece0
 
-Made Ask's slow answers faster: a slow call gets a second one beside it, and the first answer that passes the checks wins. On the same 12 live requests the slowest went from 49 to 29 seconds, with a median of 9 (`convex/utils/relay.ts`).
+Made Ask's slow answers faster: a slow call gets a second one beside it, and the first answer that passes the checks wins. On the same 12 live requests the slowest went from 49 to 29 seconds, with a median of 9. 14 cases of slow, failing and late calls guard it (`convex/utils/relay.ts`, `test/relay.test.mjs`).
 
 ### 2026-12-24 - 666ef51 to 2c50819
 
@@ -106,11 +108,11 @@ GitHub runs the core tests and the iPhone app's simulator tests. 10,000 generate
 
 ### 2026-12-25 - 00a0273 to 688a059
 
-The price reader would rather say nothing than guess: negative amounts, mixed currencies, ranges and sets are left blank, and a total says when a price is missing (`convex/utils/prices.ts`).
+The price reader would rather say nothing than guess: negative amounts, mixed currencies, ranges and sets are left blank, and a total says when a price is missing. With each blank-price rule taken out again, its test failed (`convex/utils/prices.ts`, `test/sizes.test.mjs`).
 
 ### 2026-12-25 - 74cd9b2 to 1bf1eae
 
-Spending limits in US dollars, typed or spoken, are enforced; foreign currencies are refused instead of being read as dollars. Edit links can be replaced too: on the live site the old link stopped working, the new one saved a change, and the viewer received it (`tools/check-live-edit-link.mjs`).
+Spending limits in US dollars, typed or spoken, are enforced; foreign currencies are refused instead of being read as dollars (`test/ask.test.js`). Edit links can be replaced too: on the live site the old link stopped working, the new one saved a change, and the viewer received it (`tools/check-live-edit-link.mjs`).
 
 ### 2026-12-25 - 0874e89 to 2130c84
 
