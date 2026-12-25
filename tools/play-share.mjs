@@ -153,6 +153,14 @@ for (const size of [DESK, PHONE]) run(`replace view-only link ${size.join('x')}`
   const oldAgain = await visit(size, old), newViewer = await visit(size, next), editAgain = await visit(size, edit); assert.match(await oldAgain.text('#told'), /No house was found/); await until('new viewer', async () => /^View only/.test(await newViewer.text('#share'))); assert(!/^View only/.test(await editAgain.text('#share')));
 }, { real: true })
 
+run('closing while replacing a view-only link', Object.assign(async (back, visit) => {
+  const a = await visit(DESK, '/?focus=room:Living%20room'); await a.press('#share'); await until('edit link', async () => /Link copied|Copy the link/.test(await a.text('#share-said'))); const edit = await a.page.inputValue('#sharelink');
+  await a.press('[data-link=look]'); await until('view link', async () => /look at this house/.test(await a.text('#share-said'))); const old = await a.page.inputValue('#sharelink');
+  await a.press('#replace-view-start'); await a.press('#replace-view-go'); await a.page.keyboard.press('Escape'); await a.press('#share'); assert.equal(await a.page.inputValue('#sharelink'), edit);
+  await wait(2000); assert.equal(await a.page.inputValue('#sharelink'), edit, 'a late replacement does not overwrite the reopened edit card'); assert.equal(await a.page.getAttribute('[data-link=edit]', 'aria-pressed'), 'true');
+  await a.press('[data-link=look]'); await until('the current link', async () => (await a.page.inputValue('#sharelink')) !== old && /look at this house/.test(await a.text('#share-said')));
+}, { back: async () => { const b = stand(), reset = b.fake.does['houses.resetViewLink']; b.fake.does['houses.resetViewLink'] = async (args) => { await wait(1500); return reset(args); }; return b; } }))
+
 run('a link that opens nothing', async (back, visit) => { const v = await visit(DESK, '/?house=' + 'x'.repeat(24)); assert.match(await v.text('#told'), /No house was found behind this link/); assert.equal(await v.text('#path [aria-current="page"] .t'), 'Sample house') }, { real: true })
 run('a link that was cut short', async (back, visit) => { for (const [size, q] of [[DESK, 'mzrHVLKjhw'], [PHONE, ''], [DESK, 'mzrHVLKjhwFAXGvckh%20lv-07']]) { const v = await visit(size, '/?house=' + q); assert.match(await v.text('#told'), /^This link is incomplete, so it opens no house/, q); assert.equal(await v.text('#path [aria-current="page"] .t'), 'Sample house'); await v.shot('cut-short') } const v = await visit(DESK, '/?showroom'); assert.equal(await v.text('#told'), '') }, { real: true })
 // from outside every room: each room that has such a piece is tried, the answer names the room, and a no is true of all of them
