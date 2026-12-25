@@ -118,6 +118,12 @@ After viewing the replay results, an agent opened four previously unchecked Wayf
 
 The two price differences are recorded as differences, not proof that the earlier results were wrong: timing, selected variant and the reader's cached page may differ. This check does not change the original test's scores or the unknown entries in its time-specific truth file.
 
+## Two more old captures through the local app, 25 December 2026 UTC
+
+After the parser replay was already visible, an agent viewed the [CB2 Club sleeper](https://www.cb2.com/club-78-grey-fabric-2-seat-sleeper-sofa/f15676) and [Crate & Barrel Lounge sectional](https://www.crateandbarrel.com/lounge-2-piece-sectional-sofa-with-chaise-lounge/s321221) in a public web reader. The displayed selected variants agree with the old parser outputs: CB2 78 × 35.5 × 30 inches and $2,099; Crate & Barrel 125 × 64 × 25 inches and $3,698. Prices and selected configurations can change, and the web reader can return cached versions. No person checked either page.
+
+With those old, selected Firecrawl responses supplied in memory by a local stand-in, `node tools/play-share.mjs --real --only 'saved responses end to end' --saved-responses /tmp/bb-night` passed at a phone viewport: the browser submitted each original URL to a local Convex, the parser returned the recorded dimensions and prices, and the card showed them. This was not a new Firecrawl call, an independent or blind test, a physical phone test, or a new holdout score. Private captures are not committed; the stand-in passes only the required fields, and its temporary local deployment is removed after the test. The original results remain unchanged.
+
 ## How the links were chosen
 Eight shops, named beforehand: IKEA, Wayfair, West Elm, Article, Amazon, Target, CB2, Crate & Barrel. From each, the first sofa in its own listing at the
 default sort. From the first four also the first dining table, the first bed and the second sofa. An ordinary headless Chrome that says what it is opened them.
