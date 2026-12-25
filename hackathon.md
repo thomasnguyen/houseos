@@ -13,7 +13,7 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T02:53:02Z
+- **Last updated:** 2026-12-25T02:56:46Z
 
 ## What we have demonstrated
 
@@ -49,7 +49,7 @@
 - **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
-**Tests:** `npm test` covers fit, page reading, access and AI failures. The separating-axis overlap check agreed with independent polygon clipping on 20,000 seeded pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December local Convex tests checked updates, stale saves, fit, both measured doors, access, limits and view-link revocation, with partner stand-ins (`tools/play-convex.mjs`). WebKit passed local mouse, fake-shop and two-door checks, and view-link replacement against local Convex at desktop and phone sizes; it also moved a chair on the public frontend with backend off. Neither was a device test (`tools/play-share.mjs`, `tools/check-live-webkit.mjs`). Axe found no automatic WCAG 2.1 A/AA violations in 28 states; keyboard Enter and Escape move and restore focus for Ask, link and Share. Contrast and ARIA need manual review (`docs/accessibility.md`).
+**Tests:** `npm test` covers fit, page reading, access and AI failures. The separating-axis overlap check agreed with independent polygon clipping on 20,000 seeded pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December local Convex tests checked updates, stale saves, fit, both measured doors, access, limits and view-link revocation, with partner stand-ins (`tools/play-convex.mjs`). WebKit passed local mouse, fake-shop and two-door checks, and view-link replacement against local Convex at desktop and phone sizes; it also moved a chair on the public frontend with backend off. Neither was a device test (`tools/play-share.mjs`, `tools/check-live-webkit.mjs`). Axe found no automatic WCAG 2.1 A/AA violations in 28 states; keyboard Enter and Escape move and restore focus for Ask, link and Share. Contrast and ARIA need manual review (`docs/accessibility.md`). A [GitHub-hosted run](https://github.com/thomasnguyen/houseos/actions/runs/51712659521) passed clean install, core tests and Convex typechecking without partner calls.
 
 ## Known limits
 
