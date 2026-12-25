@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/Sentry-1c2030?style=for-the-badge&labelColor=12141f&logo=sentry&logoColor=ffb456" alt="Sentry">
   <img src="https://img.shields.io/badge/TypeScript-7-1c2030?style=for-the-badge&labelColor=12141f&logo=typescript&logoColor=8fb0ff" alt="TypeScript 7">
   <img src="https://img.shields.io/badge/Node-22-1c2030?style=for-the-badge&labelColor=12141f&logo=nodedotjs&logoColor=ffb456" alt="Node 22">
+  <a href="https://github.com/thomasnguyen/houseos/actions/workflows/checks.yml"><img src="https://github.com/thomasnguyen/houseos/actions/workflows/checks.yml/badge.svg" alt="CI status"></a>
 </p>
 
 **Paste a sofa link. See if it fits your home, and through the door.**
@@ -24,7 +25,7 @@ Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://ww
 
 **[Open the app](https://determined-okapi-225.convex.site/?showroom)** · [Build log](hackathon.md) · [The test of real links](docs/links.md) · [What has run against the real partners](docs/live-runs.md) · [How it changed, in pictures](docs/progress.md) · [The earlier film, 59 seconds](docs/demo.mp4)
 
-![In the kids' room, Try a sofa opens, IKEA's KIVIK link is pasted and read: KIVIK sofa, 227 × 94.9 cm, 82.9 cm high, $1,299. Find a place for it stands the sofa in the room and marks the door red. The card says: Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door to the kids' room is 80 cm wide. The reading is the saved one of 23 December 2026; the fit and the door are checked as it plays.](docs/readme/door.avif)
+![The kids' room with the KIVIK sofa standing in it and the door marked red, 80 cm door. The card says: Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door to the kids' room is 80 cm wide. Then the loop shows how it got there: IKEA's KIVIK link is pasted and read, KIVIK sofa, 227 × 94.9 cm, 82.9 cm high, $1,299, and Find a place for it stands the sofa in the room. The reading is the saved one of 23 December 2026; the fit and the door are checked as it plays.](docs/readme/door.avif)
 
 *The reading of the IKEA page was made through Firecrawl on 23 December 2026 and is replayed here, as the app itself does when a page can't be read that day. The fit, the path and the door are worked out by the app's own rules as the loop plays. The 3D shape is our nearest model, stretched to that size.*
 
@@ -93,8 +94,8 @@ One button copies a link. Whoever opens it is in the same house, and a move in o
 
 <table>
 <tr>
-<td width="66%"><img src="docs/readme/together.avif" alt="From the whole house down into the living room on a shared link. Juniper, Indigo and Saffron, three other pages of the app driven by a script, pick up the armchair, the sofa and the plant and set them down twice each; each piece carries the name of whoever holds it, and the camera turns slowly."></td>
-<td width="34%"><img src="docs/readme/phone.avif" alt="The same shared house on a phone: Shared, 2 others here, and Juniper and Indigo, two script-driven pages, pick up the armchair and the sofa and set them down; the phone shows each move as it is saved. The bar at the bottom has Ask and Try a sofa."></td>
+<td width="66%"><img src="docs/readme/together.avif" alt="The living room on a shared link, Shared, 3 others here. Juniper, Indigo and Saffron, three other pages of the app driven by a script, hold the armchair, the sofa and the plant, then set them down twice each; each piece carries the name of whoever holds it, and the camera turns slowly."></td>
+<td width="34%"><img src="docs/readme/phone.avif" alt="The same shared house on a phone: Shared, 2 others here, and Juniper and Indigo, two script-driven pages, hold the armchair and the sofa and set them down; the phone shows each move as it is saved."></td>
 </tr>
 </table>
 
