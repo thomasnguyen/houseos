@@ -30,6 +30,6 @@ Each summary is under 280 characters, including spaces. Suggested: the fifth, wh
 
 **5. Recommended: the sofa that blocks the door**
 
-> The sofa arrives, and now the door won't open. Paste its link before you buy: HouseOS reads the real size, stands it in a 3D copy of your home and says yes, or no and why. Move things around together, live, or just say what you want. AI ideas have to fit too.
+> The sofa arrives, and it blocks the door. Paste its link before you buy: HouseOS reads the real size, stands it in a 3D copy of your home and says yes, or no and why. Move things around together, live, or just say what you want. AI ideas have to fit too.
 
-(259 characters)
+(255 characters)

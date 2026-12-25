@@ -2,7 +2,7 @@
 
 - **Project:** HouseOS
 - **Event:** Build Break
-- **What it does:** The sofa arrives, and now the door won't open. Shop photos never told you, and a tape measure can't show the person you live with. So paste the link before you buy. HouseOS reads the real size from the shop's page, stands the piece in a 3D copy of your home, and says yes, or no and why: "The coffee table is in the way." Everyone you share the house with sees each move as it happens. Or say "make it cosier for movie nights" and watch the room change, because even the AI may only suggest what fits.
+- **What it does:** The sofa arrives, and it blocks the door. Shop photos never told you, and a tape measure can't show the person you live with. So paste the link before you buy. HouseOS reads the real size from the shop's page, stands the piece in a 3D copy of your home, and says yes, or no and why: "The coffee table is in the way." Everyone you share the house with sees each move as it happens. Or say "make it cosier for movie nights" and watch the room change, because even the AI may only suggest what fits.
 - **Live app:** https://determined-okapi-225.convex.site/?showroom
 - **Repo:** https://github.com/thomasnguyen/houseos
 - **Frontend:** Convex static hosting (`@convex-dev/static-hosting`), same address as the live app
@@ -13,7 +13,7 @@
 - **Auth:** none; a house opens with a random edit link or a view-only link
 - **AI models:** assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming), gpt-oss-120b with llama-4-scout as backup (Cloudflare Workers AI)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T07:02:17Z
+- **Last updated:** 2026-12-25T07:10:37Z
 
 ## Partner evidence
 
