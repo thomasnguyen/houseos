@@ -28,7 +28,7 @@ Priority if time runs short: Convex, Firecrawl, Hedra, Sentry, AssemblyAI.
 - Plain JavaScript in `web/`, no framework. `tools/vendor.mjs` bundles the Convex browser client and Sentry into `web/vendor/live.js`
   (esbuild, which convex brings). TypeScript in `convex/`.
 - Files in `convex/` stay small and start with a comment on what they do.
-- Local only: a local/anonymous Convex deployment. No cloud project, no deploy, push, publish, purchase or commit.
+- Initial build constraint: local/anonymous Convex only; no cloud project, deployment, push, publication, purchase or commit. The owner later authorized further work; see `docs/live-runs.md` for the live release and tests.
 
 ## The contract between `convex/` and `web/`
 A house's link is `/?house=<slug>`. The slug is random (128 bits or more). Whoever has the link can edit; the page says so. No accounts.
