@@ -12,8 +12,8 @@
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions, crons, scheduled functions, realtime queries, registered components
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
-- **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T05:27:27Z
+- **First retained author date:** 2026-12-22T09:48:47Z, in Week 2; the event began on 14 December.
+- **Last updated:** 2026-12-25T05:35:26Z
 
 ## What we have demonstrated
 
@@ -49,7 +49,7 @@
 - **Firecrawl:** one scrape call per link, from a scheduled action. Plain code, not a model, picks the name, price and size out of the page's text (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links are read live the same way, once a day for the whole site, in 2 to 4 seconds on 2026-12-24 (`convex/utils/readings.ts`). Results of 16 links chosen beforehand are under Known limits.
 - **AssemblyAI:** a Convex action creates a short-lived token; the browser streams the microphone to the realtime API (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). On 25 December, generated speech was transcribed, sent to the live model and saved as green walls in a browser test; no Firecrawl call. It was not a physical-device test (`tools/check-live-voice.mjs`, `docs/live-runs.md`).
 - **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
-- **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
+- **Not a partner, the model behind Ask:** a slow call starts a second main call, then a backup; a validated backup waits briefly for the main model (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
 **Tests:** `npm test` includes 10,000 synthetic size and price cases; not a shop accuracy score. 20,000 synthetic overlap pairs matched polygon clipping, not real rooms (`test/geometry.test.cjs`). Local Convex checks saves, fit, access, limits and link replacement with stand-ins (`tools/play-convex.mjs`). Local browsers checked ceiling entry and sync. The live backend shared a saved ceiling and refused a taller shelf; no partner calls. A live house confirmed edit-link replacement. WebKit passed simulated desktop/phone checks; a live chair move used no backend. Neither was a device test (`docs/live-runs.md`). Axe found no automatic WCAG 2.1 A/AA violations in 28 states; contrast and ARIA need manual review (`docs/accessibility.md`). A [GitHub-hosted run](https://github.com/thomasnguyen/houseos/actions/runs/51728260913) passed core and iOS simulator checks without partner calls.
 
@@ -59,7 +59,7 @@
 - **Price safety.** Ambiguous sale or set prices are withheld; totals flag unconfirmed or non-USD prices. An Article chair sold in pairs at a per-chair price; its excerpt now triggers a warning. Stand-in checks passed, not a live Firecrawl retest. Typed items have no price (`docs/fresh-links.md`).
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** The nearest 3D model is stretched to size. The app doesn't know the front door or stairs. A typed room has no windows or furniture; a scan's ceiling isn't checked unless someone enters its measured height.
-- **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
+- **Ask can be slow or weak.** Earlier, 11 live requests took 4–58 seconds; two were weak, per an agent (`docs/live-runs.md`).
 - **No accounts.** Anyone with an edit link can change the house. Editors can replace links; during edit-link replacement, old holders can get the new link until it is finished. People may keep what they saw.
 - **The separate iPhone scanner** builds unsigned for iOS devices, but has only run in a simulator. Hosted iOS checks passed after an earlier no-LiDAR alert failure; cause unknown. Real-scan test skipped. An Apple-scanned home opens correctly. The landing film is an illustration; built-in catalog products and prices are made up. Shop links use page data or your input (`docs/FAKED.md`).
 
