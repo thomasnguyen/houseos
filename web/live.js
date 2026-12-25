@@ -13,7 +13,7 @@ const visitor = guarded(() => localStorage.getItem('house-visitor')) || (() => {
 // draw(): the page again. now(): { house, view } in view. took(slug): the house in view has become the shared one. tell(words, more): the page's one notice.
 // started(status, lib): the server answered for the first time. hush(words...): never let these reach an error report
 export function createLive({ draw, now, took, tell, started = () => {}, hush = () => {} }) {
-  let lib = null, client = null, status = null, joining = null, making = null, slug = '', house = null, view = () => null, rooms = new Map(), others = [], me = '', products = new Map(), stops = [], away = false, told = '', look = false, viewSlug = { of: '', at: '' };
+  let lib = null, client = null, status = null, joining = null, making = null, slug = '', house = null, view = () => null, rooms = new Map(), others = [], me = '', products = new Map(), stops = [], away = false, told = '', look = false, revoked = false;
   const fn = (name) => name.split('.').reduce((a, k) => a[k], lib.anyApi), call = (kind, name, args) => client[kind](fn(name), args), watch = (name, args, cb, no) => { const stop = client.onUpdate(fn(name), args, cb, (e) => { console.warn(name, e.message); no?.(e); }); let on = true; return () => { if (on) { on = false; stop(); } }; }; // stopped once: the client throws at a second time
 
   // ---------- the way there ----------
@@ -42,7 +42,7 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   function attach(at, versions, h, stop, only = false) { // only: this link is only for looking. The server refuses everything else by itself; the page just doesn't offer it
     leave(); slug = at; look = only; hush(at); house = h; view = () => now(at)?.view || null; rooms = new Map(C.roomsOf(h).map((r) => [r.id, { r, v: versions?.[r.id] ?? 0, base: holds(r), latest: null, on: false, more: false, refused: null, wait: -1 }])); stops.push(stop); follow();
   }
-  function leave() { stops.splice(0).forEach((f) => f()); clearInterval(beating); others = []; me = ''; products = new Map(); slug = ''; look = false; }
+  function leave() { stops.splice(0).forEach((f) => f()); clearInterval(beating); others = []; me = ''; products = new Map(); slug = ''; look = false; revoked = false; }
   // The house in view gets a link of its own, if it has none. Whatever needs the server asks for this first.
   async function ensure() {
     const n = now(); if (slug && n.house === house) { if (look) throw Object.assign(new Error('look'), { said: 'This link is only for looking.' }); return slug; } if (making) return making;
@@ -54,11 +54,12 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   }
 
   const link = (at = slug) => `${location.origin}${location.pathname}?house=${at}`, locked = (h) => look && !!slug && h === house;
-  async function viewLink() { const s = await ensure(); if (viewSlug.of !== s) { const a = await later(call('mutation', 'houses.viewLink', { slug: s }), 15000); if (!a?.ok) throw Object.assign(new Error('refused'), { said: a?.message }); hush(a.viewSlug); viewSlug = { of: s, at: a.viewSlug }; } return link(viewSlug.at); } // the same house, only to look at
+  async function viewAddress(action) { const s = await ensure(), a = await later(call('mutation', action, { slug: s }), 15000); if (!a?.ok) throw Object.assign(new Error('refused'), { said: a?.message }); hush(a.viewSlug); return link(a.viewSlug); }
+  const viewLink = () => viewAddress('houses.viewLink'), resetViewLink = () => viewAddress('houses.resetViewLink');
 
   // ---------- each room: what is here, what the server has, and what to do about the difference ----------
   function heard(d) {
-    if (!d) return; let h; try { h = C.openHouse(d.house); } catch (e) { console.warn(e); return; }
+    if (!d) { if (look && !revoked) { revoked = true; tell('This view-only link no longer opens the house. What you already saw remains here, but new changes will not appear.', { ms: 0 }); } return; } let h; try { h = C.openHouse(d.house); } catch (e) { console.warn(e); return; }
     for (const r of C.roomsOf(h)) { const rm = rooms.get(r.id), v = d.versions?.[r.id]; if (!rm || !(v >= 0)) continue; if (rm.v < 0) rm.v = v; else if (v > rm.v) rm.latest = { v, state: holds(r) }; }
     poke();
   }
@@ -125,5 +126,5 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   }
   async function voice() { const s = await ensure(); return later(call('action', 'voice.token', { slug: s, visitor }), 12000); }
 
-  return { locate, get there() { return there; }, get api() { return api; }, start, open, ensure, poke, here, read, size, fit, ask, voice, get on() { return !!status; }, get status() { return status || {}; }, get slug() { return slug; }, get house() { return slug ? house : null; }, get off() { return away; }, people, product: (sku) => products.get(sku) || null, products: () => [...products.values()].filter(whole), link, viewLink, locked, get saved() { return [...rooms.values()].every((rm) => !dirty(rm)); } };
+  return { locate, get there() { return there; }, get api() { return api; }, start, open, ensure, poke, here, read, size, fit, ask, voice, get on() { return !!status; }, get status() { return status || {}; }, get slug() { return slug; }, get house() { return slug ? house : null; }, get off() { return away; }, people, product: (sku) => products.get(sku) || null, products: () => [...products.values()].filter(whole), link, viewLink, resetViewLink, locked, get saved() { return [...rooms.values()].every((rm) => !dirty(rm)); } };
 }

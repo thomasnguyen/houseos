@@ -80,5 +80,19 @@ export const viewLink = mutation({
   },
 });
 
+// Any holder of the edit link can replace the view-only link. Data already seen cannot be recalled.
+export const resetViewLink = mutation({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const { house, refusal } = await houseToEdit(ctx, slug);
+    if (!house) return refusal;
+    const busy = await takeFreeTurn(ctx, 'save', house._id);
+    if (busy) return busy;
+    const viewSlug = secret();
+    await ctx.db.patch(house._id, { viewSlug });
+    return { ok: true as const, viewSlug };
+  },
+});
+
 // clean.ts and core.js throw a plain Error with words for the person. A TypeError and the like is a crash, whose words are not for them.
 const ourWords = (e: unknown) => (e instanceof Error && e.constructor === Error ? e.message : null);

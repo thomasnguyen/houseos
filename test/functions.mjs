@@ -13,6 +13,7 @@ export const PUBLIC = {
   'products.list': { use: 'look', args: ({ slug }) => ({ slug }) },
 
   'houses.viewLink': { use: 'edit', args: ({ slug }) => ({ slug }) },
+  'houses.resetViewLink': { use: 'edit', args: ({ slug }) => ({ slug }) },
   'rooms.save': {
     use: 'edit',
     args: ({ room, version, ...h }) => ({

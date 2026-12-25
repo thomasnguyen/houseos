@@ -39,6 +39,7 @@ try {
     { name: 'Ask open', path: '/?showroom', open: '#orb' },
     { name: 'product link open', path: '/?focus=room:Living%20room', open: '#linkbtn' },
     { name: 'share open', path: '/?showroom', open: '#share' },
+    { name: 'share replacement confirmation', path: '/?showroom', open: '#share', replace: true },
   ];
   for (const motion of ['reduce', 'no-preference']) {
     for (const [size, width, height] of [['desktop', 1440, 900], ['phone viewport', 390, 844]]) {
@@ -54,7 +55,7 @@ try {
           const page = await context.newPage();
           if (screen.name !== 'landing') await fakeConvex({ status: { ask: true } }).give(page);
           // Test a successful clipboard write without changing the person's actual clipboard.
-          if (screen.name === 'share open') await page.addInitScript(() => {
+          if (screen.name.startsWith('share ')) await page.addInitScript(() => {
             Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async () => {}, writeText: async () => {} } });
           });
           await page.goto(base + screen.path, { waitUntil: 'domcontentloaded' });
@@ -72,6 +73,12 @@ try {
             }, screen.open);
             if (!inside || await button.getAttribute('aria-expanded') !== 'true') {
               throw new Error(`${screen.name}: keyboard opening did not put focus in the expanded panel`);
+            }
+            if (screen.replace) {
+              await page.locator('[data-link=look]').click();
+              await page.locator('#replace-view-start').waitFor({ state: 'visible', timeout: 15000 });
+              await page.locator('#replace-view-start').focus(); await page.keyboard.press('Enter');
+              if (await page.evaluate(() => document.activeElement?.id) !== 'replace-view-cancel') throw new Error('Replacement confirmation did not move focus to Cancel');
             }
           }
           await page.addScriptTag({ path: axe });

@@ -168,6 +168,14 @@ async function main() {
     const v = before.versions[roomId]; assert((await save(now.items, v, { wall: '#445566' })).ok); await until('the viewer to see the change', () => shown.versions[roomId] === v + 1 && JSON.stringify(shown).includes('#445566')); said.push(shown, await q(api.presence.list, { slug: viewSlug }));
     await assert.rejects(q(api.houses.get, { slug: viewSlug, more: 1 }), (e) => { said.push(e.message); return true; }); const all = JSON.stringify(said); for (const s of [slug, ann, ben, 'cat-secret-visitor-3']) assert(!all.includes(s), 'a viewer was told ' + s); say(`a view-only link: ${Object.values(PUBLIC).filter((p) => p.use === 'edit').length} functions refuse it, it sees changes live, and it is never told the link that can edit`); }
 
+  // A replacement invalidates the old view link, including an existing subscription, but leaves the edit link alone.
+  { const createdNew = await m(api.houses.create, { house: made, visitor: ann }); assert(createdNew.ok); const editor = createdNew.slug;
+    const old = (await m(api.houses.viewLink, { slug: editor })).viewSlug, observer = new ConvexClient(at.CONVEX_URL); clients.push(observer); let observed = undefined;
+    observer.onUpdate(api.houses.get, { slug: old }, (h) => { observed = h; }); await until('viewer subscription', () => observed?.canEdit === false);
+    await no(m(api.houses.resetViewLink, { slug: old }), 'look'); const fresh = await m(api.houses.resetViewLink, { slug: editor }); assert(fresh.ok); assert.notEqual(fresh.viewSlug, old);
+    await until('old subscription revoked', () => observed === null); assert.equal(await q(api.houses.get, { slug: old }), null); assert.equal((await q(api.houses.get, { slug: fresh.viewSlug })).canEdit, false); assert.equal((await q(api.houses.get, { slug: editor })).canEdit, true);
+    assert.equal((await m(api.houses.viewLink, { slug: editor })).viewSlug, fresh.viewSlug); const again = await m(api.houses.resetViewLink, { slug: editor }); assert(again.ok); assert.notEqual(again.viewSlug, fresh.viewSlug); assert.equal(await q(api.houses.get, { slug: fresh.viewSlug }), null); say('view-only link replacement revokes old subscriptions and leaves the edit link intact'); }
+
   // ---------- speaking ----------
   const voice = await client.action(api.voice.token, { slug, visitor: ann }); assert.equal(voice.token, 'short-lived-token'); assert.match(voice.url, /^wss:\/\/streaming\.assemblyai\.com\/v3\/ws\?/); const minted = heard.at(-1); assert.equal(minted.auth, KEYS.ASSEMBLYAI_API_KEY); assert(minted.body.expires_in_seconds <= 60); await no(client.action(api.voice.token, { slug: 'none', visitor: ann }), 'missing');
   tokenMode = 'hang'; const t = Date.now(), slow = no(client.action(api.voice.token, { slug, visitor: ann }), 'failed').then(() => { const s = (Date.now() - t) / 1000; assert(s > 9 && s < 14, `gave up after ${s} s`); });

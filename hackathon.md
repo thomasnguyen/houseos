@@ -13,7 +13,7 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T02:05:24Z
+- **Last updated:** 2026-12-25T02:12:48Z
 
 ## What we have demonstrated
 
@@ -31,13 +31,13 @@
 
 ## Partner evidence
 
-- **Convex:** the backend and the hosting. Each room is its own row with a version number; a save made to an older version is refused, so two people can't overwrite each other (`convex/rooms.ts`). Pages subscribe to the house, the people in it, the links and the answers. Slow work, a page to read or a question to the AI, is a mutation that schedules an action, and the result arrives through the subscription. Prices and sizes in a save are replaced by our own records. Two crons clear away people who left and old answers. The rate limiter gives each paid service three limits: per house, per hour and per day for the whole site (`convex/utils/limits.ts`). `test/access.test.mjs` lists every public function and fails when a new one isn't marked for editing or looking; nine refuse the view-only link.
+- **Convex:** the backend and the hosting. Each room is its own row with a version number; a save made to an older version is refused, so two people can't overwrite each other (`convex/rooms.ts`). Pages subscribe to the house, people, links and answers. Reading a page or asking AI schedules an action; the result arrives through a subscription. Prices and sizes in a save are replaced by our own records. Two crons clear away people who left and old answers. Paid services have per-house, hourly and daily limits (`convex/utils/limits.ts`). `test/access.test.mjs` lists every public function and fails when a new one isn't marked for editing or looking; ten refuse the view-only link.
 - **Firecrawl:** one scrape call per link, from a scheduled action. Plain code, not a model, picks the name, price and size out of the page's text (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links are read live the same way, once a day for the whole site, in 2 to 4 seconds on 2026-12-24 (`convex/utils/readings.ts`). Results of 16 links chosen beforehand are under Known limits.
 - **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API; the request sends itself when you stop talking (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). On 2026-12-24 the builder said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed (`docs/live-runs.md`).
 - **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
-**Tests:** `npm test` covers fit, page reading, access and AI failures. The production separating-axis overlap check agreed with independent polygon clipping on 20,000 seeded pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December `npm run test:convex` checked live updates, stale saves, fit, view-only access and limits on local Convex, with partner stand-ins (`tools/play-convex.mjs`). Axe found no automatic WCAG 2.1 A/AA violations in 20 states; keyboard Enter and Escape move and restore focus for Ask, link and Share. Contrast and ARIA need manual review (`docs/accessibility.md`).
+**Tests:** `npm test` covers fit, page reading, access and AI failures. The production separating-axis overlap check agreed with independent polygon clipping on 20,000 seeded pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December `npm run test:convex` checked live updates, stale saves, fit, view-only access and limits on local Convex, with partner stand-ins, including revocation of an existing view subscription (`tools/play-convex.mjs`). Axe found no automatic WCAG 2.1 A/AA violations in 24 states; keyboard Enter and Escape move and restore focus for Ask, link and Share. Contrast and ARIA need manual review (`docs/accessibility.md`).
 
 ## Known limits
 
@@ -45,7 +45,7 @@
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
-- **No accounts.** Whoever has the edit link can change the house, and a link can't be taken back.
+- **No accounts.** Anyone with the edit link can change the house; that link cannot be revoked. Any editor can replace the view-only link (local tests, not deployed); old viewers keep what they saw.
 - **The separate iPhone scanner** builds unsigned for iOS devices, but has only run in a simulator. Eleven unit and three UI checks passed, including scan handoff; the real-scan test was skipped. An Apple-scanned home opens correctly. The landing film is an illustration; built-in catalog products and prices are made up. Shop links use page data or your input (`docs/FAKED.md`).
 - **Phone evidence is reported.** The builder also reported a successful iPhone 16 Pro voice test. For the other test, we have no direct notes, phone model, browser, test date or shop link; Android is unconfirmed (`docs/live-runs.md`).
 

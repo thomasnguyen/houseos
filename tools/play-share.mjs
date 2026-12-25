@@ -142,6 +142,17 @@ for (const [size, other] of [[DESK, PHONE], [PHONE, DESK]]) run(`view-only link 
   await v.go(null); await v.press('#which'); await v.press('[data-start=shared]'); await until('the shared house', () => v.page.evaluate(() => document.body.classList.contains('look') && window.__house.resting())); await hidden('back in the shared house'); await v.go('Living room'); await same('as it was')
 }, { real: true })
 
+for (const size of [DESK, PHONE]) run(`replace view-only link ${size.join('x')}`, async (back, visit) => {
+  const a = await visit(size, '/?focus=room:Living%20room'); await a.press('#share'); await until('edit link', async () => /Link copied|Copy the link/.test(await a.text('#share-said'))); const edit = await a.page.inputValue('#sharelink');
+  await a.press('[data-link=look]'); await until('view link', async () => /look at this house/.test(await a.text('#share-said'))); const old = await a.page.inputValue('#sharelink');
+  const viewer = await visit(size, old), other = await visit(size, edit); await other.press('#share'); await other.press('[data-link=look]'); await until('second editor sees link', async () => (await other.page.inputValue('#sharelink')) === old);
+  await a.press('#replace-view-start'); assert.match(await a.text('#replace-view-confirm'), /already saw/); await a.press('#replace-view-cancel'); assert.equal(await a.page.inputValue('#sharelink'), old, 'cancel leaves the link alone');
+  await a.press('#replace-view-start'); await a.press('#replace-view-go'); await until('replacement', async () => /link replaced/.test(await a.text('#share-said'))); const next = await a.page.inputValue('#sharelink'); assert.notEqual(next, old);
+  await until('existing viewer is told', async () => /no longer opens the house/.test(await viewer.text('#told')));
+  await other.press('#copy'); await until('second editor gets the current link', async () => (await other.page.inputValue('#sharelink')) === next);
+  const oldAgain = await visit(size, old), newViewer = await visit(size, next), editAgain = await visit(size, edit); assert.match(await oldAgain.text('#told'), /No house was found/); await until('new viewer', async () => /^View only/.test(await newViewer.text('#share'))); assert(!/^View only/.test(await editAgain.text('#share')));
+}, { real: true })
+
 run('a link that opens nothing', async (back, visit) => { const v = await visit(DESK, '/?house=' + 'x'.repeat(24)); assert.match(await v.text('#told'), /No house was found behind this link/); assert.equal(await v.text('#path [aria-current="page"] .t'), 'Sample house') }, { real: true })
 run('a link that was cut short', async (back, visit) => { for (const [size, q] of [[DESK, 'mzrHVLKjhw'], [PHONE, ''], [DESK, 'mzrHVLKjhwFAXGvckh%20lv-07']]) { const v = await visit(size, '/?house=' + q); assert.match(await v.text('#told'), /^This link is incomplete, so it opens no house/, q); assert.equal(await v.text('#path [aria-current="page"] .t'), 'Sample house'); await v.shot('cut-short') } const v = await visit(DESK, '/?showroom'); assert.equal(await v.text('#told'), '') }, { real: true })
 // from outside every room: each room that has such a piece is tried, the answer names the room, and a no is true of all of them
