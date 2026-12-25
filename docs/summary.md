@@ -21,3 +21,9 @@ Each summary is under 280 characters, including spaces. Suggested: the first. Th
 > Will that sofa fit? Paste its link to see it at size in a shared 3D house and get a fit check. Rearrange the room together live, or ask for changes by typing or speaking. If the shop page has no clear size, HouseOS asks you.
 
 (224 characters)
+
+**4. Fit and checked AI**
+
+> Paste a furniture link or enter its size. HouseOS checks the piece against your 3D room, explains what blocks it, and lets people rearrange together live. Speak or type a request; AI suggestions must pass the same fit checks.
+
+(225 characters)
