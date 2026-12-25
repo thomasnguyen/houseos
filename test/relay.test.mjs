@@ -1,11 +1,11 @@
-// Which AI call is made when, and whose answer is used (convex/utils/relay.ts), with stand-ins 200 times as fast as the real thing. No network.
+// Which AI call is made when, and whose answer is used (convex/utils/relay.ts), with stand-ins 50 times as fast as the real thing. No network.
 // The last part plays whole questions through ask.js, so core.js still decides what passes.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { MOST_CALLS, PACE, relay } from '../convex/utils/relay.ts'
 
 const need = createRequire(import.meta.url), Ask = need('../ask.js'), C = need('../web/core.js'), { catalog, room } = need('./ask-cases.js')
-const FAST = 200, pace = Object.fromEntries(Object.entries(PACE).map(([k, ms]) => [k, ms / FAST])), wait = (s) => new Promise((ok) => setTimeout(ok, (s * 1000) / FAST)), json = JSON.stringify
+const FAST = 50, pace = Object.fromEntries(Object.entries(PACE).map(([k, ms]) => [k, ms / FAST])), wait = (s) => new Promise((ok) => setTimeout(ok, (s * 1000) / FAST)), json = JSON.stringify
 const trouble = (kind) => Object.assign(new Error(kind), { kind })
 
 // plan: { main: [...], backup: [...] }, what each call does in turn: [seconds, answer], [seconds, an error], or nothing at all (it never answers)
