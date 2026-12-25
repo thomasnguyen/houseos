@@ -18,7 +18,7 @@
 ## What we have demonstrated
 
 - **Collaboration:** a chair moved in one live window moved in the other. Saves are versioned; browser and Convex share the fit check (`web/core.js`, `convex/rooms.ts`, `docs/live-runs.md`).
-- **Phone test:** the builder reports that another person tried the live app on a phone: pasting a furniture link, moving an item and asking for green walls by voice all worked. We have no direct notes from that person (`docs/live-runs.md`).
+- **Phone tests:** the builder reports another person tried the live app on a phone: pasting a furniture link, moving an item and asking for green walls by voice all worked. We have no direct notes, phone model, browser, test date or shop link; Android is unconfirmed. The builder also reported a successful iPhone 16 Pro voice test (`docs/live-runs.md`).
 - **Real shop pages:** eight new links were selected before the test; an agent checked the shop pages separately before the app read them. Sizes were right on the six pages that could be checked. One of those had a wrong price, one page was gone and one answer could not be checked. The price fix has not been retested end to end (`docs/fresh-links.md`).
 
 ## Why HouseOS stands out
@@ -61,7 +61,6 @@
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
 - **No accounts.** Anyone with the edit link can change the house; that link cannot be revoked. Any editor can replace the view-only link; old viewers keep what they saw.
 - **The separate iPhone scanner** builds unsigned for iOS devices, but has only run in a simulator. Eleven unit and three UI checks passed, including scan handoff; the real-scan test was skipped. An Apple-scanned home opens correctly. The landing film is an illustration; built-in catalog products and prices are made up. Shop links use page data or your input (`docs/FAKED.md`).
-- **Phone evidence is reported.** The builder also reported a successful iPhone 16 Pro voice test. For the other test, we have no direct notes, phone model, browser, test date or shop link; Android is unconfirmed (`docs/live-runs.md`).
 
 ## Log
 
