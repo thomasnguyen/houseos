@@ -120,6 +120,7 @@ function forPage(p: Product) {
     type,
     price,
     currency,
+    ...(p.priceIssue ? { priceIssue: p.priceIssue } : {}),
     w,
     d,
     h,

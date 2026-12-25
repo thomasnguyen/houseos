@@ -24,6 +24,7 @@ export { ConvexClient, anyApi, init, captureException };`
 
 export const SHOP = { // what the made-up shop's pages say
   fits: { name: 'Three-seat sofa, dark green', type: 'sofa', price: 799, currency: 'USD', w: 2.28, d: .95, h: .83, color: '#4f7257', shop: 'shop.example' },
+  pairchair: { name: 'Dining chair sold in pairs', type: 'chair', price: 199, currency: 'USD', w: .54, d: .546, h: .756, color: '#2b2c2f', shop: 'shop.example', note: 'Chairs are sold and shipped in pairs. Price is shown per chair.' },
   huge: { name: 'Grand corner sofa, grey', type: 'sofa', price: 2499, currency: 'USD', w: 3.4, d: 1.6, h: .85, color: '#7f868c', shop: 'shop.example' },
   bare: { name: 'Sofa with no size <b>on</b> its page', type: 'sofa', price: null, currency: 'USD', w: null, d: null, h: null, color: '#b0603a', shop: 'shop.example' },
   loose: { name: 'Linen sofa, sand', type: 'sofa', price: 1150, currency: 'USD', w: null, d: null, h: null, color: '#c9b79a', shop: 'shop.example', loose: { text: '95 x 228 x 83 cm', n: [95, 228, 83], unit: 'cm' } }, // numbers, and not which is which

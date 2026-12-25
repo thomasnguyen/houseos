@@ -120,13 +120,18 @@ const SAYS_SET = new RegExp(
   String.raw`^(?:${CHOICE} ?:? ?(?:${SET})|(?:quantity|qty|set size|pack size) ?:? ?${SEVERAL}|(?:only )?sold (?:only )?(?:as|in) (?:${SET}s?)|(?:the )?price (?:shown )?(?:is )?(?:for|per) (?:${SET}|set))(?: (?:chairs|armchairs|stools|tables|nightstands|lamps|benches))?\.?$`,
   'i',
 );
+// A per-piece price is not the cost of buying one piece if the shop requires a multiple.
+const MUST_BUY_SET = new RegExp(
+  String.raw`^(?:(?:these |the )?(?:chairs|armchairs|stools|benches|tables|nightstands|lamps) (?:are )?)?(?:only )?sold(?: and shipped)? (?:only )?(?:as|in) (?:${SET}s?)(?:[.,;] (?:the )?price (?:shown )?is (?:shown )?per (?:chair|armchair|stool|bench|table|nightstand|lamp|piece|item))?\.?$`,
+  'i',
+);
 const JUST_A_SET = new RegExp(String.raw`^\(?(?:(?:for|per|\/) ?)?(?:${SET}|per set)\)?$`, 'i');
 const SAYS_ONE = new RegExp(String.raw`^${CHOICE} ?:? ?(?:individual|single|each|one|set of 1)\b`, 'i');
 const OTHER_PRODUCTS =
   /^\s*#*\s*(?:you (?:may|might)|similar|related|recommended|customers|frequently|recently|more from|more like|complete the|shop the|pairs? well|goes with|sponsored|compare)\b/i;
 const FAR = 200; // rows from the heading
 
-// Does the page say that `price` buys two or more? Then it isn't the price of this piece. Rows about other products don't count.
+// Does the page say the price buys a set, or a single piece cannot be bought? Rows about other products don't count.
 export function isForSet(names: string[], rest: string, price: number): boolean {
   if (names.some((name) => name.split('|').some((part) => NAMES_SET.test(part.trim())))) return true;
   const rows = rest.split('\n').filter((row) => row.trim());
@@ -136,7 +141,7 @@ export function isForSet(names: string[], rest: string, price: number): boolean 
     .filter((row) => !/^\s*[-*+]?\s*\[ \]/.test(row)) // a box that isn't ticked
     .map((row) => withoutPrice(plainRow(row), price));
   // An explicit set price or selected set conflicts with a single choice; do not present that price as one piece.
-  if (own.some((row) => SAYS_SET.test(row))) return true;
+  if (own.some((row) => SAYS_SET.test(row) || MUST_BUY_SET.test(row))) return true;
   if (own.some((row) => SAYS_ONE.test(row))) return false;
   return own.some((row) => JUST_A_SET.test(row));
 }

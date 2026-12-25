@@ -12,6 +12,7 @@ export type Found = Size & {
   type: Type | null;
   price: number | null;
   currency: string | null;
+  priceIssue?: 'set'; // the shown price does not establish the cost of buying one piece
   color: string;
   loose?: Loose; // three numbers the page gives without saying which is which
   clash?: ('w' | 'd' | 'h')[]; // sides about which the page says two different things
@@ -76,12 +77,14 @@ export function readAnswer(data: unknown, url: string, asked: Type | null): Foun
 
   const cost = main && priceLine(rest); // no main heading, no price: it could be a neighbour's
   const onPage = cost ? readPrice(cost, url, moneyOf(page, meta)) : NO_PRICE;
-  const price = onPage.price && isForSet([name, ...titles], rest, onPage.price) ? NO_PRICE : onPage;
+  const set = !!onPage.price && isForSet([name, ...titles], rest, onPage.price);
+  const price = set ? NO_PRICE : onPage;
   return {
     name,
     type,
     ...size,
     ...price,
+    ...(set ? { priceIssue: 'set' as const } : {}),
     color: colourFrom(name, '') || colourFrom(oneLine(model.colour, 60)),
     ...(loose ? { loose } : {}),
     ...(clash.length ? { clash } : {}),

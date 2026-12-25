@@ -47,6 +47,7 @@ const found = v.object({
   type: textOrNull,
   price: numberOrNull,
   currency: textOrNull,
+  priceIssue: v.optional(v.literal('set')),
   w: numberOrNull,
   d: numberOrNull,
   h: numberOrNull,

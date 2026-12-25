@@ -1,10 +1,17 @@
-// Short excerpts independently checked on the shops' pages on 24 December 2026.
-// All products appeared in earlier tests: this is a parser regression check on shortened
-// text, not a new hold-out, a Firecrawl request, or a live end-to-end accuracy test.
+// Short excerpts independently checked on shop pages on 24–25 December 2026.
+// This is a parser regression check on shortened text, not a hold-out, a Firecrawl
+// request, or a live end-to-end accuracy test. The first case was found after the earlier tests.
 import assert from 'node:assert/strict';
 import { readAnswer } from '../../convex/page.ts';
 
 const cases = [
+  {
+    // On the retailer page this is a per-chair price, but chairs must be purchased in pairs.
+    url: 'https://www.article.com/product/23450/morton-dining-chair-black',
+    title: 'Morton Dining Chair - Black | Article', kind: 'chair',
+    markdown: '# Morton Dining Chair - Black\n\n$199\n\nChairs are sold and shipped in pairs. Price is shown per chair.\n\nGeneral Dimensions\n\n29.75"H x 21.25"W x 21.5"D',
+    expected: { w: .54, d: .546, h: .756, price: null, currency: null, priceIssue: 'set' },
+  },
   {
     url: 'https://www.ikea.com/us/en/p/mannarp-3-seat-sofa-saxemara-gray-beige-s89604049/',
     title: 'MANNARP 3-seat sofa, Saxemara gray-beige - IKEA', kind: 'sofa',
@@ -31,4 +38,4 @@ for (const { url, title, kind, markdown, expected } of cases) {
   assert(result, title);
   for (const [key, value] of Object.entries(expected)) assert.equal(result[key], value, `${title}: ${key}`);
 }
-console.log('shop excerpts: three previously used products parsed as checked; no network or Firecrawl used');
+console.log('shop excerpts: previously used products and a mandatory-pair case checked; no network or Firecrawl used');

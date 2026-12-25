@@ -50,6 +50,7 @@ assert.deepEqual(at3('Size 95 x 228 x 83 cm'), [null, null, null, '', [95, 228, 
     ['$1,998', 'Quantity: Set of 2'], ['$1,998', '**Quantity:** Set of 2'], ['Quantity', 'Set of 2', '$1,998'], ['$1,998', '- Quantity: [Set of 2](https://shop.com/x)'],
     ['$1,998', 'Quantity: Set of Two'], ['$1,998', 'Quantity: 2'], ['$1,998', 'Set size: 4'], ['$1,998', 'Sold as a set of 2.'], ['$1,998', 'Sold in pairs'], ['$1,998', 'Price is for a set of 2 chairs'],
     ['$1,998', 'Quantity: Individual', 'Sold in pairs'], ['$1,998', 'Quantity: Individual', 'Price is for a set of 2 chairs'],
+    ['$199', 'Chairs are sold and shipped in pairs. Price is shown per chair.'], ['$199', 'Chairs are sold in pairs.'], ['$199', 'These stools are sold only in pairs.'], ['$199', 'Sold and shipped in pairs'],
     ['$1,998', '(set of 2)'], ['$1,998', 'Set of 2 $1,998'], ['$1,998', '$1,998 per set'], ['$1,998', '- [ ] Individual', '- [x] Set of 2'], ['$1,998', 'Quantity: 2-pack'],
   ];
   for (const rows of forSet) assert.equal(price(rows), null, rows.join(' / '));
@@ -59,7 +60,7 @@ assert.deepEqual(at3('Size 95 x 228 x 83 cm'), [null, null, null, '', [95, 228, 
 
   const forOne = [
     ['$1,998', 'Quantity: 1'], ['$1,998', 'Quantity: Individual', 'Set of 2'], ['$1,998', '- [x] Individual', '- [ ] Set of 2'], ['$1,998', 'Set of 2 $3,796'], ['$1,998', 'Quantity 1 2 3 4'],
-    ['$1,998', 'Set of 4 chairs sold separately'], ['$1,998', 'Goes with our set of 4 chairs'], ['$1,998', 'Chairs: set of 4, sold separately'], ['$1,998', 'Number of pieces: 2'], ['$1,998', 'Comes with a set of 2 pillows'],
+    ['$1,998', 'Set of 4 chairs sold separately'], ['$1,998', 'Goes with our set of 4 chairs'], ['$1,998', 'Chairs: set of 4, sold separately'], ['$1,998', 'Chairs can be purchased individually or in pairs.'], ['$1,998', 'Number of pieces: 2'], ['$1,998', 'Comes with a set of 2 pillows'],
     ['$1,998', '## You may also like', 'Set of 2', 'Quantity: Set of 2'], ['$1,998', 'Similar items', '[Side chair, set of 2](https://shop.com/y)', 'Set of 2'], ['$1,998', '[Side chair, set of 2](https://shop.com/y)'],
   ];
   for (const rows of forOne) assert.equal(price(rows), 1998, rows.join(' / '));
