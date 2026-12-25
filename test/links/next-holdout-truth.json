@@ -1,6 +1,6 @@
 {
   "about": "Agent observations from retailer pages on 25 December 2026 UTC, after link selection and before any app or Firecrawl reads for this test. No person checked these. Values can change; recheck before any live test. Search snippets are not used as truth.",
-  "checkedAt": "2026-12-25T04:16:10Z",
+  "checkedAt": "2026-12-25T04:34:10Z",
   "links": {
     "next-ikea-chair": {"truth":"read","nameMust":["poäng"],"width":0.67945,"depth":0.81915,"height":1.000125,"price":149,"currency":"USD","variant":"Birch veneer, Knisa light beige","source":"https://www.ikea.com/us/en/p/poaeng-armchair-birch-veneer-knisa-light-beige-s59305928/?openInStorePrice=true","note":"Retailer page via web reader; width 26.75 in, depth 32.25 in, height 39.375 in."},
     "next-article-table": {"truth":"read","nameMust":["torme"],"width":1.2192,"depth":0.6096,"height":0.381,"price":699,"currency":"USD","variant":"White oak","source":"https://www.article.com/product/23357/torme-48-storage-coffee-table-white-oak","note":"Retailer page via web reader; width 48 in, depth 24 in, height 15 in."},
@@ -9,6 +9,6 @@
     "next-cb2-chair": {"truth":"read","nameMust":["azalea"],"width":0.62865,"depth":0.5715,"height":0.7874,"price":449,"currency":"USD","variant":"Single, Wells Mink velvet","source":"https://www.cb2.com/azalea-mink-grey-velvet-dining-chair/f16693","note":"Retailer page via web reader; width 24.75 in, depth 22.5 in, height 31 in. A set-of-four option also exists."},
     "next-westelm-bed": {"truth":"unknown","source":"https://www.westelm.com/products/mid-century-upholstered-bed-h12182/","reason":"Web reader showed a price range but not full dimensions or one selected configuration; a fresh headless browser got HTTP 403."},
     "next-pottery-desk": {"truth":"unknown","source":"https://www.potterybarn.com/products/8896508/","reason":"Web reader showed a price range but not full dimensions or one selected configuration; a fresh headless browser got HTTP 403."},
-    "next-crate-dresser": {"truth":"unknown","source":"https://www.crateandbarrel.com/keane-weathered-natural-solid-wood-dresser-64-84/f1029749","reason":"Web reader showed a selected 64-inch option and price but did not expose the full dimensions; a fresh headless browser got HTTP 403."}
+    "next-crate-dresser": {"truth":"read","nameMust":["keane","dresser"],"width":1.6256,"depth":0.4953,"height":0.8636,"price":2099,"currency":"USD","variant":"Natural, 64-inch 6-drawer, SKU 307088","source":"https://www.crateandbarrel.com/keane-weathered-natural-solid-wood-dresser-64-84/f1029749","detailsSource":"https://www.crateandbarrel.com/keane-32-weathered-natural-solid-wood-charging-nightstand/s307077","note":"Checked 2026-12-25 04:34 UTC via the retailer's web pages. The selected 64-inch dresser and price appear on its page; a related-products listing on the nightstand page gives 64 × 19.5 × 34 inches and the same price and SKU. Variants and cached pages may change. A fresh headless browser to the original URL got HTTP 403."}
   }
 }
