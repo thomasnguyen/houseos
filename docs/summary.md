@@ -27,3 +27,9 @@ Each summary is under 280 characters, including spaces. Suggested: the first. Th
 > Paste a furniture link or enter its size. HouseOS checks the piece against your 3D room, explains what blocks it, and lets people rearrange together live. Speak or type a request; AI suggestions must pass the same fit checks.
 
 (225 characters)
+
+**5. Shared home and checked AI**
+
+> Paste a furniture link into your shared 3D home. HouseOS checks fit, explains obstacles and asks for missing sizes. Rearrange furniture together in real time or speak a redesign; the same geometry checks every AI-proposed change.
+
+(229 characters)
