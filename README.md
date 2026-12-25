@@ -32,7 +32,7 @@ On 24 December 2026:
 
 If the page doesn't give a size we can trust, the app asks you for it. You can also type a size without any link.
 
-Your own house works too. Under "Your own house", enter the width, length and ceiling height of an empty rectangular room in metres or feet, or open a scan file. It starts without doors, windows or existing furniture; check those yourself. Furniture taller than the entered ceiling is refused. Older measured rooms without a ceiling measurement still do not check height. The scan builds a house from the file’s rooms and sizes.
+Your own house works too. Under "Your own house", enter the width, length and ceiling height of an empty rectangular room in metres or feet, or open a scan file. You can add one door; check any other doors, windows and existing furniture yourself. Furniture taller than the entered ceiling is refused. Older measured rooms without a ceiling measurement still do not check height. The scan builds a house from the file’s rooms and sizes.
 
 ## What each partner does
 

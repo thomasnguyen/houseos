@@ -127,8 +127,13 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
     const w = Number(f.elements.width.value) * k, d = Number(f.elements.namedItem('length').value) * k, height = Number(f.elements.height.value) * k, bad = f.querySelector('.bad');
     if (!Number.isFinite(w) || !Number.isFinite(d) || w < 1 || d < 1 || w > 20 || d > 20 || w * d <= 5) { bad.textContent = 'Use lengths from 1 to 20 metres, with a floor area over 5 m².'; bad.hidden = false; return; }
     if (!Number.isFinite(height) || height < 1.8 || height > 6) { bad.textContent = 'Use a ceiling height from 1.8 to 6 metres.'; bad.hidden = false; return; }
-    bad.hidden = true; const h = C.normaliseHouse({ name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'measured-ceiling', poly: [[0, 0], [w, 0], [w, d], [0, d]], height, openings: [], items: [] }] }] });
-    measuring = false; open({ house: C.lightUp(h, true), notes: ['This room starts without doors, windows or existing furniture. Check those yourself.'] });
+    const wall = f.elements.doorWall.value, openings = [];
+    if (wall !== '') { const width = Number(f.elements.doorWidth.value) * k, start = Number(f.elements.doorStart.value) * k, len = +wall % 2 ? d : w;
+      if (!f.elements.doorWidth.value || !f.elements.doorStart.value || !Number.isFinite(width) || !Number.isFinite(start) || width < .2 || start < 0 || start + width > len + 1e-6) { bad.textContent = 'Give a door width of at least 0.2 metres and a distance from the corner; the door must fit on its wall.'; bad.hidden = false; return; }
+      openings.push({ type: 'door', edge: +wall, width, start });
+    }
+    bad.hidden = true; const h = C.normaliseHouse({ name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'measured-ceiling', poly: [[0, 0], [w, 0], [w, d], [0, d]], height, openings, items: [] }] }] });
+    measuring = false; open({ house: C.lightUp(h, true), notes: [openings.length ? 'This room has only the door you entered. Check windows and existing furniture yourself.' : 'This room starts without doors, windows or existing furniture. Check those yourself.'] });
   });
   $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; take(f); });
   addEventListener('keydown', (e) => {
