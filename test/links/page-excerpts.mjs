@@ -1,5 +1,5 @@
-// Two short excerpts independently checked on the shops' pages on 24 December 2026.
-// Both products appeared in earlier tests: this is a parser regression check on shortened
+// Short excerpts independently checked on the shops' pages on 24 December 2026.
+// All products appeared in earlier tests: this is a parser regression check on shortened
 // text, not a new hold-out, a Firecrawl request, or a live end-to-end accuracy test.
 import assert from 'node:assert/strict';
 import { readAnswer } from '../../convex/page.ts';
@@ -17,10 +17,18 @@ const cases = [
     markdown: '## Isla 47.25" Travertine Coffee Table - Smoked Oak\n\n$899\n\nGeneral Dimensions\n\n15"H x 47.25"W x 26.75"D\n\nBox Dimensions\n\n48"H x 25"W x 16"L',
     expected: { w: 1.2, d: .679, h: .381, price: 899, currency: 'USD' },
   },
+  {
+    // Selected SKU 32695 showed $1,998 for the set, alongside an Individual option.
+    // Short transcription of the rendered page, not the original Firecrawl response.
+    url: 'https://www.westelm.com/products/austin-swivel-armchair-h2232/?sku=32695',
+    title: 'Austin Swivel Armchair | West Elm', kind: 'armchair',
+    markdown: '# Austin Swivel Armchair\n\n$1,998\n\nQuantity\n\nIndividual\n\nSet of 2\n\nYour Selection Summary\n\nQuantity: Set of 2',
+    expected: { price: null, currency: null },
+  },
 ];
 for (const { url, title, kind, markdown, expected } of cases) {
   const result = readAnswer({ markdown, json: { is_furniture_product: true, kind }, metadata: { title, statusCode: 200 } }, url, null);
   assert(result, title);
   for (const [key, value] of Object.entries(expected)) assert.equal(result[key], value, `${title}: ${key}`);
 }
-console.log('shop excerpts: both previously used products parsed as checked; no network or Firecrawl used');
+console.log('shop excerpts: three previously used products parsed as checked; no network or Firecrawl used');

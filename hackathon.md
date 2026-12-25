@@ -19,7 +19,7 @@
 
 - **Collaboration:** a chair moved in one live window moved in the other. Saves are versioned; browser and Convex share the fit check (`web/core.js`, `convex/rooms.ts`, `docs/live-runs.md`).
 - **Phone test:** the builder reports that another person tried the live app on a phone: pasting a furniture link, moving an item and asking for green walls by voice all worked. We have no direct notes from that person (`docs/live-runs.md`).
-- **Real shop pages:** eight new links were selected before the test; an agent checked the shop pages separately before the app read them. Sizes were right on the six pages that could be checked. One of those had a wrong price, one page was gone and one answer could not be checked. The price fix has not been retested live (`docs/fresh-links.md`).
+- **Real shop pages:** eight new links were selected before the test; an agent checked the shop pages separately before the app read them. Sizes were right on the six pages that could be checked. One of those had a wrong price, one page was gone and one answer could not be checked. The price fix has not been retested end to end (`docs/fresh-links.md`).
 
 ## How it works
 
@@ -41,7 +41,7 @@
 
 ## Known limits
 
-- **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder (not independent) rechecked with answers visible, reported numbers matched, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun, and the price fix was tested only on made-up pages. Two real-page excerpts passed locally, without Firecrawl (`docs/links.md`, `docs/fresh-links.md`).
+- **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder (not independent) rechecked with answers visible, reported numbers matched, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun, and three short real-page excerpts now pass locally, including the set-price case; no Firecrawl retest (`docs/links.md`, `docs/fresh-links.md`).
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).

@@ -24,7 +24,7 @@ Run once, live through Firecrawl, on a local Convex with the code of commit `165
 - **The tool's own output says "6 read right".** It compares numbers and can't tell a set from one chair. Before the run we had written down that this answer counts as a fault (below), so it does. Don't quote the tool's line alone.
 - This is a small set, separate from the older one, where 5 of 8 were right (`docs/links.md`). The two don't add up to one figure.
 
-- **Fixed after the test, and not read live again.** When a page says its price is for a set or for two or more, the app now leaves the price out (`isForSet` in `convex/utils/main.ts`). It is tested on made-up pages only (`test/page.test.mjs`). We did not keep West Elm's page text, so we can't say the fix would catch that very page. The result above stands.
+- **Fixed after the test, and not read live again.** When a page says its price is for a set or for two or more, the app now leaves the price out (`isForSet` in `convex/utils/main.ts`). It was initially tested on made-up pages (`test/page.test.mjs`); see the later short-excerpt check below. We did not retain the original Firecrawl page text, so we cannot say how the original response would parse. The result above stands.
 
 What follows was written before the run.
 
@@ -57,3 +57,7 @@ For each checked page, set its entry in `test/links/fresh-truth.json` to `truth:
 ## Local excerpt regression, 24 December 2026
 
 An agent separately opened the IKEA MANNARP and Article Isla product pages and transcribed short price, size and packaging excerpts into `test/links/page-excerpts.mjs`. The current parser read the checked sizes and prices from both excerpts. These products were already in the earlier test; the excerpts omit most of each page. No Firecrawl call was made, and this does not retest the two-chair price fix, measure end-to-end accuracy, or provide a new hold-out score.
+
+## West Elm selected-set excerpt, 24 December 2026
+
+An agent reopened the [same West Elm SKU](https://www.westelm.com/products/austin-swivel-armchair-h2232/?sku=32695). The rendered page showed the $1,998 price with a selected set of two and an individual option. A short transcription preserving those facts and their order was passed directly to the current parser (`test/links/page-excerpts.mjs`); it left the price blank. The excerpt is not the full page or the original Firecrawl response. No Firecrawl call was made; this is not a fresh end-to-end test or a new accuracy score.
