@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/readme/banner.avif" alt="HouseOS: the sample house at night, cut open and lit, turning gently beside the words Paste a sofa link. See if it fits, and gets in." width="880"></h1>
+<h1 align="center"><img src="docs/readme/banner.avif" alt="HouseOS. Paste a sofa link. See if it fits, and gets in. Beside the words, an illustration drawn from the sample scan: a drawn phone sweeps the room, points and wire boxes fill it, the floors and walls rise, the lamps come on and the lit house turns. No phone measured these dots." width="880"></h1>
 
 <p align="center">
   <a href="https://buildbreak.sh"><img src="https://img.shields.io/badge/%F0%9F%9B%8B%EF%B8%8F%20Build%20Break-week%202-ffb456?style=for-the-badge&labelColor=12141f" alt="Build Break, week 2"></a>
@@ -105,9 +105,9 @@ One button copies a link. Whoever opens it is in the same house, and a move in o
 
 Under **Your own house**, enter the width, length and ceiling height of an empty rectangular room, in metres or feet, with up to two doors; or open a scan file. A real home of eleven rooms, scanned with Apple's RoomPlan and published by Apple as sample data, opens with its walls, doors, windows and pieces in place (`test/apple-home.json`). That scan was not made with our app.
 
-![The landing page's scan illustration: the room's point cloud and wire boxes fill in, the boxes become walls and furniture, and the lamps come on as the lit house stands. Drawn from the sample scan file; no phone measured these dots.](docs/readme/scan.avif)
+![Apple's RoomPlan sample home opening in HouseOS from its scan file: the house menu, then Your own house and Open a scan file; the floors are drawn as a plan, the walls rise, 88 pieces move in and every room gets a ceiling light.](docs/readme/yourhome.avif)
 
-*An illustration, drawn live from the sample scan by the landing page. The iPhone scanner in `ios/` builds and has run in a simulator; it has never run on a real phone or scanned a real room.*
+*Apple's sample home, eleven rooms scanned with RoomPlan and published by Apple as sample data, opening from `test/apple-home.json`. The file picker was answered by the filming script. The scan has no lamps, so the app gives each room a ceiling light. The iPhone scanner in `ios/` builds and has run in a simulator; it has never run on a real phone or scanned a real room.*
 
 ## Proof, not promises
 
