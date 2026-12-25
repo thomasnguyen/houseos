@@ -99,6 +99,12 @@ size. Two sizes that disagree still count as none, and the app asks. The model s
 - **The held-out result above stands as it was, and measured the old code.** Saved text of six held-out pages was used to check the repair, so those links can't serve as unseen ones again.
 - The three example links in the app are read live once a day in the code as it is now, with a marked saved reading of 23 December 2026 to fall back on. Each was pressed once on the live site on 24 December 2026 and read from the shop's page (`docs/live-runs.md`).
 
+## Replay of saved Firecrawl responses, 25 December 2026 UTC
+
+Thirteen full Firecrawl responses saved during the earlier follow-up checks were replayed through the current `readAnswer` parser with `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/replay-shop-pages.mjs --dir /tmp/bb-night`. They are old, deliberately selected captures, including six previously examined held-out pages; they are not a new holdout, fresh Firecrawl reads, or an end-to-end app test. The command reads them only in memory, retains no page text, makes no network calls, and passes only the parser's needed title and currency metadata. The private captures can contain sensitive metadata and are not included in the public repository.
+
+Using the previously recorded independent agent checks in `test/links/truth.json`, three results matched checked facts. Eight answers could not be checked by that truth file; two returned incomplete dimensions and are also not independently verified. In the saved Amazon follow-up response, the parser now flags all three conflicting dimensions and leaves them blank; this is evidence about that saved response, not a new reading of the shop. The saved Wayfair bed and table responses now match the target names and prices in the earlier development notes rather than the sponsored advertisements. Those two notes were based on Firecrawl's page text, so they are not an independent verification. The original held-out score and the later fresh-test result above remain unchanged.
+
 ## How the links were chosen
 Eight shops, named beforehand: IKEA, Wayfair, West Elm, Article, Amazon, Target, CB2, Crate & Barrel. From each, the first sofa in its own listing at the
 default sort. From the first four also the first dining table, the first bed and the second sofa. An ordinary headless Chrome that says what it is opened them.
