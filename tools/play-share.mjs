@@ -13,11 +13,12 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright-core'
+import { chromium, webkit } from 'playwright-core'
 import { fakeConvex, SHOP } from './convex-stub.mjs'
 import { makePublic } from './make-public.mjs'
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'), arg = (n) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : ''), only = arg('--only'), FILES = process.argv.includes('--files'), REAL = FILES || process.argv.includes('--real'), dir = arg('--shots') && resolve(arg('--shots')); if (dir) mkdirSync(dir, { recursive: true })
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'), arg = (n) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : ''), only = arg('--only'), FILES = process.argv.includes('--files'), REAL = FILES || process.argv.includes('--real'), WEBKIT = process.argv.includes('--webkit'), dir = arg('--shots') && resolve(arg('--shots')); if (dir) mkdirSync(dir, { recursive: true })
+if (WEBKIT && only !== 'replace view-only link') throw new Error('--webkit currently supports only --only "replace view-only link"')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (what, f, ms = 12000) => { let v, e; for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { try { v = await f(); if (v) return v; e = null } catch (x) { e = x } } throw new Error(`waited too long: ${what}${e ? ' (' + e.message.slice(0, 200) + ')' : ''}`) }
 const free = () => new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) }), DESK = [1440, 900], PHONE = [390, 844], shop = (k) => 'https://www.nice-sofas.example.com/p/' + k, ends = []
 
@@ -43,9 +44,10 @@ const stand = (o) => { const f = fakeConvex(o), room = async (slug, name) => f.r
 // ---------- one visitor ----------
 let browser, base, bare, failed = 0
 async function visitor(back, size, path, { front, init, reduced, faultsOk = null, more = {} } = {}) {
-  const finger = size[0] < 1024, ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: finger, isMobile: finger, deviceScaleFactor: finger ? 2 : 1, reducedMotion: reduced ? 'reduce' : 'no-preference', permissions: ['clipboard-read', 'clipboard-write'], ...more }), page = await ctx.newPage(), faults = []
+  const finger = size[0] < 1024, ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: finger, isMobile: finger, deviceScaleFactor: finger ? 2 : 1, reducedMotion: reduced ? 'reduce' : 'no-preference', permissions: WEBKIT ? [] : ['clipboard-read', 'clipboard-write'], ...more }), page = await ctx.newPage(), faults = []
+  if (WEBKIT) await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } }); })
   page.on('pageerror', (e) => faults.push(e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !faultsOk?.test(m.text())) faults.push(m.text()) }); page.on('dialog', (d) => { faults.push('a dialog opened'); d.dismiss() }); page.on('request', (r) => { if (FILES && /\/api\//.test(r.url())) faults.push('asked for ' + r.url()) }); page.on('response', (r) => { if (r.status() >= 400) faults.push(`${r.status()} ${r.url()}`) }); if (init) await page.addInitScript(init); await back.give(page)
-  const cdp = await ctx.newCDPSession(page), touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], id: 0 }] : [] })
+  const cdp = WEBKIT ? null : await ctx.newCDPSession(page), touch = (type, p) => { if (!cdp) throw new Error('drag gestures are not supported by this WebKit test'); return cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], id: 0 }] : [] }) }
   const v = { page, ctx, faults, finger, text: (s) => page.evaluate((s) => { const e = document.querySelector(s); return e && e.checkVisibility({ visibilityProperty: true }) ? e.innerText.replace(/\s+/g, ' ').trim() : '' }, s), press: async (s) => { const b = page.locator(s).filter({ visible: true }).first(); await (finger ? b.tap() : b.click()) },
     rest: async () => { await page.waitForFunction(() => window.__house?.resting(), null, { timeout: 20000 }); await wait(80) }, settled: () => page.waitForFunction(() => window.__house?.resting() && document.querySelector('canvas').dataset.settled === '1', null, { timeout: 25000 }),
     go: async (n) => { await page.evaluate((n) => { const h = window.__house; if (n) h.focusRoom(h.floors.flatMap((f) => f.rooms).find((r) => r.room.name === n).room.id); else h.focusHouse() }, n); await wait(60); await v.rest() },
@@ -308,7 +310,7 @@ const port = await free(); let srv
 try {
   if (REAL) convex = await realConvex(); const env = { ...process.env, PORT: port, AI: 'off' }; delete env.CONVEX_URL; if (REAL) env.CONVEX_URL = convex.url; if (!FILES) srv = spawn('node', ['server.js'], { cwd: ROOT, env, stdio: 'ignore' }); base = `http://localhost:${port}`; if (!FILES) await until('our server', () => fetch(base).then((r) => r.ok))
   if (FILES) { for (const [u, set] of [[convex.url, (p) => { base = `http://localhost:${p}` }], [null, (p) => { bare = `http://localhost:${p}` }]]) { const p = await free(), to = mkdtempSync(join(tmpdir(), 'public-')); makePublic(to, `http://localhost:${p}`, u); const plain = spawn('python3', ['-m', 'http.server', String(p), '--bind', '127.0.0.1', '-d', to], { stdio: 'ignore' }); ends.push(() => { plain.kill(); rmSync(to, { recursive: true, force: true }) }); set(p); await until('the file server', () => fetch(`http://127.0.0.1:${p}/`).then((r) => r.ok)) } console.log('  two public copies are up on a plain file server, one of them without Convex') }
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'] })
+  browser = WEBKIT ? await webkit.launch({ headless: true }) : await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'] })
   const t0 = Date.now(), next = async () => { for (let j; (j = jobs.shift());) await j() }; await Promise.all(REAL ? [next()] : [next(), next(), next()]); console.log(failed ? `${failed} failed` : `share: all good against ${REAL ? 'a real local Convex' + (FILES ? ', from files alone' : '') : 'a stand-in for Convex'}, ${((Date.now() - t0) / 1000).toFixed(0)} s`)
 } catch (e) { failed++; console.error(e) } finally { await browser?.close(); srv?.kill(); for (const f of ends) await f() }
 process.exit(failed ? 1 : 0)
