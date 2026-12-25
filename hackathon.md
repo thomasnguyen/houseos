@@ -2,7 +2,7 @@
 
 - **Project:** HouseOS
 - **Event:** Build Break
-- **What it does:** Know if furniture fits before you buy it. Paste a shop link and HouseOS reads the size, places the piece in a shared 3D house, and explains whether it fits or what is in the way. If it cannot find a size, it asks you.
+- **What it does:** Shopping photos cannot tell you whether a sofa will block your doorway. Paste a shop link and HouseOS checks its size against a shared 3D room, explaining what fits or gets in the way; if the size is unclear, it asks you. Typed or spoken AI redesigns must pass the same fit rules before they are saved.
 - **Live app:** https://determined-okapi-225.convex.site/?showroom
 - **Repo:** https://github.com/thomasnguyen/houseos
 - **Frontend:** Convex static hosting
@@ -63,10 +63,9 @@ with a fit check, a scan file format, a makeover planner and an iPhone scanner
 kitchens, baths and stairs (`web/models/`).
 
 ### 2026-12-22 - aeb6242
-The first screen became a lit two-floor house at night (`web/house.js`). Ask
-moved to the server. The chosen model made the right change on all 12 test
-requests, one too slowly for the app; that mixes two versions of the
-instructions, and no person checked it (`docs/ai-results.md`).
+The first screen became a lit house; Ask moved to the server. The model made
+the right change on 12 test requests, one slowly; two instruction versions were
+mixed and no person checked it (`docs/ai-results.md`).
 
 ### 2026-12-22 - 70b59df
 Furniture can be moved, turned, locked and swapped, with undo, and a bad spot is
@@ -79,9 +78,8 @@ changes the room in front of you, with one undo for the whole answer
 (`web/lamp.js`).
 
 ### 2026-12-23 - 7b0b946
-A landing page whose film follows the scroll and leads into the showroom without
-a jump (`web/landing/film.js`, `web/landing/page.js`). Sound came next, silent
-until a tap (`web/sound.js`).
+The landing film follows the scroll into the showroom; sound waits for a tap
+(`web/landing/film.js`, `web/sound.js`).
 
 ### 2026-12-24 - d57bd56
 Convex and the partners: shop links, shared houses, Ask by typing or voice, and
