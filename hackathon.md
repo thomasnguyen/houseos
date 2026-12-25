@@ -23,11 +23,11 @@ A picture of a sofa in your room answers "do I like it?". HouseOS answers "can I
 - **Known doors and the spot:** known doors on the way in, room to open them, and a clear path left to everything else.
 - **One set of rules for everybody.** A hand, a shop's link, the person you live with and the AI all get the same answer from the same code, and none of them can talk their way past it.
 
-The door calculation uses known doors and a straight, one-piece carry. It flags missing or partial routes; beds and rugs are excluded because their packed shape can differ. Stairs and corners are not checked.
+The door calculation uses known doors and a straight, one-piece carry. You can also type the width and height of one measured stairway or hallway opening; the card checks that rectangular opening and changes its verdict if the piece cannot pass. Missing routes are flagged; beds and rugs are excluded because their packed shape can differ. Stair slopes, landings and corners are not checked.
 
 ## Review it in two minutes
 
-1. Open the [kids' room](https://determined-okapi-225.convex.site/?focus=room:Kids%27%20room), press **Try a sofa**, pick **IKEA Kivik**, then **Find a place for it**. There is room for it, and the door is marked in red.
+1. Open the [kids' room](https://determined-okapi-225.convex.site/?focus=room:Kids%27%20room), press **Try a sofa**, pick **IKEA Kivik**, then **Find a place for it**. There is room for it, and the door is marked in red. Press **Check a stairway or hallway opening** and enter 75 cm wide by 200 cm high: the measured opening is too small, too.
 2. Press **Share this house** and open the link on your phone. Move a chair on one screen and watch the other.
 3. Press **Ask** and type or say "Make the walls green".
 4. Now try to break it: drag a sofa into a doorway. It is refused, and told why.
@@ -113,4 +113,4 @@ A script says "Make the walls green" to the live site and checks the words, the 
 
 ### 2026-12-25 - f5e0ba3: it fits the room, but can you get it in?
 
-HouseOS follows the doors from outside, or from the stairs, to the room, takes the easiest way in, and marks the door that is too narrow. It checks the piece in one part, carried straight; stairs, corners and legs that come off are not checked, and the card says so (`web/core.js`, `tools/play-share.mjs`).
+HouseOS follows known doors from outside, or from the stairs, to the room and marks a door that is too narrow. A measured stairway or hallway opening can be checked separately in cm or inches. Both are straight, one-piece checks; stair slopes, landings, corners and legs that come off are not checked (`web/core.js`, `web/link.js`, `tools/play-share.mjs`).
