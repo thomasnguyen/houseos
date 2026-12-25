@@ -1,0 +1,15 @@
+{
+  "selectedAt": "2026-12-25T04:13:27Z",
+  "selection": "One previously unused product per retailer: the first product-page search result for the listed query, skipping category pages and results already in the two earlier sets. The retailer and product category were chosen for variety. The app and Firecrawl have not been asked to read these links as part of this test.",
+  "limits": "Planned only. No paid calls are authorized by this file. Prices, variants and pages can change. A separate check must record independent truth before any app output is seen.",
+  "links": [
+    {"id":"next-ikea-chair","shop":"IKEA","query":"site:ikea.com/us/en/p/ armchair","url":"https://www.ikea.com/us/en/p/poaeng-armchair-birch-veneer-knisa-light-beige-s59305928/?openInStorePrice=true"},
+    {"id":"next-article-table","shop":"Article","query":"site:article.com/product/ coffee table","url":"https://www.article.com/product/23357/torme-48-storage-coffee-table-white-oak"},
+    {"id":"next-burrow-chair","shop":"Burrow","query":"site:burrow.com/products/ lounge chair","url":"https://burrow.com/products/vesper-lounge-chair"},
+    {"id":"next-wayfair-table","shop":"Wayfair","query":"site:wayfair.com/furniture/pdp/ dining table","url":"https://www.wayfair.com/furniture/pdp/george-oliver-with-solid-wood-base-dining-table-w127449918.html?piid=55846769"},
+    {"id":"next-westelm-bed","shop":"West Elm","query":"site:westelm.com/products/ upholstered bed","url":"https://www.westelm.com/products/mid-century-upholstered-bed-h12182/"},
+    {"id":"next-pottery-desk","shop":"Pottery Barn","query":"site:potterybarn.com/products/ desk","url":"https://www.potterybarn.com/products/8896508/"},
+    {"id":"next-cb2-chair","shop":"CB2","query":"site:cb2.com/ dining chair","url":"https://www.cb2.com/azalea-mink-grey-velvet-dining-chair/f16693"},
+    {"id":"next-crate-dresser","shop":"Crate & Barrel","query":"site:crateandbarrel.com/ dresser","url":"https://www.crateandbarrel.com/keane-weathered-natural-solid-wood-dresser-64-84/f1029749"}
+  ]
+}
