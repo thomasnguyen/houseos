@@ -115,6 +115,7 @@ Step 2 is optional. Without it there are no links, sharing or live sync, and the
 | --- | --- |
 | `npm test` | The fit rules, the models, Ask, reading sizes and prices, merging two people's changes, what an error report may hold, and that a view-only link can't change a house, for every function a browser can call |
 | `npm run test:convex` | The whole backend on a local Convex, with stand-ins for Firecrawl, the AI and AssemblyAI |
+| `npm run test:accessibility` | Automated axe checks of four local screens at desktop and phone viewport sizes, with reduced motion on and off; manual checks remain |
 | `node tools/play-share.mjs` | Two browser windows in one house, both editing, or one that can only look. Add `--real` for a real local Convex; the partners stay stand-ins |
 | `node tools/play-sound.mjs` | Listens to both pages: nothing before a tap, each cue once, muted, hidden and listening are silent |
 | `node tools/links-test.mjs` | The link test on a stand-in, to prove the tool. `--live` runs the real one, which costs money |

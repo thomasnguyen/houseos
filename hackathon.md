@@ -13,11 +13,11 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T01:35:15Z
+- **Last updated:** 2026-12-25T01:44:32Z
 
 ## What we have demonstrated
 
-- **A house that moves together:** a chair moved in one live window moved in the other. Rooms have versioned saves, and the same fit-check code runs in the browser and on Convex (`web/core.js`, `convex/rooms.ts`, `docs/live-runs.md`).
+- **Collaboration:** a chair moved in one live window moved in the other. Saves are versioned; browser and Convex share the fit check (`web/core.js`, `convex/rooms.ts`, `docs/live-runs.md`).
 - **Phone test:** the builder reports that another person tried the live app on a phone: pasting a furniture link, moving an item and asking for green walls by voice all worked. We have no direct notes from that person (`docs/live-runs.md`).
 - **Real shop pages:** eight new links were selected before the test; an agent checked the shop pages separately before the app read them. Sizes were right on the six pages that could be checked. One of those had a wrong price, one page was gone and one answer could not be checked. The price fix has not been retested live (`docs/fresh-links.md`).
 
@@ -37,11 +37,11 @@
 - **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
-**Tests:** `npm test` covers fit, page reading, access and AI failures. An independent polygon-clipping calculation agreed with the intersection check on 20,000 seeded rectangle pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December `npm run test:convex` checked live updates, stale saves, fit rejection, view-only access and limits on local Convex; the external services were stand-ins (`tools/play-convex.mjs`).
+**Tests:** `npm test` covers fit, page reading, access and AI failures. An independent polygon-clipping calculation agreed with the intersection check on 20,000 seeded rectangle pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December `npm run test:convex` checked live updates, stale saves, fit rejection, view-only access and limits on local Convex; the external services were stand-ins (`tools/play-convex.mjs`). An axe-core check found no automatic WCAG 2.1 A/AA violations in 16 screen states; contrast and ARIA need manual review (`docs/accessibility.md`).
 
 ## Known limits
 
-- **Link reading is good, not perfect, and the samples are small.** 2026-12-23, 8 held-out links: 5 right, 2 asked for the size, 1 wrong. 2026-12-24, 8 new ones: sizes right on all 6 pages that could be checked, one page was gone, one couldn't be checked; one of the six had a wrong price, for two chairs instead of one. An agent did the checking; the builder, not an independent tester, then compared those six with the shops' pages, with the answers in view, and reported that every given size and price matched. Both faults were fixed afterwards; neither set was run again, and the price fix has only been tested on made-up pages (`docs/links.md`, `docs/fresh-links.md`).
+- **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder (not independent) rechecked with answers visible, reported numbers matched, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun, and the price fix was tested only on made-up pages (`docs/links.md`, `docs/fresh-links.md`).
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
