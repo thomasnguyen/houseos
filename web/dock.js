@@ -91,8 +91,8 @@ export function createDock({ start, view, draw, quiet, lamp, link, worth, money,
 
   // ---------- the tally: what is new in this room costs, and nowhere else a figure. It opens the slot ----------
   function sumUp(w) {
-    const n = w.rooms.reduce((s, r) => s + fresh(r).length, 0), here = w.room ? C.spend(w.room) : 0, on = !!kind && kind !== 'start', verb = on ? 'Close' : 'Open'; el.tally.classList.toggle('quiet', !here); if (here) roll($('#roomsum'), money(here)); else delete $('#roomsum').dataset.v;
-    el.tally.setAttribute('aria-expanded', String(on)); el.tally.setAttribute('aria-label', here ? `New in the ${w.room.name.toLowerCase()}: ${money(here)}, ${worth.short(fresh(w.room)).toLowerCase()}. ${verb} what is in this room` : `${verb} the list: ${n ? count(n, 'new piece') + ', with sample prices' : 'nothing new yet'}`); { const s = $('.fig small', el.tally).lastChild, t = w.room && here ? worth.short(fresh(w.room)) : 'Sample prices'; if (s.nodeValue !== t) s.nodeValue = t; } el.tally.title = here ? '' : 'The list of what is new, with sample prices';
+    const n = w.rooms.reduce((s, r) => s + fresh(r).length, 0), here = w.room ? C.spend(w.room) : 0, missing = !!w.room && worth.incomplete(fresh(w.room)), shown = !!here || missing, on = !!kind && kind !== 'start', verb = on ? 'Close' : 'Open'; el.tally.classList.toggle('quiet', !shown); if (shown) roll($('#roomsum'), money(here) + (missing ? ' + ?' : '')); else delete $('#roomsum').dataset.v;
+    el.tally.setAttribute('aria-expanded', String(on)); el.tally.setAttribute('aria-label', shown ? `New in the ${w.room.name.toLowerCase()}: ${money(here)}${missing ? ' plus prices not included' : ', ' + worth.short(fresh(w.room)).toLowerCase()}. ${verb} what is in this room` : `${verb} the list: ${n ? count(n, 'new piece') + ', with sample prices' : 'nothing new yet'}`); { const s = $('.fig small', el.tally).lastChild, t = w.room && shown ? worth.short(fresh(w.room)) : 'Sample prices'; if (s.nodeValue !== t) s.nodeValue = t; } el.tally.title = shown ? '' : 'The list of what is new, with sample prices';
   }
 
   // ---------- the slot: the start step, the answer to a request, the things that fit, or what is new. Never two cards ----------
@@ -126,10 +126,10 @@ export function createDock({ start, view, draw, quiet, lamp, link, worth, money,
         + (rest ? `<button class="wholelist" data-level="house" data-list><span>${count(rest, 'more new piece')} in other rooms</span>${NEXT}</button>` : '') + '</div>';
     } else {
       const fl = top(house).map(({ f, k }) => ({ f, k, rs: f.rooms.filter((r) => fresh(r).length) })).filter((o) => o.rs.length); words($('#new-title'), 'New pieces'); words($('#new-count'), all.length ? `${all.length} in ${count(fl.reduce((s, o) => s + o.rs.length, 0), 'room')}` : '');
-      html = fl.map((o) => `<div class="fl${k == null || k === o.k ? '' : ' far'}"><button class="flname" data-floor="${o.k}">${esc(o.f.name)}</button><ul class="byroom">${o.rs.map((r) => `<li><button data-room="${esc(r.id)}" style="--c:${esc(w.dot(r))}"><i class="dot"></i><b>${esc(r.name)}</b><small>${fresh(r).length} new</small><span class="new">${money(C.spend(r))}</span></button></li>`).join('')}</ul></div>`).join('')
+      html = fl.map((o) => `<div class="fl${k == null || k === o.k ? '' : ' far'}"><button class="flname" data-floor="${o.k}">${esc(o.f.name)}</button><ul class="byroom">${o.rs.map((r) => `<li><button data-room="${esc(r.id)}" style="--c:${esc(w.dot(r))}"><i class="dot"></i><b>${esc(r.name)}</b><small>${fresh(r).length} new</small><span class="new">${money(C.spend(r))}${worth.incomplete(fresh(r)) ? ' + ?' : ''}</span></button></li>`).join('')}</ul></div>`).join('')
         || `<p class="empty">Nothing new yet.${w.look ? '' : ` ${rooms.some((r) => r.items.some(C.movable)) ? 'Go into a room, pick a piece and swap it, or ask for a change.' : 'There is no piece in this house to swap. Go into a room and ask for what you would like there.'} What it brings is listed here with its price.`}</p>`;
     }
-    $('#new-foot').hidden = !all.length || !!room; words($('#new-foot b'), money(sum(rooms))); words($('#new-foot small'), worth.fine(all)); const box = $('#news'), at = room ? room.id : 'house'; if (set(box, html) && box._at !== at) box.scrollTop = 0; box._at = at;
+    $('#new-foot').hidden = !all.length || !!room; words($('#new-foot b'), money(sum(rooms)) + (worth.incomplete(all) ? ' + ?' : '')); words($('#new-foot small'), worth.fine(all)); const box = $('#news'), at = room ? room.id : 'house'; if (set(box, html) && box._at !== at) box.scrollTop = 0; box._at = at;
   }
 
   // ---------- what the camera keeps free ----------
