@@ -13,7 +13,7 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T01:50:47Z
+- **Last updated:** 2026-12-25T01:56:05Z
 
 ## What we have demonstrated
 
@@ -41,20 +41,20 @@
 
 ## Known limits
 
-- **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder (not independent) rechecked with answers visible, reported numbers matched, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun, and the price fix was tested only on made-up pages (`docs/links.md`, `docs/fresh-links.md`).
+- **Link reading is imperfect; the samples are small.** On 23 December, 8 held-out links: 5 right, 2 asked for size, 1 wrong. On 24 December, 8 new ones: sizes right on 6 checkable pages, one page gone, one unchecked; one price was for two chairs, not one. An agent checked pages; the builder (not independent) rechecked with answers visible, reported numbers matched, but the two-chair price is wrong. Both faults were fixed afterwards; neither set was rerun, and the price fix was tested only on made-up pages. Two real-page excerpts passed locally, without Firecrawl (`docs/links.md`, `docs/fresh-links.md`).
 - **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
 - **No accounts.** Whoever has the edit link can change the house, and a link can't be taken back.
-- **The separate iPhone scanner** builds unsigned for iOS devices, but has only run in a simulator. A real home that Apple scanned with RoomPlan opens correctly. The landing film is an illustration; built-in catalog products and prices are made up. Shop links use page data or your input (`docs/FAKED.md`).
+- **The separate iPhone scanner** builds unsigned for iOS devices, but has only run in a simulator. Eleven unit and three UI checks passed, including scan handoff; the real-scan test was skipped. An Apple-scanned home opens correctly. The landing film is an illustration; built-in catalog products and prices are made up. Shop links use page data or your input (`docs/FAKED.md`).
 - **Phone evidence is reported.** The builder also reported a successful iPhone 16 Pro voice test. For the other test, we have no direct notes, phone model, browser, test date or shop link; Android is unconfirmed (`docs/live-runs.md`).
 
 ## Log
 
-Dates below are UTC. The public repository was created on 24 December and moved
-from a private repository with the commit dates retained. Some messages were
-rewritten and two large commits split; timestamps are not independent proof of
-when work was done (`docs/progress.md`).
+Dates are UTC. The public repo was created on 24 December and moved from a
+private repo; dates were retained, private notes and photos removed, messages
+rewritten and two commits split. Timestamps are not independent proof
+(`docs/progress.md`).
 
 ### 2026-12-22 - d296d8f
 The early commits already held a working version, before any Convex: a room editor
@@ -104,9 +104,6 @@ used links were right, which is no new accuracy score.
 ### 2026-12-24 - efe5d68
 Put online, backend and site both on Convex (`tools/make-public.mjs`). A chair
 moved in one window moved in the other.
-
-### 2026-12-24 - 4583857
-Moved here from the private repository, leaving out private notes and pictures.
 
 ### 2026-12-24 - b5e9053
 Ask's answer is carried in by up to five lit arrows, each named for its piece

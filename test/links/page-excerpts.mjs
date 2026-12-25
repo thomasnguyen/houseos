@@ -1,0 +1,26 @@
+// Two short excerpts independently checked on the shops' pages on 24 December 2026.
+// Both products appeared in earlier tests: this is a parser regression check on shortened
+// text, not a new hold-out, a Firecrawl request, or a live end-to-end accuracy test.
+import assert from 'node:assert/strict';
+import { readAnswer } from '../../convex/page.ts';
+
+const cases = [
+  {
+    url: 'https://www.ikea.com/us/en/p/mannarp-3-seat-sofa-saxemara-gray-beige-s89604049/',
+    title: 'MANNARP 3-seat sofa, Saxemara gray-beige - IKEA', kind: 'sofa',
+    markdown: '# MANNARP 3-seat sofa, Saxemara gray-beige\n\n$499.00\n\nMeasurements\n\nDepth 37 3/8 "\nHeight including back cushions 37 3/4 "\nWidth 78 "\n\nPackaging\n\nWidth: 30 1/2 "\nHeight: 16 1/4 "\nLength: 75 1/2 "',
+    expected: { w: 1.981, d: .949, h: .959, price: 499, currency: 'USD' },
+  },
+  {
+    url: 'https://www.article.com/product/30716/isla-47-25-travertine-coffee-table-smoked-oak',
+    title: 'Isla 47.25" Travertine Coffee Table - Smoked Oak | Article', kind: 'coffee table',
+    markdown: '## Isla 47.25" Travertine Coffee Table - Smoked Oak\n\n$899\n\nGeneral Dimensions\n\n15"H x 47.25"W x 26.75"D\n\nBox Dimensions\n\n48"H x 25"W x 16"L',
+    expected: { w: 1.2, d: .679, h: .381, price: 899, currency: 'USD' },
+  },
+];
+for (const { url, title, kind, markdown, expected } of cases) {
+  const result = readAnswer({ markdown, json: { is_furniture_product: true, kind }, metadata: { title, statusCode: 200 } }, url, null);
+  assert(result, title);
+  for (const [key, value] of Object.entries(expected)) assert.equal(result[key], value, `${title}: ${key}`);
+}
+console.log('shop excerpts: both previously used products parsed as checked; no network or Firecrawl used');

@@ -143,3 +143,7 @@ The builder opened the live site on an iPhone 16 Pro and asked by voice for gree
 ## iPhone scanner device build, 24 December 2026
 
 Xcode 27.3 and XcodeGen built the separate iPhone app for a generic iOS device with code signing disabled. The resulting executable is arm64. This was a build only: no phone was connected, the app was not installed, and no room was scanned. The app has otherwise only run in a simulator.
+
+## iPhone simulator tests, 24 December 2026
+
+In a newly created iPhone 17 Pro simulator with iOS 26.5, Xcode 27.3 ran the app against a local web server. Eleven unit checks passed, including exporting a made-up three-room scan and handing it to the web app. Three UI checks passed, including opening the app and its no-LiDAR alert. One additional test that needs real scan files was skipped. The simulator was deleted after the run. These checks do not test a physical iPhone, LiDAR, the production deployment, or a real scan.
