@@ -23,6 +23,8 @@
 
 ## Why HouseOS stands out
 
+**4 partner integrations · 20,000 geometry cases · 28 accessibility states · live shared 3D.**
+
 **A complete spatial decision engine.** HouseOS connects a retailer URL, an explainable fit result, a live shared 3D room, and a typed or voice-guided redesign in one experience. The core checks are implemented, tested and deployed.
 
 **A shop link becomes a spatial decision.** HouseOS brings real product dimensions into a shared 3D home, checks walls, doors, furniture and known ceiling height, and gives a concrete reason when a piece fails. When the page is ambiguous, it asks for the missing measurements.
