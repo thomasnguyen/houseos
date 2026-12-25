@@ -65,8 +65,17 @@ const COUNTRIES: [RegExp, string][] = [
 const ANYWHERE = /(^|\.)(?!com?\.)[a-z0-9-]+\.(us|co|io|ai|me|tv|shop|store|[a-z]{3,})$/;
 
 function currencyOf(words: string, url: string, code: string): string | null {
-  const said = CODES.find((c) => new RegExp(`\\b${c}\\b`, 'i').test(words));
-  if (said) return said;
+  const named = CODES.filter((c) => new RegExp(`\\b${c}\\b`, 'i').test(words));
+  if (named.length > 1) return null; // conflicting currency codes on the price line
+  const said = named[0];
+  if (said) {
+    const signedDollar = DOLLAR_SIGNS.find(([pattern]) => pattern.test(words))?.[1];
+    if (signedDollar && signedDollar !== said) return null;
+    if (words.includes('$') && !['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'MXN'].includes(said)) return null;
+    if ((words.includes('£') && said !== 'GBP') || (words.includes('€') && said !== 'EUR') ||
+        (words.includes('₹') && said !== 'INR') || (words.includes('¥') && said !== 'JPY')) return null;
+    return said;
+  }
   const given = CODES.find((c) => c === code.toUpperCase());
   if (!given && /^[a-z]{3}$/i.test(code)) return null; // the page names a money we don't know, so its "$" isn't one of ours
 

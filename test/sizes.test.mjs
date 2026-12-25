@@ -69,6 +69,8 @@ for (const t of ['Sale $999 - $1,499', 'Now $999–$1,499', 'Sale $999 to $1,499
 for (const t of ['-$99.00', '−$99.00', '$-99.00', 'USD -99.00', 'Price: -$99.00', 'Price:-$99.00', 'Price:−$99.00', 'Price:$-99.00', 'Price=-$99.00', 'Sale -$99.00']) price(t, null, null);
 
 // "$" and "¥" are many countries' money. When the page or its address points to one we don't know, there is no price
+for (const t of ['USD £899', 'USD €899', 'EUR $899', 'CAD US$899', 'USD 899 CAD', 'GBP ₹899', 'USD ¥899']) price(t, null, null);
+for (const [t, c] of [['USD $899', 'USD'], ['CAD CA$899', 'CAD'], ['GBP £899', 'GBP'], ['EUR €899', 'EUR'], ['JPY ¥899', 'JPY']]) price(t, 899, c);
 price('$899', 899, 'USD', 'https://shop.co/p'); price('$899', 899, 'MXN', 'https://shop.com/es-mx/a'); price('¥9,900', 9900, 'JPY', 'https://shop.co.jp/a'); price('CA$899', 899, 'CAD', 'https://shop.com/p', 'USD');
 for (const [t, url, code] of [['$899', 'https://shop.cl/p'], ['$899', 'https://shop.com.co/p'], ['$899', 'https://shop.com/p', 'COP'], ['$899', 'https://shop.com/p', 'EUR'], ['¥899', 'https://shop.cn/p'], ['£899', 'https://shop.com/p', 'USD']]) price(t, null, null, url, code);
 
