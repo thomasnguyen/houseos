@@ -51,10 +51,9 @@
 
 ## Log
 
-Dates are UTC. The public repo was created on 24 December and moved from a
-private repo; dates were retained, private notes and photos removed, messages
-rewritten and two commits split. Timestamps are not independent proof
-(`docs/progress.md`).
+Dates are UTC. The public repo was created on 24 December from a private repo.
+Author dates were retained, private notes and photos removed, messages rewritten,
+and two commits split (`docs/progress.md`).
 
 ### 2026-12-22 - d296d8f
 The early commits already held a working version, before any Convex: a room editor
