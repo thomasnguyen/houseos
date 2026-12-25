@@ -74,6 +74,8 @@
   // ---------- fit check ----------
   const seat = t => t === 'chair' || t === 'armchair', surf = t => t === 'dining table' || t === 'desk';
   const stand = t => t === 'sideboard' || t === 'shelf';
+  // A scan's wall height is not automatically a measured ceiling. Only a person's explicit value or a measured-room height counts.
+  const ceilingOf = r => typeof r.ceiling === 'number' && Number.isFinite(r.ceiling) && r.ceiling >= 1.8 && r.ceiling <= 6 ? r.ceiling : r.source === 'measured-ceiling' ? r.height : null;
   function allowed(a, b) { // overlap depth that is fine for this pair
     if (a.type === 'rug' && b.type === 'rug') return RUGS;
     if (a.type === 'rug' || b.type === 'rug') return Infinity;
@@ -85,7 +87,7 @@
   function itemIssues(room, it, others) {
     const out = [], c = corners(it);
     const pts = c.concat(c.map((p, i) => [(p[0] + c[(i + 1) % 4][0]) / 2, (p[1] + c[(i + 1) % 4][1]) / 2]));
-    if (room.source === 'measured-ceiling' && (it.lift || 0) + it.h > room.height + 1e-6) out.push({ id: it.id, kind: 'ceiling', text: `${it.name} is taller than the ceiling` });
+    const ceiling = ceilingOf(room); if (ceiling != null && (it.lift || 0) + it.h > ceiling + 1e-6) out.push({ id: it.id, kind: 'ceiling', text: `${it.name} is taller than the ceiling` });
     // Wall-shaped notches can poke into an item without catching its corners.
     const poked = room.poly.some(p => { const [x, z] = spin(p[0] - it.x, p[1] - it.z, -it.rot); return Math.abs(x) < it.w / 2 - TOL && Math.abs(z) < it.d / 2 - TOL; });
     if (poked || !pts.every(p => inside(p, room.poly, TOL))) out.push({ id: it.id, kind: 'wall', text: `${it.name} goes through a wall` });
@@ -183,7 +185,7 @@
       return { id, type, name: String(i.name || type).slice(0, 60), x: num(i.x, 1), z: num(i.z, 1), rot: num(i.rot, 0), w: clamp(num(i.w, .6), .05, 6), d: clamp(num(i.d, .6), .02, 6), h: clamp(num(i.h, .8), .01, 4), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#b9aea4', price: num(i.price, 0), locked: !!i.locked || type === 'fixture', ...(num(i.lift, 0) > 0 ? { lift: Math.min(i.lift, 5) } : {}), ...(i.sku ? { sku: String(i.sku) } : {}), ...(i.replaces ? { replaces: String(i.replaces) } : {}) };
     });
     const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
-    return { id: String(r.id || uid('r')), name: String(r.name || 'My room').slice(0, 60), source: r.source || 'file', poly, height, openings, items, wall: hex(r.wall, '#efe7dd'), floor: ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'].includes(r.floor) ? r.floor : 'oak' };
+    return { id: String(r.id || uid('r')), name: String(r.name || 'My room').slice(0, 60), source: r.source || 'file', poly, height, ...(typeof r.ceiling === 'number' && Number.isFinite(r.ceiling) && r.ceiling >= 1.8 && r.ceiling <= 6 ? { ceiling: r.ceiling } : {}), openings, items, wall: hex(r.wall, '#efe7dd'), floor: ['oak', 'walnut', 'ash', 'concrete', 'carpet', 'tile'].includes(r.floor) ? r.floor : 'oak' };
   }
 
   const cat = c => (typeof c === 'string' ? c : c && typeof c === 'object' ? Object.keys(c)[0] : '') || '';
@@ -853,7 +855,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   // ---------- one house, several people (web/live.js) ----------
   // Is it the same piece in the same place? Locks are compared apart. Numbers that went to a server and back may differ in the last digits.
   const alike = (a, b) => !!a === !!b && (!a || (['x', 'z', 'rot', 'w', 'd', 'h', 'lift', 'price'].every(k => Math.abs((a[k] || 0) - (b[k] || 0)) < 1e-6) && ['type', 'kind', 'name', 'sku'].every(k => (a[k] || '') === (b[k] || ''))));
-  const sameRoom = (a, b) => ['items', 'fittings'].every(l => (a[l] || []).length === (b[l] || []).length && (a[l] || []).every(i => { const o = (b[l] || []).find(o => o.id === i.id); return alike(i, o) && !!i.locked === !!o.locked; })) && a.wall === b.wall && a.floor === b.floor;
+  const sameRoom = (a, b) => ['items', 'fittings'].every(l => (a[l] || []).length === (b[l] || []).length && (a[l] || []).every(i => { const o = (b[l] || []).find(o => o.id === i.id); return alike(i, o) && !!i.locked === !!o.locked; })) && a.wall === b.wall && a.floor === b.floor && (a.ceiling ?? null) === (b.ceiling ?? null);
   // Two people changed what was `base`: one room out of both, piece by piece. Only pieces both of them touched can clash; there `first` ('mine' or
   // 'theirs') wins, and `clashes` names them. The caller still asks check() whether the two fit together. All four are what holds() gives.
   function merge(base, mine, theirs, first = 'theirs') {
@@ -864,7 +866,8 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
         if (pick) { const lock = m && t && !!m.locked !== !!(b || {}).locked ? m.locked : (t || m).locked; out.push({ ...clone(pick), ...(l === 'items' ? { locked: !!lock } : {}) }); }
       } return out;
     }, one = k => (mine[k] !== base[k] && (first === 'mine' || theirs[k] === base[k]) ? mine[k] : theirs[k] ?? mine[k]);
-    return { room: { items: list('items'), fittings: list('fittings'), wall: one('wall'), floor: one('floor') }, clashes };
+    const hasCeiling = [base, mine, theirs].some(r => Object.hasOwn(r, 'ceiling')), b = base.ceiling ?? null, m = Object.hasOwn(mine, 'ceiling') ? mine.ceiling ?? null : b, t = Object.hasOwn(theirs, 'ceiling') ? theirs.ceiling ?? null : b;
+    return { room: { items: list('items'), fittings: list('fittings'), wall: one('wall'), floor: one('floor'), ...(hasCeiling ? { ceiling: m !== b && (first === 'mine' || t === b) ? m : t } : {}) }, clashes };
   }
   // A house another browser saved. Its lights and lamps come along, each one checked: normalise() leaves them out of a scan.
   function openHouse(raw) {
@@ -895,7 +898,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   // Why placeNew found nowhere: 'path' (there is floor for it, but it would shut something off; `id` is what, once), 'door' (the only free floor big enough
   // is in front of a door), 'overlap' (the furniture leaves no such spot), 'both', 'wall' (the room itself is too small) or null (none of these).
   function whyNowhere(room, it, id = null) {
-    if (room.source === 'measured-ceiling' && (it.lift || 0) + it.h > room.height + 1e-6) return { kind: 'ceiling' };
+    const ceiling = ceilingOf(room); if (ceiling != null && (it.lift || 0) + it.h > ceiling + 1e-6) return { kind: 'ceiling' };
     const g = id && group(room, id, true), bare = clone(room); if (g) bare.items = bare.items.filter(i => i.id !== g.base.id); const b = bounds([bare]), clear = [], seen = {};
     const turns = [...new Set(edges(bare.poly).map(e => Math.round(((Math.atan2(e.n[0], e.n[1]) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2) * 1e3) / 1e3))].slice(0, 3).flatMap(t => [t, t + Math.PI / 2]);
     for (const rot of turns) for (let x = b.x0; x <= b.x1; x += .05) for (let z = b.z0; z <= b.z1; z += .05) {
@@ -1027,5 +1030,5 @@ Reply with JSON only, in this shape:
     const mid = Math.max(left + w / 2, Math.min(right - w / 2, x)), above = Math.min(y, y0 + 26) - 16 - h, under = above < top;
     return { x: mid - w / 2, y: Math.max(top, Math.min(bottom - h, under ? y1 + 14 : above)), under, tip: Math.min(w - 22, Math.max(22, x - (mid - w / 2))) };
   }
-  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, tryHere, placeNew, whyNowhere, whereFits, doorIn, merge, sameRoom, openHouse, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, itemIssues, newIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, defaultRoom, roomInText, requestRoom, mentions, limitIn, foreignBudget, landChanges, takeAnswer, twin, planAnswer, planTries, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
+  return { NAME, rowsShown, barSpot, movable, group, toWall, slide, land, turnAt, turnPiece, inSpot, fits, swapPiece, tryHere, placeNew, whyNowhere, whereFits, doorIn, merge, sameRoom, openHouse, holds, restore, makeHistory, inWords, reason, TYPES, clone, uid, roomsOf, findRoom, shift, bounds, turnRoom, behind, shareDoors, normaliseHouse, fromStructure, addRoom, moveRoom, rejoin, furnishable, segDist, corners, edges, area, inside, overlap, openingEnds, doorZones, ceilingOf, itemIssues, newIssues, check, spend, settle, normalise, fromRoomPlan, load, scale, loadCatalog, asItem, furnish, lightUp, defaultRoom, roomInText, requestRoom, mentions, limitIn, foreignBudget, landChanges, takeAnswer, twin, planAnswer, planTries, sums, shortlist, applyPlan, playChanges, basicPlan, makeoverPrompt, estimatePrompt, parseJson, fromEstimate, makeover, houseJobs, deg, readScan, refusal, houseTitle, buildTimes, absentRoom, SCAN_MOST: MOST };
 });

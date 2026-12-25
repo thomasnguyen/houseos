@@ -16,6 +16,14 @@ const other = edit((h) => { is(h, 'armchair').x -= .1 }), clash = C.merge(base, 
 assert(!C.sameRoom(base, mine) && C.sameRoom(base, C.clone(base))); { const again = C.openHouse(JSON.parse(JSON.stringify(house))); for (const [k, r] of C.roomsOf(again).entries()) assert(C.sameRoom(r, C.roomsOf(house)[k]), r.name + ' comes back as it was saved') }
 // a piece from a shop
 const thing = (type, w, d, h = .8) => C.asItem({ sku: 'link-1', name: 'From a shop', type, w, d, h, price: 1, color: '#aaaaaa' }), sofa = is(room, 'sofa').id, yes = C.tryHere(room, sofa, thing('sofa', 2.28, .95)), no = C.tryHere(room, sofa, thing('sofa', 3.4, 1.6)); assert(yes.fits); assert.deepEqual(C.check({ ...room, ...yes.room }, { baseline: room }), []); assert.equal(no.fits, false); assert.equal(no.why.kind, 'overlap'); assert(C.sameRoom(base, room), 'trying changes nothing')
+{ // A scan's wall height is not a confirmed ceiling. An explicit height is shared room metadata.
+  const scan = { ...room, source: 'lidar', height: 2.4 }, tall = thing('shelf', .5, .5, 2.5);
+  assert.equal(C.ceilingOf(scan), null); assert.equal(C.ceilingOf({ ...scan, ceiling: 2.4 }), 2.4); assert.equal(C.ceilingOf({ ...scan, source: 'measured-ceiling' }), 2.4); assert.equal(C.ceilingOf({ ...scan, ceiling: null }), null);
+  assert.equal(C.whyNowhere({ ...scan, ceiling: 2.4 }, tall).kind, 'ceiling'); assert(!C.itemIssues(scan, tall).some(i => i.kind === 'ceiling')); assert(C.itemIssues({ ...scan, ceiling: 2.4 }, tall).some(i => i.kind === 'ceiling'));
+  const b = { ...base, ceiling: null }, m = { ...mine, ceiling: 2.4 }, t = { ...theirs, ceiling: null }, merged = C.merge(b, m, t).room;
+  assert.equal(merged.ceiling, 2.4); assert.equal(is(merged, 'sofa').locked, true); assert.equal(C.merge({ ...b, ceiling: 2.4 }, { ...mine }, { ...theirs, ceiling: null }).room.ceiling, null, 'old undo snapshots do not restore the old ceiling');
+  assert.equal(C.normalise({ ...scan, ceiling: 2.4 }).ceiling, 2.4); assert.equal(C.normalise({ ...scan, ceiling: 9 }).ceiling, undefined);
+}
 const kitchen = C.roomsOf(house).find((r) => r.name === 'Kitchen'), long = C.tryHere(kitchen, is(kitchen, 'dining table').id, thing('dining table', 3, 1, .75)); assert.equal(long.why.kind, 'door'); assert.equal(C.doorIn(kitchen, long.at).length, 4, 'the doorway to show'); const spot = C.placeNew(kitchen, thing('sofa', 1.6, .8)); if (spot) assert.deepEqual(C.check({ ...kitchen, ...spot.room }, { baseline: kitchen }), []); assert.equal(C.placeNew(kitchen, thing('sofa', 6, 3)), null)
 
 for (const [w, d, h, yes] of [[2.27, .949, .829, true], [2.286, .914, .826, true], [3.175, 1.626, .635, false]]) assert.equal(C.whereFits(C.roomsOf(house), thing('sofa', w, d, h))[0].v.fits, yes, 'the examples on the first screen (web/examples.json), at the sizes docs/links.md has for them: two fit and one does not')

@@ -11,6 +11,7 @@ export type Room = {
   name: string;
   source: string;
   height: number;
+  ceiling?: number | null;
   poly: number[][];
   openings: Doc<'rooms'>['openings'];
   wall: string;
@@ -55,8 +56,8 @@ export const Core = CoreJs as unknown as CoreFunctions;
 export const CATALOG = Core.loadCatalog(sampleCatalog);
 
 export function toRoom(row: Doc<'rooms'>): Room {
-  const { roomId, ground, name, source, height, poly, openings, wall, items, fittings } = row;
-  return { id: roomId, name, source, height, poly, openings, wall, floor: ground, items, fittings };
+  const { roomId, ground, name, source, height, ceiling, poly, openings, wall, items, fittings } = row;
+  return { id: roomId, name, source, height, ceiling: ceiling ?? null, poly, openings, wall, floor: ground, items, fittings };
 }
 
 export function toHouse(house: Doc<'houses'>, rows: Doc<'rooms'>[]): House {

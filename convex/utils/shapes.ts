@@ -75,6 +75,7 @@ const sentRoom = v.object({
   name: v.optional(text),
   source: v.optional(v.union(text, number)), // kept from a scan file as it was written; clean.ts makes it text
   height: v.optional(number),
+  ceiling: v.optional(v.union(number, v.null())),
   poly: v.optional(outline),
   openings: v.optional(v.array(sentOpening)),
   wall: v.optional(text),
@@ -139,6 +140,7 @@ export const askAnswer = v.object({
     source: text,
     poly: outline,
     height: number,
+    ceiling: v.optional(v.union(number, v.null())),
     openings: v.array(storedOpening),
     items: v.array(storedPiece),
     wall: text,

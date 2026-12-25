@@ -29,6 +29,7 @@ export default defineSchema({
     name: v.string(),
     source: v.string(),
     height: v.number(),
+    ceiling: v.optional(v.union(v.number(), v.null())),
     poly: v.array(v.array(v.number())),
     openings: v.array(storedOpening),
     wall: v.string(),

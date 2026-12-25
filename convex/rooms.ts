@@ -21,6 +21,7 @@ export const save = mutation({
     fittings: v.array(sentFitting),
     wall: v.optional(v.string()),
     floor: v.optional(v.string()),
+    ceiling: v.optional(v.union(v.number(), v.null())),
     baseVersion: v.number(), // the version this change was made to
     visitor: v.string(),
   },
@@ -37,6 +38,7 @@ export const save = mutation({
     if ((args.wall && !isColour(args.wall)) || (args.floor && !FLOORS.includes(args.floor))) {
       return refuse('bad', 'That colour or floor couldn’t be read.');
     }
+    if (args.ceiling != null && (!Number.isFinite(args.ceiling) || args.ceiling < 1.8 || args.ceiling > 6)) return refuse('bad', 'Use a ceiling height from 1.8 to 6 metres.');
     if (args.baseVersion !== row.version) {
       return refuse('stale', 'Someone else just changed this room. You’re seeing their version now.');
     }
@@ -56,13 +58,14 @@ export const save = mutation({
       fittings: cleanFittings(args.fittings),
       wall: args.wall || was.wall,
       floor: args.floor || was.floor,
+      ceiling: args.ceiling === undefined ? was.ceiling : args.ceiling,
     };
     const why = refusal(next, was, row.first);
     if (why) return refuse('fit', why);
 
     const version = row.version + 1;
-    const { fittings, wall, floor: ground } = next;
-    await ctx.db.patch(row._id, { items, fittings, wall, ground, version });
+    const { fittings, wall, floor: ground, ceiling } = next;
+    await ctx.db.patch(row._id, { items, fittings, wall, ground, ceiling, version });
     return { ok: true as const, version };
   },
 });

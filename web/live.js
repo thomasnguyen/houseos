@@ -38,7 +38,8 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
     hush(at); if (!await later(join(), 9000)) throw new Error('off'); const first = await later(new Promise((ok, no) => { const stop = watch('houses.get', { slug: at }, (d) => { ok({ d, stop }); if (slug === at) heard(d); }, no); }), 12000);
     if (!first.d) { first.stop(); return null; } house = C.openHouse(first.d.house); attach(at, first.d.versions, house, first.stop, first.d.canEdit === false, first.d.pendingEdit === true); return house;
   }
-  const holds = (r) => C.holds(r);
+  // Ceiling is shared room metadata, not part of furniture undo history.
+  const holds = (r) => ({ ...C.holds(r), ceiling: r.ceiling ?? null });
   function attach(at, versions, h, stop, only = false, pending = false) { // only: this link is only for looking. The server refuses everything else by itself; the page just doesn't offer it
     leave(); slug = at; look = only; pendingEdit = pending; hush(at); house = h; view = () => now(at)?.view || null; rooms = new Map(C.roomsOf(h).map((r) => [r.id, { r, v: versions?.[r.id] ?? 0, base: holds(r), latest: null, on: false, more: false, refused: null, wait: -1 }])); stops.push(stop); follow();
   }
@@ -81,7 +82,7 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
       if (clash) tell(`${who(r.id)} changed the ${low(r)} at the same moment. Theirs is showing.`, { ms: 0, label: 'Use mine', act: () => insist(rm, mine) }); draw();
     }
     if (look || revoked || !dirty(rm) || rm.v < 0 || rm.wait === rm.v) return; const sent = holds(r); if (rm.refused && C.sameRoom(rm.refused, sent)) return;
-    const a = await call('mutation', 'rooms.save', { slug, roomId: r.id, items: sent.items, fittings: sent.fittings, wall: sent.wall, floor: sent.floor, baseVersion: rm.v, visitor });
+    const a = await call('mutation', 'rooms.save', { slug, roomId: r.id, items: sent.items, fittings: sent.fittings, wall: sent.wall, floor: sent.floor, ceiling: sent.ceiling, baseVersion: rm.v, visitor });
     if (a?.ok) { rm.v = Math.max(rm.v, a.version); rm.base = sent; rm.refused = null; rm.more = true; return; }
     if (a?.kind === 'stale') { if (rm.latest?.v > rm.v) rm.more = true; else { rm.wait = rm.v; setTimeout(() => { if (rm.wait === rm.v) { rm.wait = -1; poke(); } }, 5000); } return; } // theirs is on its way to us
     rm.refused = sent; if (a?.kind === 'busy') { setTimeout(() => { rm.refused = null; poke(); }, 6000); return; }
@@ -93,7 +94,7 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   async function adopt(r, next, cur, asking) {
     if (C.sameRoom(cur, next)) return true; const V = view(), ps = pairs(cur, next); if (!V?.arranger) { Object.assign(r, C.clone(next)); return true; }
     await V.prepare(r.id, next, ps); if (V.arranger.engaged(r.id, asking) || !C.sameRoom(holds(r), cur)) return false;
-    V.arranger.moved(r.id, (was) => C.merge(cur, was, next, 'mine').room); V.drawnAs(r.id); Object.assign(r, C.clone(next)); V.become(r.id, ps, { now: V !== now().view }); V.arranger.resync(r); return true;
+    V.arranger.moved(r.id, (was) => { const merged = C.merge(cur, was, next, 'mine').room; delete merged.ceiling; return merged; }); V.drawnAs(r.id); Object.assign(r, C.clone(next)); V.become(r.id, ps, { now: V !== now().view }); V.arranger.resync(r); return true;
   }
   const low = (r) => r.name.toLowerCase(), who = (id) => { const l = people().filter((o) => o.roomId === id && !o.looking); return l.length === 1 ? l[0].name : 'Someone else'; };
 

@@ -31,7 +31,7 @@ if (captured) {
     savedPages.set(link.url, { markdown: saved.markdown, metadata, json: { is_furniture_product: model.is_furniture_product, kind: model.kind, colour: model.colour } })
   }
 }
-if (WEBKIT && !['replace view-only link', 'replace edit link', 'unconfirmed prices in totals', 'unconfirmed price changes', 'foreign currency in totals', 'typed after a failed read'].includes(only)) throw new Error('--webkit needs one of the supported --only scenarios')
+if (WEBKIT && !['replace view-only link', 'replace edit link', 'unconfirmed prices in totals', 'unconfirmed price changes', 'foreign currency in totals', 'typed after a failed read', 'confirmed ceiling'].includes(only)) throw new Error('--webkit needs one of the supported --only scenarios')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (what, f, ms = 12000) => { let v, e; for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { try { v = await f(); if (v) return v; e = null } catch (x) { e = x } } throw new Error(`waited too long: ${what}${e ? ' (' + e.message.slice(0, 200) + ')' : ''}`) }
 const free = () => new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)) }) }), DESK = [1440, 900], PHONE = [390, 844], shop = (k) => 'https://www.nice-sofas.example.com/p/' + k, ends = []
 
@@ -92,6 +92,20 @@ run('measured ceiling stops a tall piece', async (back, visit) => {
   const init = () => { const house = { name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'measured-ceiling', poly: [[0,0],[4,0],[4,5],[0,5]], height: 2.4, openings: [], items: [] }] }] }; localStorage.setItem('room-makeover-v2', JSON.stringify({ house, own: true })); localStorage.setItem('house-in-view', 'mine') }
   const v = await visit(DESK, '/?showroom', { init }); await v.go('Living room'); await v.paste(shop('nope')); await v.says(/Type the size/); await v.press('[data-link=type]'); await typed(v, [198, 90, 250]); const said = await v.says(/No sofa/); assert.match(said, /taller than the ceiling/i); assert.match(said, /without doors, windows or existing furniture/i); assert.equal(await v.page.locator('[data-link=spot]').count(), 0)
 })
+
+run('confirmed ceiling', async (back, visit) => {
+  const init = () => { const house = { name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'lidar', poly: [[0,0],[4,0],[4,5],[0,5]], height: 2.4, openings: [], items: [] }] }] }; localStorage.setItem('room-makeover-v2', JSON.stringify({ house, own: true })); localStorage.setItem('house-in-view', 'mine') }
+  for (const size of [DESK, PHONE]) {
+    const a = await visit(size, '/?showroom', { init }); await a.go('Living room'); await a.paste(shop('nope')); await a.says(/Type the size/); await a.press('[data-link=type]'); await typed(a, [198, 90, 250]); let said = await a.says(/No sofa/); assert.match(said, /ceiling height is not checked/i); assert.equal(await a.page.locator('[data-link=spot]').count(), 1);
+    const slug = a.slug(); await a.press('[data-link=ceiling]'); await a.page.fill('#ceiling-form [name=ceiling]', '20'); await a.press('#ceiling-form [type=submit]'); assert.match(await a.text('#ceiling-form .bad'), /1.8 to 6 metres/); await a.page.fill('#ceiling-form [name=ceiling]', '240'); await a.page.selectOption('#ceiling-form [name=ceilingUnit]', 'in'); assert.equal(await a.page.inputValue('#ceiling-form [name=ceiling]'), '94.5'); await a.page.selectOption('#ceiling-form [name=ceilingUnit]', 'cm'); await a.page.fill('#ceiling-form [name=ceiling]', '240'); await a.press('#ceiling-form [type=submit]'); said = await a.says(/No sofa/); assert.match(said, /taller than the ceiling/i); assert.equal(await a.page.locator('[data-link=spot]').count(), 0); await until('confirmed ceiling saved', async () => (await back.room(slug, 'Living room')).ceiling === 2.4);
+    const b = await visit(size, `/?house=${slug}`); await until('ceiling synced to another visitor', () => b.page.evaluate(() => window.Core.roomsOf(window.__house.house).find(r => r.name === 'Living room').ceiling === 2.4));
+    await a.press('[data-link=ceiling]'); await a.press('[data-link=ceilingClear]'); said = await a.says(/No sofa/); assert.match(said, /ceiling height is not checked/i); assert.equal(await a.page.locator('[data-link=spot]').count(), 1); await until('cleared ceiling synced', () => b.page.evaluate(() => window.Core.ceilingOf(window.Core.roomsOf(window.__house.house).find(r => r.name === 'Living room')) === null));
+  }
+}, { real: true })
+
+run('ceiling while trying a replacement', async (back, visit) => {
+  const a = await visit(DESK, '/?focus=room:Living%20room'), original = await a.item('sofa'); await a.paste(shop('fits')); await a.says(/^Fits/); const slug = a.slug(); await a.press('[data-link=ceiling]'); await a.page.fill('#ceiling-form [name=ceiling]', '240'); await a.press('#ceiling-form [type=submit]'); assert.match(await a.says(/^Fits/), /ceiling limit: 240 cm/i); await a.press('[data-link=back]'); await a.rest(); assert.equal((await a.item('sofa')).id, original.id, 'leaving the trial restores the original piece'); await until('ceiling survives furniture undo', async () => (await back.room(slug, 'Living room')).ceiling === 2.4);
+}, { real: true })
 
 run('measured door notice', async (back, visit) => {
   const init = () => { const house = { name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'measured-ceiling', poly: [[0,0],[4,0],[4,5],[0,5]], height: 2.4, openings: [{type:'door', edge:0, start:1, width:.8}], items: [] }] }] }; localStorage.setItem('room-makeover-v2', JSON.stringify({ house, own: true })); localStorage.setItem('house-in-view', 'mine') }
