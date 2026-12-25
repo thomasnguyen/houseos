@@ -2,7 +2,7 @@
 
 **Title:** HouseOS — Will it fit? Ask your home before you buy
 
-Each summary is under 280 characters, including spaces. Suggested: the fifth, which starts from the moment the app is for. The voice option reflects the builder’s reported real-microphone test on 24 December 2026 (`docs/live-runs.md`).
+Each summary is under 280 characters, including spaces. Suggested: the sixth, which starts from the moment the app is for. The voice option reflects the builder’s reported real-microphone test on 24 December 2026 (`docs/live-runs.md`).
 
 **1. The buying decision**
 
@@ -28,8 +28,20 @@ Each summary is under 280 characters, including spaces. Suggested: the fifth, wh
 
 (225 characters)
 
-**5. Recommended: the sofa that blocks the door**
+**5. The sofa that blocks the door**
 
 > The sofa arrives, and it blocks the door. Paste its link before you buy: HouseOS reads the real size, stands it in a 3D copy of your home and says yes, or no and why. Move things around together, live, or just say what you want. AI ideas have to fit too.
 
 (255 characters)
+
+**6. Recommended: it fits the room, not the door**
+
+> It fits the room. It won't fit through the door. Paste a furniture link before you buy: HouseOS reads the real size, stands it in a 3D copy of your home, checks the doors on the way in, and says yes, or no and why. Move things together, live, or just say what you want.
+
+(269 characters)
+
+**7. The door, and an AI held to the same rules**
+
+> It fits the room. It won't fit through the door. HouseOS reads a sofa's real size from the shop's link, stands it in a 3D copy of your home and checks your doors on the way in. Rearrange together, live, or just say what you want. The AI may only suggest what fits.
+
+(264 characters)
