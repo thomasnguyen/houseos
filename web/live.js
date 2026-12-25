@@ -2,6 +2,7 @@
 // each room as it changes, brings in what other people change, says who is here, reads a shop's link and passes a request to Ask.
 // With no address it stays off and the page works as it does without it. It draws nothing itself: it tells home.js, which draws.
 const C = window.Core, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), guarded = (f) => { try { return f(); } catch { return null; } };
+export const FACES = ['mom', 'dad', 'kevin', 'grandma', 'sister', 'roommate', 'friend', 'cat']; // web/faces/<name>.jpg, and the same list in convex/presence.ts
 const BEAT = 10000, local = (h) => ['localhost', '127.0.0.1', '[::1]'].includes(h);
 export const slugIn = (search) => { const s = new URLSearchParams(search).get('house') || ''; return /^[\w-]{16,100}$/.test(s) ? s : ''; }; // the workbench uses ?house=sample and ?house=mine for its own two
 export const brokenIn = (search) => { const s = new URLSearchParams(search).get('house'); return s !== null && !/^(sample|mine)$/.test(s) && !slugIn(search); }; // a link to a house that lost its end on the way
@@ -99,10 +100,13 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   const low = (r) => r.name.toLowerCase(), who = (id) => { const l = people().filter((o) => o.roomId === id && !o.looking); return l.length === 1 ? l[0].name : 'Someone else'; };
 
   // ---------- who else is here ----------
+  // What this browser calls itself, kept here and sent with every beat: no account, and nothing is sent before there is a shared house
+  const ME = 'house-me', kept = guarded(() => JSON.parse(localStorage.getItem(ME))) || {}, self = { ...(typeof kept.name === 'string' && kept.name.trim() ? { name: kept.name.trim().slice(0, 20) } : {}), ...(FACES.includes(kept.face) ? { face: kept.face } : {}) }; hush(self.name);
+  async function iam(more) { Object.assign(self, more); hush(self.name); guarded(() => localStorage.setItem(ME, JSON.stringify(self))); await beat(); }
   let beating = 0, spot = '', soon = 0; const people = () => (me ? others.filter((o) => o.visitor !== me) : []); // until the server has said which one we are, nobody is shown
-  async function beat() { if (!slug || document.hidden) return; const [roomId, pieceId] = spot.split('|'); try { const a = await call('mutation', 'presence.beat', { slug, visitor, ...(roomId ? { roomId } : {}), ...(pieceId ? { pieceId } : {}) }); if (a?.visitor && a.visitor !== me) { me = a.visitor; draw(); } } catch (e) { console.warn(e.message); } }
+  async function beat() { if (!slug || document.hidden) return; const [roomId, pieceId] = spot.split('|'); try { const a = await call('mutation', 'presence.beat', { slug, visitor, ...(roomId ? { roomId } : {}), ...(pieceId ? { pieceId } : {}), ...self }); if (a?.visitor && a.visitor !== me) { me = a.visitor; draw(); } } catch (e) { console.warn(e.message); } }
   function follow() {
-    beat(); beating = setInterval(beat, BEAT); const s = slug, clean = (l) => (Array.isArray(l) ? l : []).slice(0, 30).map((o) => ({ visitor: String(o.visitor), name: String(o.name || 'Someone').slice(0, 24), colour: /^#[0-9a-f]{6}$/i.test(o.colour) ? o.colour : '#d6e8ff', roomId: o.roomId || null, pieceId: o.pieceId || null, looking: o.looking === true }));
+    beat(); beating = setInterval(beat, BEAT); const s = slug, clean = (l) => (Array.isArray(l) ? l : []).slice(0, 30).map((o) => ({ visitor: String(o.visitor), name: String(o.name || 'Someone').slice(0, 24), face: FACES.includes(o.face) ? o.face : null, colour: /^#[0-9a-f]{6}$/i.test(o.colour) ? o.colour : '#d6e8ff', roomId: o.roomId || null, pieceId: o.pieceId || null, looking: o.looking === true }));
     stops.push(watch('presence.list', { slug: s }, (l) => { const n = clean(l); if (JSON.stringify(n) !== JSON.stringify(others)) { others = n; draw(); } })); stops.push(watch('products.list', { slug: s }, (l) => { products = new Map((Array.isArray(l) ? l : []).map(product).filter(Boolean).map((p) => [p.sku, p])); draw(); }));
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { beat(); poke(); } });
@@ -130,5 +134,5 @@ export function createLive({ draw, now, took, tell, started = () => {}, hush = (
   }
   async function voice() { const s = await ensure(); return later(call('action', 'voice.token', { slug: s, visitor }), 12000); }
 
-  return { locate, get there() { return there; }, get api() { return api; }, start, open, ensure, poke, here, read, size, fit, ask, voice, get on() { return !!status; }, get status() { return status || {}; }, get slug() { return slug; }, get house() { return slug ? house : null; }, get off() { return away; }, get revoked() { return revoked; }, get pendingEdit() { return pendingEdit; }, people, product: (sku) => products.get(sku) || null, products: () => [...products.values()].filter(whole), link, viewLink, resetViewLink, prepareEditLink, cancelEditLink, finishEditLink, locked, get saved() { return [...rooms.values()].every((rm) => !dirty(rm)); } };
+  return { locate, get there() { return there; }, get api() { return api; }, start, open, ensure, poke, here, read, size, fit, ask, voice, get on() { return !!status; }, get status() { return status || {}; }, get slug() { return slug; }, get house() { return slug ? house : null; }, get off() { return away; }, iam, get self() { return (me && others.find((o) => o.visitor === me)) || null; }, get picked() { return !!(self.name || self.face); }, get revoked() { return revoked; }, get pendingEdit() { return pendingEdit; }, people, product: (sku) => products.get(sku) || null, products: () => [...products.values()].filter(whole), link, viewLink, resetViewLink, prepareEditLink, cancelEditLink, finishEditLink, locked, get saved() { return [...rooms.values()].every((rm) => !dirty(rm)); } };
 }
