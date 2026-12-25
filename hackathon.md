@@ -21,6 +21,16 @@
 - **Phone test:** the builder reports that another person tried the live app on a phone: pasting a furniture link, moving an item and asking for green walls by voice all worked. We have no direct notes from that person (`docs/live-runs.md`).
 - **Real shop pages:** eight new links were selected before the test; an agent checked the shop pages separately before the app read them. Sizes were right on the six pages that could be checked. One of those had a wrong price, one page was gone and one answer could not be checked. The price fix has not been retested end to end (`docs/fresh-links.md`).
 
+## Why HouseOS stands out
+
+**A shop link becomes a spatial decision.** HouseOS brings real product dimensions into a shared 3D home, checks walls, doors, furniture and known ceiling height, and gives a concrete reason when a piece fails. When the page is ambiguous, it asks for the missing measurements.
+
+**AI suggestions have a physical guardrail.** A person can type or speak a redesign. The model proposes the changes; the same deterministic fit engine checks them in the browser and on Convex before they are saved. Its overlap calculation agreed with an independent geometry oracle on 20,000 seeded pairs.
+
+**Collaboration is built into the house.** Rooms sync live with versioned saves. People can share an edit or view-only link, see who is present, and replace a view-only link if they need to stop future access. The two-door and link-replacement flows have also been exercised on the deployed site.
+
+**Four partners do real work.** Convex runs the shared state and checks, Firecrawl reads furniture pages, AssemblyAI turns speech into requests, and Sentry receives scrubbed browser errors. The tests and limits below distinguish live results from local stand-ins.
+
 ## How it works
 
 1. **Start from a house.** Use the sample, enter width, length, ceiling height and up to two doors, or open a scan (`web/start.js`).

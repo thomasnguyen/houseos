@@ -6,7 +6,7 @@
 
 *The real page, with a real shop's sofa. Its size and price were read from the shop's page. The 3D shape is our nearest model, stretched to that size.*
 
-Shops tell you a sofa is 228 cm wide. They can't tell you it blocks your kitchen door. HouseOS puts the piece in a 3D house at its real size, says yes or no, and shows you what is in the way.
+HouseOS turns a furniture link into a decision you can actually use: it brings the piece into a shared 3D home at its stated size, checks walls, doors and furniture, and explains what fits or gets in the way. Type or speak a redesign and the same fit rules check the AI’s proposals before they are saved.
 
 **Live app:** [determined-okapi-225.convex.site](https://determined-okapi-225.convex.site/?showroom) · [The film, 59 seconds, no sound needed](docs/demo.mp4) · [Build log](hackathon.md) · [How it changed, in pictures](docs/progress.md) · [What is faked](docs/FAKED.md) · [The link test](docs/links.md)
 
