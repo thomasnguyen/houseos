@@ -13,7 +13,7 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T01:29:29Z
+- **Last updated:** 2026-12-25T01:33:19Z
 
 ## What we have demonstrated
 
@@ -37,7 +37,7 @@
 - **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
-**Tests:** `npm test` covers the fit check, page reading, access, input shapes and slow or failing AI calls. On 24 December `npm run test:convex` ran the backend on a local Convex: two clients received live edits, stale saves and impossible fits were refused, and view-only access and rate limits were checked. Firecrawl, the model and AssemblyAI were stand-ins (`tools/play-convex.mjs`).
+**Tests:** `npm test` covers fit, page reading, access and AI failures. An independent polygon-clipping calculation agreed with the intersection check on 20,000 seeded rectangle pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December `npm run test:convex` checked live updates, stale saves, fit rejection, view-only access and limits on local Convex; the external services were stand-ins (`tools/play-convex.mjs`).
 
 ## Known limits
 
