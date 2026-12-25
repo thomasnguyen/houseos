@@ -10,144 +10,123 @@
 - **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, firecrawl, assemblyai, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions, crons, scheduled functions, realtime queries, registered components
-- **Auth:** none
-- **Sharing:** a house has two links. Anyone holding the first can edit the house, so share it only with people you trust. The view-only link shows changes live, and the server refuses the rest (`convex/utils/access.ts`, `test/access.test.mjs`). Tested on a local Convex and tried live with two browsers.
+- **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-24T23:15:34Z
+- **Last updated:** 2026-12-25T01:04:37Z
 
-Type a rectangular room's width, length and ceiling height. Add one door; windows and existing furniture are absent. Taller pieces are refused; rooms without a measured ceiling do not check height. Tested locally.
+## How it works
+
+1. **Start from a house.** Use the sample house, type in a room's width, length and ceiling height with one door, or open a scan file (`web/start.js`).
+2. **Paste a shop's link.** The server reads the page and finds the name, price and size. If the size isn't clear, the app asks for it (`web/link.js`, `convex/products.ts`).
+3. **Get an answer.** One file, `web/core.js`, decides what fits: walls, doorways, a clear way through, other furniture, and the ceiling if it was measured. The browser runs it while you drag; the server runs the same file again before it saves.
+4. **Change the room by asking**, typed or spoken. The AI only proposes. Every change it names goes through the same check, and what doesn't fit is sent back to it, three rounds at most (`ask.js`, `convex/asks.ts`).
+5. **Share it.** Everyone on the link sees each move, and who is there (`web/live.js`, `web/share.js`).
 
 ## Partner evidence
 
-- **Convex:** saves a house room by room, pushes every change to everyone on its links, shows who is there, and refuses a save that is out of date or doesn't fit. The fit check is `web/core.js`, the same file the browser runs. Crons clear away people who left; the rate limiter caps every paid call per house and for the whole site (`convex/schema.ts`, `convex/rooms.ts`, `convex/presence.ts`, `convex/crons.ts`, `web/live.js`). Deployed on 2026-12-24; on the live site a chair moved in one window moved in the other.
-- **Firecrawl:** reads a shop page with one scheduled scrape call. Plain code finds the name, price and size in its text and asks the person for what is missing (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three examples are read this way once a day at most for the site; a saved reading of 2026-12-23, marked as saved, stands in when that fails, is over the limit or has no key (`convex/utils/readings.ts`, `convex/utils/examples.ts`). On 2026-12-24 all three were read once live in 2 to 4 seconds; the fallback has only been tried locally, against a stand-in. On 2026-12-23, of 8 real shop links chosen beforehand, 5 read right, 2 asked for the size, 1 wrong. An agent checked them, not a person; the fault was fixed afterwards and the held-out set was not run again. After the repair, eight readings of three used links had the right size and price; those links had failed before or were examples, and were read minutes apart, so this is no new accuracy score (`docs/links.md`). On 2026-12-24, 8 new links chosen beforehand were read live once. Sizes were right on all 6 pages that could be checked, by an agent; the other two were a deleted page and one we couldn't check. By our stricter rule, where a wrong price makes the link wrong: 5 right, 1 wrong, 1 failed, 1 unchecked. The builder, not an independent tester, compared those six with the shops' pages, with answers in view, and reported every given size and price matched. The wrong one gave the price of a set of two chairs as the price of one; that was fixed afterwards, tested on made-up pages and not read live again (`docs/fresh-links.md`). Conflicting single and set signals omit the price; tested on made-up pages.
-- **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). A computer-spoken phrase came back right; on 2026-12-24, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed (`docs/live-runs.md`).
-- **Sentry:** errors from visitors' browsers, started only when the backend holds `SENTRY_DSN`. Each report is rebuilt from a short list of fields before it leaves (`convex/status.ts`, `web/errors.js`, `tools/vendor.mjs`). The first report, on 2026-12-23, asked Sentry to note the visitor's internet address. That was fixed, and on 2026-12-24 a test error from the live site went out without it and Sentry accepted it (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
-- **Not a partner, the model behind Ask:** called from a scheduled action. Our code throws out what doesn't fit and asks again, three tries at most (`convex/model.ts`, `convex/asks.ts`, `ask.js`). A slow call gets a second one beside it (`convex/utils/relay.ts`): the slowest of the same 12 live requests went from 49 to 29 seconds (`docs/live-runs.md`).
+- **Convex:** the backend and the hosting. Each room is its own row with a version number; a save made to an older version is refused, so two people can't overwrite each other (`convex/rooms.ts`). Pages subscribe to the house, the people in it, the links and the answers. Slow work, a page to read or a question to the AI, is a mutation that schedules an action, and the result arrives through the subscription. Prices and sizes in a save are replaced by our own records. Two crons clear away people who left and old answers. The rate limiter gives each paid service three limits: per house, per hour and per day for the whole site (`convex/utils/limits.ts`). `test/access.test.mjs` lists every public function and fails when a new one isn't marked for editing or looking; nine refuse the view-only link.
+- **Firecrawl:** one scrape call per link, from a scheduled action. Plain code, not a model, picks the name, price and size out of the page's text (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links are read live the same way, once a day for the whole site, in 2 to 4 seconds on 2026-12-24 (`convex/utils/readings.ts`). Results of 16 links chosen beforehand are under Known limits.
+- **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API; the request sends itself when you stop talking (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). On 2026-12-24 the builder said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed (`docs/live-runs.md`).
+- **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). A test error from the live site was accepted on 2026-12-24 without the visitor's internet address (`tools/check-live-sentry.mjs`).
+- **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
+
+**Tests:** `npm test` covers the fit check, page reading, access, input shapes and slow or failing AI calls. Scripts then play the app in Chrome at desktop and phone sizes: two people in one house, Ask, sharing, sound and the landing page. `tools/play-convex.mjs` runs the backend on a real local Convex.
+
+## Known limits
+
+- **Link reading is good, not perfect, and the samples are small.** 2026-12-23, 8 held-out links: 5 right, 2 asked for the size, 1 wrong. 2026-12-24, 8 new ones: sizes right on all 6 pages that could be checked, one page was gone, one couldn't be checked; one of the six had a wrong price, for two chairs instead of one. An agent did the checking; the builder, not an independent tester, then compared those six with the shops' pages, with the answers in view, and reported that every given size and price matched. Both faults were fixed afterwards; neither set was run again, and the price fix has only been tested on made-up pages (`docs/links.md`, `docs/fresh-links.md`).
+- **An example link can show a saved reading** of 2026-12-23 when its page can't be read. The card says so. That has only been tried locally.
+- **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
+- **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
+- **No accounts.** Whoever has the edit link can change the house, and a link can't be taken back.
+- **The iPhone scanner, a separate app, has never run on a phone,** only in a simulator. A real home that Apple scanned with RoomPlan opens correctly. The scan in the landing page's film is an illustration, and the catalog's products and prices are made up (`docs/FAKED.md`).
+- **One real phone so far.** On 2026-12-24 the builder used the live site on an iPhone 16 Pro, asked by voice for green walls and got them, and reported that the rest worked too. The steps were not written down one by one, and no Android phone has been tried (`docs/live-runs.md`).
 
 ## Log
 
 ### 2026-12-22 - d296d8f
-The first commit was already a working version: a room editor with a fit check,
-a scan file format, a makeover planner, and an iPhone scanner, so far run only
-in a simulator (`web/core.js`, `server.js`, `ios/`). Then our own 3D models: 35
-pieces, kitchens, baths and stairs (`web/models/`). The catalog's names and
-prices are made up. No Convex yet.
+The first commit was already a working version, before any Convex: a room editor
+with a fit check, a scan file format, a makeover planner and an iPhone scanner
+(`web/core.js`, `server.js`, `ios/`). Then our own 3D models: 35 pieces,
+kitchens, baths and stairs (`web/models/`).
 
 ### 2026-12-22 - aeb6242
-The first screen became a lit two-floor house at night, seen room by room
-(`web/house.js`, `web/home.js`). Ask moved to the server, where `web/core.js`
-checks every change an AI suggests (`ask.js`, `server.js`). On 12 test requests
-the chosen model made the right change each time, one of them too slowly for the
-app. That mixes two versions of the instructions, and no person checked it
-(`docs/ai-results.md`).
+The first screen became a lit two-floor house at night (`web/house.js`). Ask
+moved to the server. The chosen model made the right change on all 12 test
+requests, one too slowly for the app; that mixes two versions of the
+instructions, and no person checked it (`docs/ai-results.md`).
 
 ### 2026-12-22 - 70b59df
 Furniture can be moved, turned, locked and swapped, with undo, and a bad spot is
-refused with the reason (`web/arrange.js`). You can open your own scan file and
-watch the house build itself (`web/build.js`).
+refused with the reason (`web/arrange.js`). An opened scan builds itself room by
+room (`web/build.js`).
 
 ### 2026-12-23 - 91275e5
 A new interface: one bar at the bottom, no side panel (`web/dock.js`). Ask
 changes the room in front of you, with one undo for the whole answer
 (`web/lamp.js`).
 
-### 2026-12-23 - 6b86d8b
-Ask got its own mark, a small hanging lamp (`web/lamp.js`). A landing page shows
-how a scan becomes the house (`web/landing.html`, `web/landing/`). Its scan is
-an illustration drawn from the sample file (`docs/FAKED.md`).
-
 ### 2026-12-23 - 7b0b946
-The landing film follows the scroll and leads into the showroom without a jump
-(`web/landing/film.js`, `web/landing/page.js`).
-
-### 2026-12-24 - f976fc2
-Sound: recorded buttons, and furniture and lamps made in code. Silent until a
-tap, and one button turns it off (`web/sound.js`, `web/landing/foley.js`).
+A landing page whose film follows the scroll and leads into the showroom without
+a jump (`web/landing/film.js`, `web/landing/page.js`). Sound came next, silent
+until a tap (`web/sound.js`).
 
 ### 2026-12-24 - d57bd56
-Convex and four other partners were planned then. Paste a shop's link: the piece
-at its real size, a yes, or a no with the reason (`web/link.js`,
-`convex/products.ts`). Share a house by link and work in it together
-(`web/share.js`, `web/live.js`, `convex/rooms.ts`, `convex/presence.ts`). Ask
-could run through Convex and Hedra, by typing or by voice (`convex/asks.ts`,
-`convex/voice.ts`). Errors are cleaned before they leave the browser
-(`web/errors.js`). Tested on a local Convex with stand-ins for the partners
-(`tools/play-convex.mjs`).
+Convex and the partners: shop links, shared houses, Ask by typing or voice, and
+cleaned error reports, tested on a local Convex with stand-ins for the partners
+(`tools/play-convex.mjs`). Hedra was planned too, and dropped before it ever ran
+because it asks for $20 up front.
 
 ### 2026-12-24 - 38920cb
-First live runs, and the sound merged in. Twenty shop links, chosen before the
-app had read any (`test/links/links.json`), went through Firecrawl. Reading
-adverts as the product turned up in development and was fixed. Of the 8 held-out
-links, 5 were right, 2 asked for the size and 1 was wrong: an agent's check, not
-a person's. The fault was fixed and the set was not run again (`docs/links.md`).
-AssemblyAI heard one test phrase right and Sentry took one report
-(`docs/live-runs.md`). Paid calls got hourly limits for the whole site
-(`convex/utils/limits.ts`). The demo was filmed on the running app
-(`docs/demo.mp4`). Pages don't read the same each time: of three fresh readings
-made for the film, one was right and two asked for the size. Hedra has no key
-and has not run, and nothing is deployed.
+First live runs. Twenty shop links, chosen before the app had read any, went
+through Firecrawl (`test/links/links.json`). Reading adverts as the product
+turned up and was fixed. Sentry's first report asked it to note the visitor's
+internet address; that was fixed too (`docs/live-runs.md`).
 
 ### 2026-12-24 - 3bace49
-The same page read differently because a language model chose the lines. Plain
-code now finds them (`convex/utils/find.ts`, `convex/utils/main.ts`). Eight
-fresh readings of the three example links were right; the held-out result stands
-and was not run again (`docs/links.md`). The three example links now show a
-dated reading of 2026-12-23, kept in `convex/utils/examples.ts` until 2027-01-15
-(`docs/FAKED.md`).
+The same page could read differently each time: of three fresh readings, one was
+right and two asked for the size. A language model had been choosing the lines.
+Plain code now does (`convex/utils/find.ts`), and eight repeat readings of three
+used links were right, which is no new accuracy score.
 
 ### 2026-12-24 - 87c90df
-Put online: the backend on Convex and the site on Convex static hosting
-(`tools/make-public.mjs`, `convex/convex.config.ts`). A script in Chrome tried
-it: the example links gave two fits and one "Doesn't fit", a new shop link was
-read through Firecrawl, a chair moved in one window moved in the other, and
-AssemblyAI heard the test phrase. Hedra is off there, and no phone has been
-tried.
+Put online, backend and site both on Convex (`tools/make-public.mjs`). A chair
+moved in one window moved in the other.
 
 ### 2026-12-24 - efe5d68
-Moved here from the private repository it was built in. Commits and dates are
-real. Private notes and reference pictures were left out of every commit, vague
-messages were rewritten, and the two largest commits were split by subject:
-those parts share one time and say so. Old versions were rerun and
-photographed (`docs/progress.md`).
-
-### 2026-12-24 - 2583fc5
-Ask works on the live site. Hedra asks for $20 up front, so the model is the one
-our local server already used: gpt-oss-120b on Cloudflare Workers AI, with a
-quicker one standing by (`convex/model.ts`, `convex/status.ts`). Of 11 requests
-on the live site, all were answered, in 4 to 58 seconds; an agent read them, and
-two were weak: one said the catalog had no plant to add, one called a side table
-a matching nightstand (`docs/live-runs.md`).
+Moved here from the private repository it was built in, so GitHub shows a newer
+date than the commits. The commits and their dates are real. Private notes and
+reference pictures were left out, vague messages were rewritten, and the two largest commits were split
+by subject and say so (`docs/progress.md`).
 
 ### 2026-12-24 - df14b54
-The backend was made easier to read. What a browser may send is written down
-(`convex/utils/shapes.ts`) and anything else is refused. Three faults found on
-the way were fixed: a house wider than 100 m was let in, failed links could fill
-a house for good, and a large crowd that left was cleared only 500 at a time.
-Eight new shop links were read live once. Sizes were right on all 6 pages that
-could be checked; the other two were a deleted page and one we couldn't check.
-By our stricter rule, price included: 5 right, 1 wrong, 1 failed, 1 unchecked.
-The wrong one, a price for two chairs shown as the price of one, was fixed
-afterwards and not read live again (`docs/fresh-links.md`).
-
-### 2026-12-24 - 677a3b0
-The three example links used to show saved readings. Now they are read like a
-pasted link: one live read a day for each page, shared by everyone. The saved
-reading is left as a fallback and the card says when it is one
-(`convex/products.ts`, `convex/utils/readings.ts`). Put online the same day
-(c093ef9), where all three were read live.
+The backend was made easier to read, and what a browser may send is written down
+in one place (`convex/utils/shapes.ts`). Three faults found on the way were
+fixed: a house wider than 100 m was let in, failed links could fill a house for
+good, and a large crowd that left was cleared only 500 at a time.
 
 ### 2026-12-24 - c093ef9
 Ask's answer is carried in by up to five lit arrows, each named for its piece
-(`web/hands.js`). Speech sends itself after a short pause. Five live answers
-took 6 to 37 seconds. It first broke for a returning visitor whose browser mixed
-old and new scripts; that is fixed (`tools/make-public.mjs`).
+(`web/hands.js`). A returning visitor's browser mixed old and new scripts and the
+page broke; every script now has its own address per version.
 
 ### 2026-12-24 - a141e52
-Share now offers two links: "Can edit" and "Can only look". A viewer's page
-hides what would change the house, and the server refuses it whatever the page
-sends (`convex/utils/access.ts`, `web/share.js`). One test lists every function
-a browser can call and fails when a new one isn't marked as looking or editing
-(`test/access.test.mjs`). Tested with two windows on a local Convex, then live:
-five forged calls were refused, and an edit showed up for the viewer.
+A view-only link beside the one that edits (`convex/utils/access.ts`). On the
+live site five forged calls with it were refused, and an edit showed up for the
+viewer.
+
+### 2026-12-24 - d53c45d
+A real eleven-room RoomPlan home, published by Apple, opens with its walls, doors
+and furniture in place (`test/apple-home.json`). It exposed a hallway losing half
+its floor and cabinets standing on the ground; both are fixed.
+
+### 2026-12-24 - 55583e5
+Ask stopped waiting 40 seconds on one slow call. Timing it live also showed "Add
+a plant" being refused in 3 of 4 tries because of our own instructions; after the
+fix 4 of 4 worked (`docs/live-runs.md`).
+
+### 2026-12-24 - 666ef51
+Type in your own room, with no scan. Tried on the live site at desktop and phone
+sizes: the room came out as typed, the fit check
+refused a shelf taller than the ceiling, and the shared link opened the same room.

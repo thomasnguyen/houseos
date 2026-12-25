@@ -133,3 +133,7 @@ The usual answer is no quicker; the slow ones are. Twelve is a small number, and
 
 **A fault this showed.** "Add a plant by the window" was refused in 3 of the 4 tries, before and after alike: our instructions said not to add a piece the room already has "unless the person asks for another", and the room
 had both plants we sell. The wording was changed in `ask.js`. Then 4 of 4 tries added a plant and 2 of 2 "Add another lamp" added a lamp. Those ten requests, more of them large ones, took 8 to 26 seconds.
+
+## On a real phone, 2026-12-24
+
+The builder opened the live site on an iPhone 16 Pro and asked by voice for green walls. The walls turned green. They reported that everything else they tried worked too. This is the builder's own account: the steps, the browser and the sofa link were not written down, and nobody else has recorded a phone test. The iPhone scanner is a separate app and was not part of it.
