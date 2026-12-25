@@ -42,6 +42,7 @@ with `kind: 'look'` (`products.get`, `asks.get` and `products.fit` in the shape 
 | `houses.create` | mutation | `{ house, visitor }` (a Core house) → `{ ok, slug }` |
 | `houses.get` | query | `{ slug }` → `null` or `{ name, house, versions: { [roomId]: number }, canEdit }`, `house` put together from its rooms. `canEdit` is false for a view-only link |
 | `houses.viewLink` | mutation | `{ slug }` → `{ ok, viewSlug }`, made the first time it is asked for |
+| `houses.resetViewLink` | mutation | `{ slug }` → `{ ok, viewSlug }`; requires the edit link, replaces the view-only link and stops future queries and subscriptions with the old one. An existing viewer can keep data already received; the edit link stays valid |
 | `rooms.save` | mutation | `{ slug, roomId, items, fittings, wall?, floor?, baseVersion, visitor }` → `{ ok, version }`; or `kind: 'stale'` (someone else changed it), `kind: 'fit'` (core.js refused it) |
 | `presence.beat` | mutation | `{ slug, visitor, roomId?, pieceId? }`, about every 10 s and when either changes → `{ ok, visitor: your own public id }`, so the page can leave itself out of the list |
 | `presence.list` | query | `{ slug }` → `[{ visitor: public id that is not the secret one, name, colour, roomId, pieceId, looking }]`, `looking` for someone on a view-only link; stale people are removed by a scheduled job |
