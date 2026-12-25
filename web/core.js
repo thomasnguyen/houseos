@@ -85,6 +85,7 @@
   function itemIssues(room, it, others) {
     const out = [], c = corners(it);
     const pts = c.concat(c.map((p, i) => [(p[0] + c[(i + 1) % 4][0]) / 2, (p[1] + c[(i + 1) % 4][1]) / 2]));
+    if (room.source === 'measured-ceiling' && (it.lift || 0) + it.h > room.height + 1e-6) out.push({ id: it.id, kind: 'ceiling', text: `${it.name} is taller than the ceiling` });
     // Wall-shaped notches can poke into an item without catching its corners.
     const poked = room.poly.some(p => { const [x, z] = spin(p[0] - it.x, p[1] - it.z, -it.rot); return Math.abs(x) < it.w / 2 - TOL && Math.abs(z) < it.d / 2 - TOL; });
     if (poked || !pts.every(p => inside(p, room.poly, TOL))) out.push({ id: it.id, kind: 'wall', text: `${it.name} goes through a wall` });
@@ -126,7 +127,7 @@
   function newIssues(room, it, others, was) {
     const bad = itemIssues(room, it, others); return was ? bad.filter(s => { if (s.kind !== 'overlap') return true; const find = l => l.find(o => o.id === s.other), o = find(others || room.items); return depth(it, o) > depth(was, find(room.items) || o) + 1e-6; }) : bad;
   }
-  const pose = i => i && [i.x, i.z, i.rot, i.w, i.d].map(v => Math.round(v * 100)).join();
+  const pose = i => i && [...([i.x, i.z, i.rot, i.w, i.d].map(v => Math.round(v * 100))), i.h, i.lift || 0].join();
   // Checks a layout. With a baseline, anything already true of the scanned room is not reported, nor an overlap that is no deeper than it was there.
   function check(room, { baseline, budget } = {}) {
     const same = new Set(), out = [], seen = new Set();
@@ -876,6 +877,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   // Why placeNew found nowhere: 'path' (there is floor for it, but it would shut something off; `id` is what, once), 'door' (the only free floor big enough
   // is in front of a door), 'overlap' (the furniture leaves no such spot), 'both', 'wall' (the room itself is too small) or null (none of these).
   function whyNowhere(room, it, id = null) {
+    if (room.source === 'measured-ceiling' && (it.lift || 0) + it.h > room.height + 1e-6) return { kind: 'ceiling' };
     const g = id && group(room, id, true), bare = clone(room); if (g) bare.items = bare.items.filter(i => i.id !== g.base.id); const b = bounds([bare]), clear = [], seen = {};
     const turns = [...new Set(edges(bare.poly).map(e => Math.round(((Math.atan2(e.n[0], e.n[1]) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2) * 1e3) / 1e3))].slice(0, 3).flatMap(t => [t, t + Math.PI / 2]);
     for (const rot of turns) for (let x = b.x0; x <= b.x1; x += .05) for (let z = b.z0; z <= b.z1; z += .05) {
@@ -908,6 +910,7 @@ function rejoin(rooms) { rooms.forEach(o => { o.openings = o.openings.filter(q =
   function reason(rooms, room, s, i) { // `i`: the piece at the spot that was refused
     const name = id => inWords((room.items.find(o => o.id === id) || i).name);
     if (s.kind === 'wall') return "That's through the wall.";
+    if (s.kind === 'ceiling') return "That's taller than the ceiling.";
     if (s.kind === 'overlap') return `The ${name(s.other)} is in the way.`;
     if (s.kind === 'path') return `That would cut the ${name(s.id)} off from the door.`;
     if (s.kind === 'turn') return `No room to turn the ${inWords(i.name)} here.`;

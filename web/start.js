@@ -14,19 +14,19 @@ function kept() {
 // house(), view(): what is in view now.
 // link(): the slug of the shared house, or ''.
 export function createStart({ draw, show, house, view, link = () => '' }) {
-  const sets = { sample: null, mine: null, live: null }; let at = 'sample', mode = '', saved = true, notes = [], caption = '', refused = null, staged = false, going = '', coming = null, build = null, wantSkip = false, making = '', tools = null, open3d; const ready = new Promise((ok) => { open3d = ok; });
+  const sets = { sample: null, mine: null, live: null }; let at = 'sample', mode = '', saved = true, notes = [], caption = '', refused = null, staged = false, going = '', coming = null, build = null, wantSkip = false, measuring = false, making = '', tools = null, open3d; const ready = new Promise((ok) => { open3d = ok; });
   const say = (t) => { if (t !== caption) { caption = t; const c = $('#caption'); if (c) c.textContent = t; } };
   const cls = () => { body.classList.toggle('step', mode === 'step'); body.classList.toggle('building', mode === 'load' || mode === 'build'); body.classList.toggle('away', !!mode); };
 
   // ---------- what home.js draws, plus this ----------
   function paint() {
     const mine = sets.mine, cur = going || at; for (const b of document.querySelectorAll('#menu [role="menuitemradio"]')) b.setAttribute('aria-checked', String(cur === KEYS[b.dataset.start]));
-    $('#mine-name').textContent = mine ? short(C.houseTitle(mine.house)) : 'Your own scan'; $('#mine-name').title = mine ? C.houseTitle(mine.house) : ''; $('#mine-line').textContent = mine ? 'The scan you opened: ' + many(mine.house) : 'Start from a scan of your home'; $('#sample-line').textContent = 'The dressed showroom: ' + many(sets.sample.house);
+    $('#mine-name').textContent = mine ? short(C.houseTitle(mine.house)) : 'Your own house'; $('#mine-name').title = mine ? C.houseTitle(mine.house) : ''; $('#mine-line').textContent = mine ? (C.roomsOf(mine.house).some(r => r.source === 'measured' || r.source === 'measured-ceiling') ? 'Your measured room: ' : 'The scan you opened: ') + many(mine.house) : 'Start from measurements or a scan'; $('#sample-line').textContent = 'The dressed showroom: ' + many(sets.sample.house);
     { const l = sets.live; $('#shared').hidden = !l; if (l) { $('#shared-name').textContent = short(title(l.house)); $('#shared-line').textContent = 'Shared by link: ' + many(l.house); } }
     $('#menu [data-start="mine"] > svg:last-child').style.display = mine ? 'none' : ''; $('#another').hidden = !mine;
-    $('#start-title').textContent = body.classList.contains('dropping') ? 'Drop it' : 'Your house'; $('#start-sub').textContent = refused ? 'Nothing was opened' : 'Start from a scan of your home';
+    $('#start-title').textContent = body.classList.contains('dropping') ? 'Drop it' : 'Your house'; $('#start-sub').textContent = refused ? 'Nothing was opened' : 'Start from measurements or a scan';
     { const x = $('#start-x'), back = at !== 'sample' ? 'Back to ' + name() : 'Back to the sample house'; x.dataset.start = key(); x.title = back + '  Esc'; x.setAttribute('aria-label', back); }
-    $('#ways').hidden = !!refused; $('#oops').hidden = !refused; cls();
+    $('#ways').hidden = !!refused || measuring; $('#room-form').hidden = !!refused || !measuring; $('#room-replace').hidden = !mine; $('#oops').hidden = !refused; cls();
   }
   const some = (n, w) => `${NUM[n] || n} ${w}${n === 1 ? '' : 's'}`, many = (h) => `${some(h.floors.length, 'floor')}, ${some(C.roomsOf(h).length, 'room')}`;
   const title = (h) => (dressed(h) ? 'Sample house' : C.houseTitle(h)), dressed = (h) => /^sample house$/i.test(h.name), name = () => (at === 'sample' ? 'Sample house' : at === 'mine' ? C.houseTitle(house()) : title(house())), key = () => Object.keys(KEYS).find((k) => KEYS[k] === at);
@@ -41,7 +41,7 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
   const dark = (v) => { aim = 0; return v.lamps(0, 300, 40); }; // a dim still waiting for the camera must not cut in: this one has to finish
   const clean = () => { const u = new URL(location.href); u.hash = ''; if (at === 'live' && link()) u.searchParams.set('house', link()); else if (sets.live) u.searchParams.delete('house'); if (u.href !== location.href) history.replaceState(null, '', u); }; // the address names the shared house while it is in view
   function step(why = null) {
-    clean(); mode = 'step'; staged = false; refused = why; notes = []; const v = view(); if (v && v.focus.level !== 'house') v.focusHouse(); else draw(); dim(.4);
+    clean(); mode = 'step'; staged = false; refused = why; measuring = false; notes = []; const v = view(); if (v && v.focus.level !== 'house') v.focusHouse(); else draw(); dim(.4);
     import('./build.js').catch(() => {}); (why ? $('#other') : $('#ways button')).focus({ preventScroll: true }); // the card has the keyboard
   }
   function leave() { const had = $('#startcard').contains(document.activeElement); mode = ''; rest(); refused = null; draw(); dim(1); if (had) $('#which')?.focus({ preventScroll: true }); }
@@ -93,7 +93,7 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
     } catch (e) { console.warn(e); build = null; veil?.remove(); oldC.getAnimations().forEach((a) => a.cancel()); if (v && v !== view()) v.destroy(); if (view() === v) location.reload(); return refuse(C.refusal('draw'), file); }
     build = null; if (former && former !== v) former.destroy(); keep(h); notes = saved ? said : [...said, "This browser couldn't keep this scan. It lasts until you close the page."];
     sets.mine.fresh = JSON.stringify(h); mode = ''; coming = null; staged = false; rest(); draw(); // the chips and the card come in. The camera has kept their room free since the first frame of the build
-    if (notes.length) addEventListener('click', () => { notes = []; draw(); }, { once: true }); // on click, not on press: nothing may move under a finger
+    if (notes.length) { const dismiss = (e) => { if (e.target.closest('[data-start=skip]')) return; removeEventListener('click', dismiss); notes = []; draw(); }; addEventListener('click', dismiss); } // on click, not on press: nothing may move under a finger
   }
   function skip() { wantSkip = true; build?.skip(); }
 
@@ -116,12 +116,25 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
     if (d === 'sample-house') { if (at !== 'sample') visit('sample'); else if (mode === 'step') leave(); }
     else if (d === 'mine') { if (at === 'mine') { if (mode === 'step') leave(); } else if (sets.mine) visit('mine'); else if (mode !== 'step') step(); }
     else if (d === 'shared') { if (at === 'live') { if (mode === 'step') leave(); } else visit('live'); }
-    else if (d === 'another') step(); else if (d === 'file') $('#file').click(); else if (d === 'scan') sample(false); else if (d === 'phone') { if (phone) phone.postMessage('scan'); else sample(true); }
+    else if (d === 'another') step(); else if (d === 'measure') { measuring = true; draw(); $('#room-form [name=width]').focus(); } else if (d === 'ways') { measuring = false; draw(); $('[data-start=measure]').focus(); } else if (d === 'file') $('#file').click(); else if (d === 'scan') sample(false); else if (d === 'phone') { if (phone) phone.postMessage('scan'); else sample(true); }
   });
   // Inside the iPhone app (ios/): "Scan with your phone" is the real scanner, and its scan comes back through receiveScan. True: it is being opened.
   const phone = window.webkit?.messageHandlers?.roomScanner;
   if (phone) { const b = $('[data-start="phone"]'); b.querySelector('b').textContent = 'Scan with this device'; b.querySelector('small').textContent = 'Room by room, with LiDAR. It opens here when you finish.'; b.querySelector('em').remove(); }
   window.receiveScan = async (text) => { await ready; while (busy()) { skip(); await tick(100); } if (mode !== 'step') step(); const r = C.readScan(text); if (r.refused) { refuse(r.refused); return false; } open(r); return true; };
+  $('#room-form').addEventListener('submit', (e) => {
+    e.preventDefault(); if (busy()) return; const f = e.currentTarget, k = f.elements.unit.value === 'ft' ? .3048 : 1;
+    const w = Number(f.elements.width.value) * k, d = Number(f.elements.namedItem('length').value) * k, height = Number(f.elements.height.value) * k, bad = f.querySelector('.bad');
+    if (!Number.isFinite(w) || !Number.isFinite(d) || w < 1 || d < 1 || w > 20 || d > 20 || w * d <= 5) { bad.textContent = 'Use lengths from 1 to 20 metres, with a floor area over 5 m².'; bad.hidden = false; return; }
+    if (!Number.isFinite(height) || height < 1.8 || height > 6) { bad.textContent = 'Use a ceiling height from 1.8 to 6 metres.'; bad.hidden = false; return; }
+    const wall = f.elements.doorWall.value, openings = [];
+    if (wall !== '') { const width = Number(f.elements.doorWidth.value) * k, start = Number(f.elements.doorStart.value) * k, len = +wall % 2 ? d : w;
+      if (!f.elements.doorWidth.value || !f.elements.doorStart.value || !Number.isFinite(width) || !Number.isFinite(start) || width < .2 || start < 0 || start + width > len + 1e-6) { bad.textContent = 'Give a door width of at least 0.2 metres and a distance from the corner; the door must fit on its wall.'; bad.hidden = false; return; }
+      openings.push({ type: 'door', edge: +wall, width, start });
+    }
+    bad.hidden = true; const h = C.normaliseHouse({ name: 'My house', floors: [{ name: 'Main floor', rooms: [{ name: 'Living room', source: 'measured-ceiling', poly: [[0, 0], [w, 0], [w, d], [0, d]], height, openings, items: [] }] }] });
+    measuring = false; open({ house: C.lightUp(h, true), notes: [openings.length ? 'This room has only the door you entered. Check windows and existing furniture yourself.' : 'This room starts without doors, windows or existing furniture. Check those yourself.'] });
+  });
   $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; take(f); });
   addEventListener('keydown', (e) => {
     if (body.classList.contains('building')) { if (['Escape', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); skip(); } } else if (mode === 'step' && e.key === 'Escape') { e.stopImmediatePropagation(); leave(); }

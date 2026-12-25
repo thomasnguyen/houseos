@@ -49,6 +49,7 @@ assert.deepEqual(at3('Size 95 x 228 x 83 cm'), [null, null, null, '', [95, 228, 
   const forSet = [
     ['$1,998', 'Quantity: Set of 2'], ['$1,998', '**Quantity:** Set of 2'], ['Quantity', 'Set of 2', '$1,998'], ['$1,998', '- Quantity: [Set of 2](https://shop.com/x)'],
     ['$1,998', 'Quantity: Set of Two'], ['$1,998', 'Quantity: 2'], ['$1,998', 'Set size: 4'], ['$1,998', 'Sold as a set of 2.'], ['$1,998', 'Sold in pairs'], ['$1,998', 'Price is for a set of 2 chairs'],
+    ['$1,998', 'Quantity: Individual', 'Sold in pairs'], ['$1,998', 'Quantity: Individual', 'Price is for a set of 2 chairs'],
     ['$1,998', '(set of 2)'], ['$1,998', 'Set of 2 $1,998'], ['$1,998', '$1,998 per set'], ['$1,998', '- [ ] Individual', '- [x] Set of 2'], ['$1,998', 'Quantity: 2-pack'],
   ];
   for (const rows of forSet) assert.equal(price(rows), null, rows.join(' / '));
