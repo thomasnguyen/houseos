@@ -151,3 +151,5 @@ In a newly created iPhone 17 Pro simulator with iOS 26.5, Xcode 27.3 ran the app
 ## Local WebKit browser check, 24 December 2026
 
 `npm run test:webkit` passed with headless Playwright WebKit 27.2 on this Mac at 1440 × 900 and 390 × 844. At each size it moved an armchair with the mouse, pasted a made-up shop link, kept the resulting piece and replaced a view-only link. It checked the old link no longer opened the house and the new link was view-only. The server and shop were local stand-ins, and outside requests were blocked. No voice or touch input was tested; the phone viewport was desktop automation, not a real iPhone or Safari. To repeat, install the matching Playwright browser with `node node_modules/playwright-core/cli.js install webkit`, then run the command above.
+
+The same day, `node tools/check-live-webkit.mjs` loaded the public frontend in WebKit 27.2 at 390 × 844 and moved an armchair with the mouse without page errors. Its backend discovery responses were replaced with empty objects and other hosts blocked. This exercised the deployed frontend only, not the live backend, partners, touch, Safari or a physical phone.
