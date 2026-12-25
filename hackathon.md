@@ -2,7 +2,7 @@
 
 - **Project:** HouseOS
 - **Event:** Build Break
-- **What it does:** Paste a sofa link. See if it fits your house. HouseOS reads the size on a shop's page, stands the piece in a 3D house at that size, and says whether it fits or what is in the way. Everyone on its link sees changes live.
+- **What it does:** Know if furniture fits before you buy it. Paste a shop link and HouseOS reads the size, places the piece in a shared 3D house, and explains whether it fits or what is in the way. If it cannot find a size, it asks you.
 - **Live app:** https://determined-okapi-225.convex.site/?showroom
 - **Repo:** https://github.com/thomasnguyen/houseos
 - **Frontend:** Convex static hosting
@@ -13,7 +13,13 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T01:04:37Z
+- **Last updated:** 2026-12-25T01:19:28Z
+
+## What we have demonstrated
+
+- **A house that moves together:** a chair moved in one live window moved in the other. Rooms have versioned saves, and the same fit-check code runs in the browser and on Convex (`web/core.js`, `convex/rooms.ts`, `docs/live-runs.md`).
+- **Voice on a real phone:** on 24 December the builder asked the live site for green walls on an iPhone 16 Pro; the walls changed. This was the builder's report, not an independent test (`docs/live-runs.md`).
+- **Real shop pages:** eight new links were selected before the test; sizes were right on the six pages that could be checked. One of those had a wrong price, one page was gone and one answer could not be checked. The price fix has not been retested live (`docs/fresh-links.md`).
 
 ## How it works
 
@@ -28,7 +34,7 @@
 - **Convex:** the backend and the hosting. Each room is its own row with a version number; a save made to an older version is refused, so two people can't overwrite each other (`convex/rooms.ts`). Pages subscribe to the house, the people in it, the links and the answers. Slow work, a page to read or a question to the AI, is a mutation that schedules an action, and the result arrives through the subscription. Prices and sizes in a save are replaced by our own records. Two crons clear away people who left and old answers. The rate limiter gives each paid service three limits: per house, per hour and per day for the whole site (`convex/utils/limits.ts`). `test/access.test.mjs` lists every public function and fails when a new one isn't marked for editing or looking; nine refuse the view-only link.
 - **Firecrawl:** one scrape call per link, from a scheduled action. Plain code, not a model, picks the name, price and size out of the page's text (`convex/firecrawl.ts`, `convex/page.ts`, `convex/utils/find.ts`, `convex/utils/sizes.ts`). The three example links are read live the same way, once a day for the whole site, in 2 to 4 seconds on 2026-12-24 (`convex/utils/readings.ts`). Results of 16 links chosen beforehand are under Known limits.
 - **AssemblyAI:** speaking to Ask. A Convex action makes a token that must be used within a minute, and the browser streams the microphone to the realtime API; the request sends itself when you stop talking (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). On 2026-12-24 the builder said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed (`docs/live-runs.md`).
-- **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). A test error from the live site was accepted on 2026-12-24 without the visitor's internet address (`tools/check-live-sentry.mjs`).
+- **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
 **Tests:** `npm test` covers the fit check, page reading, access, input shapes and slow or failing AI calls. Scripts then play the app in Chrome at desktop and phone sizes: two people in one house, Ask, sharing, sound and the landing page. `tools/play-convex.mjs` runs the backend on a real local Convex.

@@ -1,23 +1,23 @@
-# Three summaries for the submit form
+# Submission title and summaries
 
-Each is at most 280 characters, spaces included. The count is in brackets. What they say has been seen working on the live site, with real shop pages, on 24 December 2026.
+**Title:** HouseOS — Know if furniture fits before you buy it
 
-**1. The plain one**
+Each summary is under 280 characters, including spaces. Suggested: the first. The voice option reflects the builder’s reported real-microphone test on 24 December 2026 (`docs/live-runs.md`).
 
-> Paste a sofa link. See if it fits your house. HouseOS reads the real product's size from the shop's page, stands it in a 3D house and says yes, or what's in the way. Share one link and rearrange the house together, live. If it can't read a size, it asks you.
+**1. Recommended**
 
-(258 characters)
+> Paste a furniture link. See if it fits your house before you buy it. HouseOS reads the size, places the piece in a shared 3D house and explains what fits or gets in the way. Share a link to rearrange rooms together, live.
 
-**2. The one about trust**
+(221 characters)
 
-> Paste a sofa link. See if it fits your house. Firecrawl reads the real product's size, and plain code, not AI, decides if it fits: in your browser, then again on Convex before it saves. Send the link and someone else can move the furniture with you, live.
+**2. How it works**
 
-(255 characters)
+> Paste a furniture link to check its fit in a shared 3D house. Firecrawl reads the shop page; the same fit check runs in your browser and on Convex. If the size is unclear, HouseOS asks you. Share a link to rearrange the room live.
 
-**3. The one with the test**
+(230 characters)
 
-> Paste a sofa link. See if it fits your house, and share the house live. On 8 real shop links chosen beforehand: 5 sizes read right, 2 asked for, 1 wrong. An agent checked them. We fixed the fault and haven't re-run the set. Built on Convex and Firecrawl.
+**3. With voice**
 
-(254 characters)
+> Will that sofa fit? Paste its link to see it at size in a shared 3D house and get a fit check. Rearrange the room together live, or ask for changes by typing or speaking. If the shop page has no clear size, HouseOS asks you.
 
-Suggested: the first. None names speaking to Ask: it has not been tried by a person. The numbers in the third are the hand-checked held-out line of `docs/links.md`. Never use the script's own line there by itself.
+(224 characters)
