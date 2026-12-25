@@ -13,7 +13,7 @@
 - **Auth:** none; a house is opened by a random link, one that can edit or one that can only look
 - **AI models:** @cf/openai/gpt-oss-120b behind Ask, with @cf/meta/llama-4-scout-17b-16e-instruct as backup, both on Cloudflare Workers AI through our own proxy; assemblyai-stt-3-7-realtime-agent (speech to text)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-25T01:44:32Z
+- **Last updated:** 2026-12-25T01:50:47Z
 
 ## What we have demonstrated
 
@@ -37,7 +37,7 @@
 - **Sentry:** errors from visitors' browsers. Each report is rebuilt from a short list of allowed fields before it leaves, so links, names and requests stay out (`web/errors.js`, `convex/status.ts`). On 2026-12-24 a test error from the live site was accepted; the outgoing request contained no IP field and did not ask Sentry to infer one. We have not checked what Sentry stores (`tools/check-live-sentry.mjs`, `docs/live-runs.md`).
 - **Not a partner, the model behind Ask:** when a call is slow a second one starts beside it, then the backup model; the first answer that passes the checks is used and the rest are stopped (`convex/model.ts`, `convex/utils/relay.ts`). Over the same 12 live requests the slowest answer went from 49 to 29 seconds, with a median of 9.
 
-**Tests:** `npm test` covers fit, page reading, access and AI failures. An independent polygon-clipping calculation agreed with the intersection check on 20,000 seeded rectangle pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December `npm run test:convex` checked live updates, stale saves, fit rejection, view-only access and limits on local Convex; the external services were stand-ins (`tools/play-convex.mjs`). An axe-core check found no automatic WCAG 2.1 A/AA violations in 16 screen states; contrast and ARIA need manual review (`docs/accessibility.md`).
+**Tests:** `npm test` covers fit, page reading, access and AI failures. Polygon clipping independently agreed on intersection for 20,000 seeded rectangle pairs; this checks geometry, not real rooms (`test/geometry.test.cjs`). On 24 December `npm run test:convex` checked live updates, stale saves, fit, view-only access and limits on local Convex, with partner stand-ins (`tools/play-convex.mjs`). Axe found no automatic WCAG 2.1 A/AA violations in 20 states; keyboard Enter and Escape move and restore focus for Ask, link and Share. Contrast and ARIA need manual review (`docs/accessibility.md`).
 
 ## Known limits
 
@@ -46,7 +46,7 @@
 - **Fit is worked out from boxes.** A piece is drawn as our nearest 3D model at the real size. The app doesn't know the front door or the stairs. A typed-in room has no windows or furniture, and a scanned room's ceiling height isn't checked.
 - **Ask can be slow or weak.** Before the change above, 11 live requests took 4 to 58 seconds and two answers were weak, as read by an agent (`docs/live-runs.md`).
 - **No accounts.** Whoever has the edit link can change the house, and a link can't be taken back.
-- **The separate iPhone scanner** builds unsigned for iOS devices, but has only run in a simulator. A real home that Apple scanned with RoomPlan opens correctly. The scan in the landing page's film is an illustration, and the catalog's products and prices are made up (`docs/FAKED.md`).
+- **The separate iPhone scanner** builds unsigned for iOS devices, but has only run in a simulator. A real home that Apple scanned with RoomPlan opens correctly. The landing film is an illustration; built-in catalog products and prices are made up. Shop links use page data or your input (`docs/FAKED.md`).
 - **Phone evidence is reported.** The builder also reported a successful iPhone 16 Pro voice test. For the other test, we have no direct notes, phone model, browser, test date or shop link; Android is unconfirmed (`docs/live-runs.md`).
 
 ## Log

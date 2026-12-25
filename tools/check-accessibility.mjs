@@ -11,6 +11,8 @@ import { fakeConvex } from './convex-stub.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const axe = require.resolve('axe-core/axe.min.js');
+const onlyAt = process.argv.indexOf('--only');
+const only = onlyAt < 0 ? '' : (process.argv[onlyAt + 1] ?? '').toLowerCase();
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const port = await new Promise((resolvePort) => {
   const server = createServer();
@@ -36,10 +38,12 @@ try {
     { name: 'showroom', path: '/?showroom' },
     { name: 'Ask open', path: '/?showroom', open: '#orb' },
     { name: 'product link open', path: '/?focus=room:Living%20room', open: '#linkbtn' },
+    { name: 'share open', path: '/?showroom', open: '#share' },
   ];
   for (const motion of ['reduce', 'no-preference']) {
     for (const [size, width, height] of [['desktop', 1440, 900], ['phone viewport', 390, 844]]) {
       for (const screen of screens) {
+        if (only && !screen.name.toLowerCase().includes(only)) continue;
         const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
         try {
           // No shop, AI, speech, analytics or cloud Convex is contacted in this check.
@@ -49,10 +53,27 @@ try {
           });
           const page = await context.newPage();
           if (screen.name !== 'landing') await fakeConvex({ status: { ask: true } }).give(page);
+          // Test a successful clipboard write without changing the person's actual clipboard.
+          if (screen.name === 'share open') await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async () => {}, writeText: async () => {} } });
+          });
           await page.goto(base + screen.path, { waitUntil: 'domcontentloaded' });
           if (screen.name === 'landing') await wait(2000);
           else await page.waitForSelector("canvas[data-settled='1']", { timeout: 30000 });
-          if (screen.open) { await page.locator(screen.open).click({ timeout: 10000 }); await wait(700); }
+          if (screen.open) {
+            const button = page.locator(screen.open);
+            await button.waitFor({ state: 'visible', timeout: 10000 });
+            await button.focus();
+            await page.keyboard.press('Enter');
+            await wait(700);
+            const inside = await page.evaluate((selector) => {
+              const target = document.querySelector(selector).getAttribute('aria-controls');
+              return document.getElementById(target)?.contains(document.activeElement);
+            }, screen.open);
+            if (!inside || await button.getAttribute('aria-expanded') !== 'true') {
+              throw new Error(`${screen.name}: keyboard opening did not put focus in the expanded panel`);
+            }
+          }
           await page.addScriptTag({ path: axe });
           const result = await page.evaluate(() => window.axe.run(document, {
             runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
@@ -65,6 +86,13 @@ try {
           for (const violation of result.violations) console.log(`  ${violation.id} (${violation.impact}): ${violation.nodes.map((n) => n.target.join(' ')).join(', ')}`);
           for (const id of missing) console.log(`  Missing target: ${id}`);
           if (result.violations.length || missing.length) failed = true;
+          if (screen.open) {
+            await page.keyboard.press('Escape');
+            const returned = await page.evaluate((selector) => document.activeElement === document.querySelector(selector), screen.open);
+            if (!returned || await page.locator(screen.open).getAttribute('aria-expanded') !== 'false') {
+              throw new Error(`${screen.name}: Escape did not close the panel and restore focus`);
+            }
+          }
         } finally {
           await context.close();
         }

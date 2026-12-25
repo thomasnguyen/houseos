@@ -15,9 +15,9 @@ export function createShare({ live, at, view, dock, esc, C }) {
     state = 'saving'; say('Making a link that can only look.'); paint(); const link = live.viewLink(), done = await early(link); try { made = await link; } catch (e) { state = 'failed'; retry = () => choose('look'); say(e.said || 'The link could not be made. Check the connection and try again.', true); return paint(); }
     state = 'ready'; paint(); if (done) ok(); else put();
   }
-  async function press() {
+  async function press(keyboard = false) {
     if (open) return shut(true); open = true; kind = 'edit'; retry = null; if (only()) tell(null); // on a phone the notice would lie over the card
-    card.hidden = false; button.setAttribute('aria-expanded', 'true'); dock.quiet(); if (live.slug && live.house === at().house) { share(); state = 'ready'; paint(); return put(); }
+    card.hidden = false; button.setAttribute('aria-expanded', 'true'); if (keyboard) card.focus({ preventScroll: true }); dock.quiet(); if (live.slug && live.house === at().house) { share(); state = 'ready'; paint(); return put(); }
     state = 'saving'; say('Making a private link for this house.'); paint(); const link = live.ensure().then((s) => live.link(s)), done = await early(link);
     try { await link; } catch (e) { state = 'failed'; say(e.said || 'The house could not be saved. Check the connection and try again.', true); return paint(); }
     share(); state = 'ready'; paint(); if (done) ok(); else put();
@@ -25,7 +25,7 @@ export function createShare({ live, at, view, dock, esc, C }) {
   const ok = () => { say(`Link copied. Whoever has it can ${can()}.`); copy.textContent = 'Copied'; clearTimeout(copied); copied = setTimeout(() => { copy.textContent = 'Copy'; }, 2400); };
   async function put() { try { await navigator.clipboard.writeText(address()); ok(); } catch { say(`Copy the link above. Whoever has it can ${can()}.`); if (open) { link.focus({ preventScroll: true }); link.select(); } } }
   function shut(back) { if (!open) return; const had = card.contains(document.activeElement); open = false; card.hidden = true; button.setAttribute('aria-expanded', 'false'); if (back || had) button.focus({ preventScroll: true }); }
-  button.addEventListener('click', press); copy.addEventListener('click', () => (state !== 'failed' ? put() : retry ? retry() : (open = false, press())));
+  button.addEventListener('click', (event) => press(event.detail === 0)); copy.addEventListener('click', () => (state !== 'failed' ? put() : retry ? retry() : (open = false, press())));
   kinds.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.link); }); link.addEventListener('focus', () => link.select());
   document.addEventListener('pointerdown', (e) => { if (open && !e.target.closest('#sharecard, #share')) shut(false); }, true); addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopImmediatePropagation(); shut(true); } }, true);
 
