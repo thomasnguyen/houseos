@@ -11,7 +11,8 @@ const app = defineApp({
   env: {
     FIRECRAWL_API_KEY: text,
     ASSEMBLYAI_API_KEY: text, // speech to text
-    // The model behind Ask: AssemblyAI's LLM Gateway when its key is set, otherwise our proxy to Cloudflare Workers AI
+    HEDRA_API_KEY: text, // the model behind Ask
+    // Its backup, and the whole of Ask without Hedra: AssemblyAI's LLM Gateway when its key is set, otherwise our proxy to Cloudflare Workers AI
     ASSEMBLYAI_LLM_KEY: text,
     AI_PROXY_URL: text,
     AI_PROXY_TOKEN: text,
@@ -26,6 +27,7 @@ const app = defineApp({
     // Only for tests against a local stand-in
     FIRECRAWL_BASE_URL: text,
     ASSEMBLYAI_BASE_URL: text,
+    HEDRA_BASE_URL: text,
     ASSEMBLYAI_LLM_URL: text,
     SENTRY_BASE_URL: text,
     PHOTON_BASE_URL: text,

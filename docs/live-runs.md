@@ -21,7 +21,7 @@ As of 24 December 2026. The tests use stand-ins on this computer, and a stand-in
 |---|---|---|---|
 | Convex | **live, 24 December 2026,** at https://determined-okapi-225.convex.site. A script in Chrome used the three examples, one fresh IKEA link (right: 224.2 × 92.1 × 92.1 cm, $899) and two windows in one house | `npm run test:convex` | nothing |
 | Firecrawl | **live, 23 December 2026.** The probe's IKEA sofa came back as on its page: 207 × 85.1 × 94 cm, $799. Twenty shop links after that, one of them with a wrong size: `docs/links.md` | `node tools/probe-partners.mjs firecrawl` | 1 page read: 5 credits |
-| The AI behind Ask (Cloudflare Workers AI) | **live, 24 December 2026.** 11 requests on the live site, all answered: see below. | `node tools/probe-partners.mjs ask` (added later, not yet run live) | 1 question, 1 to 5 model calls |
+| The AI behind Ask: GLM-5.3 on Hedra | **live, 26 December 2026.** Ten requests on the live site, all answered by it: see below. Its backup on Cloudflare Workers AI answered 11 on 24 December | `node tools/probe-partners.mjs ask` (added later, not yet run live) | 1 question, 1 to 5 model calls |
 | AssemblyAI | **live, 23 December 2026.** A Mac's voice said "make the walls green", and "Make the walls green." came back; the same again through the live site's backend on 24 December. On 24 December, one person said "Make the walls green" into a real microphone on the live site and reported that it was heard right and the walls changed | `node tools/probe-partners.mjs assemblyai` | 1 session of a few seconds |
 | Sentry | **live, 23 December 2026, with one fault, since fixed in the code.** It accepted one report, without the house's link in it. But that report asked Sentry to note the visitor's internet address. On 24 December the repair was confirmed from the live site: see below | `node tools/probe-partners.mjs sentry` (needs `npm start` too) | 2 events so far |
 
@@ -96,6 +96,30 @@ The live project is `houseos` on Convex. `.env.local` here points at the local o
 | Study | Give me a bigger desk | 58 | A wide desk, $390 |
 | Living room | Add a swimming pool | 5 | Refused, with the reason |
 | Kitchen | What is the capital of France? | 4 | Refused: it only helps with the room |
+
+## Ask on Hedra
+
+26 December 2026, the sample house, https://determined-okapi-225.convex.site. The ten requests sent straight to the backend on 24 December, sent again the same way with GLM-5.3 on Hedra
+answering. Hedra's own count of calls went up with them. Two requests ran at a time. An agent read the answers, not a person.
+
+| Room | Request | 24 Dec, s | Hedra, s | What came back from Hedra |
+| --- | --- | ---: | ---: | --- |
+| Living room | Swap the sofa for a smaller one | 5 | 2.1 | A slim two-seater, $540 |
+| Living room | Make the walls green | 6 | 2.1 | Sage green walls |
+| Living room | Make it cosier for movie nights, under $500 | 24 | 4.8 | A leather club chair and mulberry walls, $420. The app marked it as partly done |
+| Living room | Add a plant by the window | 8 | 3.8 | A rubber plant beside the window, $55 |
+| Living room | Remove the coffee table | 4 | 1.7 | Removed |
+| Main bedroom | Calmer colours in here | 21 | 2.5 | Sage grey walls |
+| Main bedroom | Add a second nightstand | 38 | 2.6 | Nothing changed: it said there is one on each side already, and there is |
+| Study | Give me a bigger desk | 58 | 5.3 | A wide desk, $390 |
+| Living room | Add a swimming pool | 5 | 2.1 | Refused, with the reason |
+| Kitchen | What is the capital of France? | 4 | 1.7 | Refused: it only helps with the room |
+| **Middle time** | | **7** | **2.3** | |
+
+The first column is from before Ask learned not to wait on one slow call (below), so part of the gain is that. One run each is a small test.
+
+Before it went live, each of the 12 requests in `test/ask-cases.js` was sent to Hedra twice from a script, through the same `ask.js`: 24 of 24 made the right change, in 0.8 to 3.4 seconds, one call each,
+at $0.0046 a request. DeepSeek V4.1 Flash on Hedra also got 24 of 24, more slowly (up to 12.6 seconds) and for less ($0.0018).
 
 ## Why some answers were slow, and what changed
 

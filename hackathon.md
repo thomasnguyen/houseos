@@ -9,12 +9,12 @@
 - **Frontend:** Convex static hosting (`@convex-dev/static-hosting`), same address
 - **Convex deployment:** https://determined-okapi-225.convex.cloud
 - **Components:** @convex-dev/static-hosting, @convex-dev/rate-limiter, @photon-ai/convex
-- **Partner stack:** convex, firecrawl, assemblyai, photon, supermemory, workos, sentry, revyl
+- **Partner stack:** convex, firecrawl, hedra, assemblyai, photon, supermemory, workos, sentry, revyl
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, HTTP actions, crons, scheduled functions, realtime subscriptions, components
 - **Auth:** a house opens with a random edit link or a view-only link; signing in with WorkOS AuthKit is optional and keeps your houses
-- **AI models:** assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming), gpt-oss-120b with llama-4-scout as backup (Cloudflare Workers AI, or AssemblyAI's LLM Gateway when its key is set)
+- **AI models:** glm-5.3 (Hedra), gpt-oss-120b as backup (Cloudflare Workers AI), assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-26T20:50:00Z
+- **Last updated:** 2026-12-26T21:48:00Z
 
 ## What is new here
 
@@ -47,16 +47,17 @@ Short on time? Read `convex/rooms.ts`, `convex/utils/limits.ts` and `convex/util
 | Cloud iPhone simulator | Live site opened, a room opened, a sofa answered: four checks of four (`verify/iphone.mts`) |
 | Keyboard alone | Link pasted, answer read, sofa kept and undone, with a visible focus and a name at every stop (`tools/check-keyboard.mjs`) |
 
-## One sofa: seven partners in the app, one that tests it
+## One sofa: eight partners in the app, one that tests it
 
 1. **Firecrawl reads the shop.** One scrape turns a product page into a real object in the room. Plain code, not a model, then finds the name, price and size in the page's own words, so the same page always gives the same answer. It asks instead of guessing. IKEA, Article and Crate & Barrel links were read live in 2.4 to 3.8 seconds (`convex/firecrawl.ts`, `convex/utils/page.ts`, `convex/utils/sizes.ts`)
 2. **Convex decides, and everyone sees it.** Backend, hosting and every live screen. **The same fit engine runs in the browser while you drag and again inside the Convex mutation before anything is saved**, so a forged request can't put a sofa through a wall (`convex/rooms.ts`, `convex/utils/core.ts`, `web/core.js`). Every save carries a version, so a stale one is refused. Scrapes and AI calls are scheduled actions whose answers arrive by subscription, and one page being read answers every house waiting for it (`convex/utils/readings.ts`). Crons clear away people who left. The rate-limiter component holds 18 limits: per house, per hour and per day for each paid service (`convex/utils/limits.ts`)
-3. **AssemblyAI lets you just say it.** The browser streams straight to AssemblyAI with a token that opens speech to text only, must be used within a minute and dies after one. The key never leaves Convex (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). Ask can run on its LLM Gateway too: set one key and the model moves there, with nothing else to change (`convex/model.ts`)
-4. **Photon brings it to your messages.** Text HouseOS your house's link once, then any shop's link, and it writes back whether the piece fits and goes through the doors. Its Convex component checks each delivery's signature; our mutation reads the page and runs the same fit engine. Replace the house's link and the chat loses its access (`convex/chats.ts`, `convex/photon.ts`). Live: on 26 December one person texted an IKEA sofa by iMessage and got its answer
-5. **Sentry hears what broke, not who it broke for.** Browser errors are rebuilt from a short list of allowed fields, with links, requests, ids and emails cut out. We caught the library asking for visitors' IP addresses and shut that off. A partner that fails on the server is reported by name, kind of trouble and HTTP status, and nothing else (`web/errors.js`, `convex/utils/report.ts`)
-6. **Supermemory remembers the household.** Tell Ask "we have a cat" and the next request knows it. Each house has its own namespace; see what is remembered, or clear it all. Ask never fails without it (`convex/memory.ts`, `convex/supermemory.ts`)
-7. **WorkOS brings your houses back.** Sign in on another device and the houses you kept are there. Convex checks the token itself; an account opens nothing you had no edit link for (`convex/accounts.ts`, `convex/workos.ts`)
-8. **Revyl, our phone test.** Not part of the app: it opens the live site on a cloud iPhone simulator and tries a sofa from plain sentences (`verify.config.ts`, `verify/iphone.mts`)
+3. **Hedra plans the change.** GLM-5.3 on Hedra turns "make it cosier" into moves, swaps and colours; the fit engine checks each one and sends refusals back with the reason. 24 of 24 test tries were right. Its backup is at another company, so Ask outlives an outage or empty wallet (`convex/hedra.ts`, `convex/model.ts`)
+4. **AssemblyAI lets you just say it.** The browser streams straight to AssemblyAI with a token that opens speech to text only, must be used within a minute and dies after one. The key never leaves Convex (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`).
+5. **Photon brings it to your messages.** Text HouseOS your house's link once, then any shop's link, and it writes back whether the piece fits and goes through the doors. Its Convex component checks each delivery's signature; our mutation reads the page and runs the same fit engine. Replace the house's link and the chat loses its access (`convex/chats.ts`, `convex/photon.ts`). Live: on 26 December one person texted an IKEA sofa by iMessage and got its answer
+6. **Sentry hears what broke, not who it broke for.** Browser errors are rebuilt from a short list of allowed fields, with links, requests, ids and emails cut out. We caught the library asking for visitors' IP addresses and shut that off. A partner that fails on the server is reported by name, kind of trouble and HTTP status, and nothing else (`web/errors.js`, `convex/utils/report.ts`)
+7. **Supermemory remembers the household.** Tell Ask "we have a cat" and the next request knows it. Each house has its own namespace; see what is remembered, or clear it all. Ask never fails without it (`convex/memory.ts`, `convex/supermemory.ts`)
+8. **WorkOS brings your houses back.** Sign in on another device and the houses you kept are there. Convex checks the token itself; an account opens nothing you had no edit link for (`convex/accounts.ts`, `convex/workos.ts`)
+9. **Revyl, our phone test.** Not part of the app: it opens the live site on a cloud iPhone simulator and tries a sofa from plain sentences (`verify.config.ts`, `verify/iphone.mts`)
 
 ## Log
 
@@ -66,7 +67,7 @@ One deterministic check for walls, doors, paths and other furniture, with a floo
 
 ### 2026-12-22 - 0416560 to d8c99e4: the AI proposes, the maths decides
 
-Every change the AI names goes through the fit check. What doesn't fit goes back to it with the reason, three rounds at most (`ask.js`). The model we chose made the right change on 12 of 12 test requests; the runner-up, at 10 of 12, became the backup (`docs/ai-results.md`).
+Every change the AI names goes through the fit check. What doesn't fit goes back to it with the reason, three rounds at most (`ask.js`). The first model we chose got 12 of 12 test requests right (`docs/ai-results.md`).
 
 ### 2026-12-22 to 23 - 75bb5c6 to 2d120ec: a house you want to be in
 
@@ -94,7 +95,7 @@ A real eleven-room home, scanned with Apple RoomPlan and published by Apple, ope
 
 ### 2026-12-24 - 55583e5 to 311ece0: the slowest answer, from 49 to 29 seconds
 
-A slow AI call gets a second one beside it, with preference for the main model until its waiting window expires. Median 9 seconds on the same 12 live requests (`convex/utils/relay.ts`, `test/relay.test.mjs`).
+A slow AI call gets a second one beside it. Median 9 seconds on the same 12 live requests (`convex/utils/relay.ts`, `test/relay.test.mjs`).
 
 ### 2026-12-25 - 370b976 to 1bf1eae: take a link back
 
@@ -120,10 +121,10 @@ WCAG 2.2 rules at three widths, and the whole sofa journey played with a keyboar
 
 In the shop, unsure? Text the link and your house answers, from the same fit check (`convex/chats.ts`, `test/texting.test.mjs`).
 
-### 2026-12-26 - one key moves the model
-
-With a key for AssemblyAI's LLM Gateway, Ask runs there; without one, on Cloudflare Workers AI, with a backup model behind each (`convex/convex.config.ts`, `convex/model.ts`).
-
 ### 2026-12-26 - it remembers, and so does your account
 
 Tell it about the cat once. Memory anyone in the house can see and clear, and My houses on any device; forged sign-ins are refused (`tools/play-partners.mjs`, `test/partners.test.mjs`).
+
+### 2026-12-26 - Ask, from 7 seconds to 2.3
+
+Ask moved to Hedra. Ten requests on the live site, twice: middle time 7 s on 24 December, 2.3 s now; the slowest, 58 s to 5.3 (`docs/live-runs.md`).

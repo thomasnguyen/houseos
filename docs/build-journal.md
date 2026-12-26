@@ -81,3 +81,9 @@ fix 4 of 4 worked (`docs/live-runs.md`).
 Type in your own room, with no scan. Tried on the live site at desktop and phone
 sizes: the room came out as typed, the fit check
 refused a shelf taller than the ceiling, and the shared link opened the same room.
+
+### 2026-12-26 - Hedra, after all
+Ask moved to GLM-5.3 on Hedra (`convex/hedra.ts`). It was planned on 23 December and
+dropped then for its price: a prepaid wallet of $20. The model on Cloudflare stays
+as the backup, at another company, so one being down no longer stops Ask. The same
+ten live requests went from a middle time of 7 seconds to 2.3 (`docs/live-runs.md`).

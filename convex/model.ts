@@ -1,11 +1,13 @@
-// The language model behind Ask: gpt-oss-120b with a quicker model standing by. With ASSEMBLYAI_LLM_KEY set it runs on AssemblyAI's LLM Gateway;
-// without it, on Cloudflare Workers AI through our own proxy. The Gateway has a key of its own because it is billed apart from speech.
+// The language model behind Ask. With HEDRA_API_KEY set, GLM-5.3 on Hedra answers (hedra.ts), and gpt-oss-120b somewhere else stands by, so
+// Ask survives Hedra being slow, down or out of credit. Without it, gpt-oss-120b answers: on AssemblyAI's LLM Gateway when ASSEMBLYAI_LLM_KEY
+// is set (its own key, billed apart from speech), otherwise on Cloudflare Workers AI through our own proxy.
 // ask.js writes the prompt, checks every change the model proposes against the room, and asks again (three times at most) when something doesn't
 // fit. What the household told it before comes from Supermemory, as preferences only. What is stored is only what passed. Which model is asked, and when, is in utils/relay.ts.
 import { env, internalAction } from './_generated/server';
 import { internal } from './_generated/api';
 import { v, type Infer } from 'convex/values';
 import AskJs from '../ask.js';
+import { hasHedra, onHedra } from './hedra';
 import type { CatalogPiece, Room } from './utils/core';
 import { recall } from './supermemory';
 import { PartnerError, logTrouble, post, type Trouble } from './utils/partner';
@@ -44,7 +46,10 @@ type Question = {
 const { ask } = AskJs as unknown as { ask(question: Question): Promise<Omit<Answer, 'seconds'>> };
 
 const onGateway = () => !!env.ASSEMBLYAI_LLM_KEY;
-export const hasModel = () => onGateway() || !!(env.AI_PROXY_URL && env.AI_PROXY_TOKEN);
+const onProxy = () => !!(env.AI_PROXY_URL && env.AI_PROXY_TOKEN);
+export const hasModel = () => hasHedra() || onGateway() || onProxy();
+// Two companies, so one being shut, a refused key or no credit left, says nothing about the other
+const hasTwo = () => hasHedra() && (onGateway() || onProxy());
 
 export const think = internalAction({
   args: { askId: v.id('asks') },
@@ -80,7 +85,8 @@ export const think = internalAction({
 function sender(deadline: number, troubles: Set<unknown>): Send {
   return relay<Message[]>({
     call: (who, messages, signal) => callModel(who, messages, deadline, signal),
-    backupCouldHelp: (e) => e instanceof PartnerError && ['timeout', 'busy', 'error'].includes(e.trouble),
+    backupCouldHelp: (e) =>
+      e instanceof PartnerError && (hasTwo() || ['timeout', 'busy', 'error'].includes(e.trouble)),
     onTrouble: (e) => {
       logTrouble('model', e);
       troubles.add(e);
@@ -89,26 +95,42 @@ function sender(deadline: number, troubles: Set<unknown>): Send {
 }
 
 async function callModel(who: Caller, messages: Message[], deadline: number, signal: AbortSignal) {
-  const gateway = onGateway();
-  const model = (gateway ? ON_GATEWAY : ON_CLOUDFLARE)[who];
   const startedAt = Date.now();
   const ms = deadline - startedAt;
   if (ms < TOO_SHORT) throw new PartnerError('timeout');
-  // gpt-oss is told in words to think briefly. The Gateway refuses a setting its model doesn't take, and Haiku has no temperature
-  const effort = who === 'main' ? [{ role: 'system', content: 'Reasoning: low' }] : [];
-  const temperature = gateway && who === 'backup' ? {} : { temperature: 0.2 };
-  const reply = await post(
-    `${gateway ? env.ASSEMBLYAI_LLM_URL || GATEWAY : env.AI_PROXY_URL!.replace(/\/+$/, '')}/chat/completions`,
-    gateway ? env.ASSEMBLYAI_LLM_KEY! : `Bearer ${env.AI_PROXY_TOKEN}`, // the Gateway takes the key alone
-    { model, max_tokens: 8000, ...temperature, messages: [...effort, ...messages] },
-    ms,
-    signal,
-  );
+  const { url, authorization, body } = requestFor(who, messages);
+  const reply = await post(url, authorization, { max_tokens: 8000, ...body }, ms, signal);
   // How long, and how many tokens it wrote, thinking included: what tells a slow queue from a long think. Numbers only
   const written = Number((reply.usage as { completion_tokens?: unknown } | undefined)?.completion_tokens);
   const tokens = Number.isFinite(written) ? `, ${written} tokens` : '';
   console.info(`model: ${who} answered in ${((Date.now() - startedAt) / 1000).toFixed(1)} s${tokens}`);
   return contentOf(reply);
+}
+
+// Where a call goes, and how each place likes to be asked
+function requestFor(who: Caller, messages: Message[]) {
+  if (hasHedra() && (who === 'main' || !hasTwo())) {
+    const { url, authorization, models, settings } = onHedra();
+    return { url, authorization, body: { model: models[who], messages, ...settings } };
+  }
+  // Behind Hedra, the backup is the better of the two models here
+  const seat = hasHedra() ? 'main' : who;
+  // gpt-oss is told in words to think briefly
+  const brief = seat === 'main' ? [{ role: 'system', content: 'Reasoning: low' }, ...messages] : messages;
+  if (onGateway()) {
+    // The Gateway takes the key alone, and refuses a setting its model doesn't take: Haiku has no temperature
+    const temperature = seat === 'backup' ? {} : { temperature: 0.2 };
+    return {
+      url: `${env.ASSEMBLYAI_LLM_URL || GATEWAY}/chat/completions`,
+      authorization: env.ASSEMBLYAI_LLM_KEY!,
+      body: { model: ON_GATEWAY[seat], messages: brief, ...temperature },
+    };
+  }
+  return {
+    url: `${env.AI_PROXY_URL!.replace(/\/+$/, '')}/chat/completions`,
+    authorization: `Bearer ${env.AI_PROXY_TOKEN}`,
+    body: { model: ON_CLOUDFLARE[seat], messages: brief, temperature: 0.2 },
+  };
 }
 
 // The text of the first choice, without the thinking gpt-oss may put in front of it.

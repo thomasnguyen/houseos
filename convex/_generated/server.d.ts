@@ -38,6 +38,8 @@ type Env = {
   readonly ASSEMBLYAI_LLM_URL: string | undefined;
   readonly FIRECRAWL_API_KEY: string | undefined;
   readonly FIRECRAWL_BASE_URL: string | undefined;
+  readonly HEDRA_API_KEY: string | undefined;
+  readonly HEDRA_BASE_URL: string | undefined;
   readonly PHOTON_API_KEY: string | undefined;
   readonly PHOTON_BASE_URL: string | undefined;
   readonly PHOTON_PROJECT_ID: string | undefined;
