@@ -10,7 +10,11 @@ const app = defineApp({
   httpPrefix: '/api', // our own routes (http.ts), so the site can own the root
   env: {
     FIRECRAWL_API_KEY: text,
-    ASSEMBLYAI_API_KEY: text, // speech to text, and the model behind Ask
+    ASSEMBLYAI_API_KEY: text, // speech to text
+    // The model behind Ask: AssemblyAI's LLM Gateway when its key is set, otherwise our proxy to Cloudflare Workers AI
+    ASSEMBLYAI_LLM_KEY: text,
+    AI_PROXY_URL: text,
+    AI_PROXY_TOKEN: text,
     SENTRY_DSN: text,
     // Texting with HouseOS. The bot is the name behind t.me/, for the page's button
     PHOTON_PROJECT_ID: text,

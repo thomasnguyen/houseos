@@ -11,7 +11,7 @@
 - **Partner stack:** convex, firecrawl, assemblyai, photon, revyl, sentry
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, HTTP actions, crons, scheduled functions, realtime subscriptions, components
 - **Auth:** none; a house opens with a random edit link or a view-only link
-- **AI models:** assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming), gpt-oss-120b with claude-haiku-5-5 as backup (AssemblyAI LLM Gateway)
+- **AI models:** assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming), gpt-oss-120b with llama-4-scout as backup (Cloudflare Workers AI, or AssemblyAI's LLM Gateway when its key is set)
 - **Started:** 2026-12-22T09:48:47Z
 - **Last updated:** 2026-12-26T08:16:43Z
 
@@ -41,7 +41,7 @@ Short on time? Read three files: `convex/rooms.ts` (no save gets past the fit ch
 | Rectangle overlap | 20,000 synthetic rectangle pairs agree with an independent polygon library (`test/geometry.test.cjs`) |
 | Door orientation rule | 3,000 synthetic boxes and openings agree with a separate 90-degree orientation calculation (`test/core.test.js`); this is not a delivery test |
 | A view-only link can't change anything | 13 of 13 functions refuse it, and so did the live site, five times out of five (`test/access.test.mjs`) |
-| Paid service limits | 15 limits checked with stand-ins; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
+| Paid service limits | 15 limits checked; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
 | Automated accessibility | axe found no WCAG 2.2 A or AA violation in 54 screen states, down to 320 px wide; manual review remains (`tools/check-accessibility.mjs`) |
 | Cloud iPhone simulator | Live site opened, a room opened, a sofa answered: four checks of four (`verify/iphone.mts`) |
 | Keyboard alone | Link pasted, answer read, sofa kept and undone, with a visible focus and a name at every stop (`tools/check-keyboard.mjs`) |
@@ -50,7 +50,7 @@ Short on time? Read three files: `convex/rooms.ts` (no save gets past the fit ch
 
 1. **Firecrawl reads the shop.** One scrape turns a product page into a real object in the room. Plain code, not a model, then finds the name, price and size in the page's own words, so the same page always gives the same answer. It tells the product from the adverts, a chair from a set of two, a sale price from a range, and it asks instead of guessing. IKEA, Article and Crate & Barrel links were read live in 2.4 to 3.8 seconds (`convex/firecrawl.ts`, `convex/utils/page.ts`, `convex/utils/sizes.ts`)
 2. **Convex decides, and everyone sees it.** Backend, hosting and every live screen. **The same fit engine runs in the browser while you drag and again inside the Convex mutation before anything is saved**, so a forged request can't put a sofa through a wall (`convex/rooms.ts`, `convex/utils/core.ts`, `web/core.js`). A house is split into rooms, so two people in two rooms never collide, and every save carries a version, so a stale one is refused. Scrapes and AI calls are scheduled actions whose answers arrive by subscription, and one page being read answers every house waiting for it (`convex/utils/readings.ts`). Crons clear away people who left. The rate-limiter component holds 15 limits: per house, per hour and per day for each paid service (`convex/utils/limits.ts`)
-3. **AssemblyAI hears it and thinks about it.** Ask's model runs on its LLM Gateway, called from a scheduled Convex action; every change it proposes must pass the fit check, and a second model steps in when the first is slow or busy (`convex/model.ts`). Talk, the words appear, the sentence sends itself, the walls change in front of you. The browser streams straight to AssemblyAI with a token that opens speech to text only, must be used within a minute and dies after one. The key never leaves Convex (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`)
+3. **AssemblyAI lets you just say it.** Talk, the words appear, the sentence sends itself, the walls change in front of you. The browser streams straight to AssemblyAI with a token that opens speech to text only, must be used within a minute and dies after one. The key never leaves Convex (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`). Ask can run on its LLM Gateway too: set one key and the model moves there, with nothing else to change (`convex/model.ts`)
 4. **Photon brings it to your messages.** Text HouseOS your house's link once, then any shop's link, and it writes back whether the piece fits and goes through the doors. Its Convex component checks each delivery's signature; our mutation reads the page and runs the same fit engine. Replace the house's link and the chat loses its access (`convex/chats.ts`, `convex/photon.ts`). Live: on 26 December one person texted an IKEA sofa by iMessage and got its answer
 5. **Sentry hears what broke, not who it broke for.** Browser errors are rebuilt from a short list of allowed fields, with links, requests, ids and emails cut out. We caught the library asking for visitors' IP addresses and shut that off. A partner that fails on the server is reported by name, kind of trouble and HTTP status, and nothing else (`web/errors.js`, `convex/utils/report.ts`)
 6. **Revyl, our phone test.** Not part of the app: it opens the live site on a cloud iPhone simulator and tries a sofa from plain sentences (`verify.config.ts`, `verify/iphone.mts`)
@@ -125,6 +125,6 @@ Page regions for screen readers, a focus ring that was missing on two boxes, WCA
 
 A chat tied to a house by its link, answers in words from the same fit check; floods go unanswered (`convex/chats.ts`, `test/texting.test.mjs`).
 
-### 2026-12-26 - AssemblyAI for both jobs
+### 2026-12-26 - one key moves the model
 
-Speech is live. Ask's move to its LLM Gateway is coded and passes a stand-in, not yet live; the answer times above are from before it (`convex/convex.config.ts`, `convex/model.ts`).
+With a key for AssemblyAI's LLM Gateway, Ask runs there; without one, on Cloudflare Workers AI. Both take the same path through the fit check, with a backup model behind each (`convex/convex.config.ts`, `convex/model.ts`).

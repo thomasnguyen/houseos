@@ -1,5 +1,5 @@
-// The language model behind Ask: gpt-oss-120b through AssemblyAI's LLM Gateway, with Claude Haiku standing by. The same key and the same partner
-// turn speech into words (assemblyai.ts) and words into a checked redesign.
+// The language model behind Ask: gpt-oss-120b with a quicker model standing by. With ASSEMBLYAI_LLM_KEY set it runs on AssemblyAI's LLM Gateway;
+// without it, on Cloudflare Workers AI through our own proxy. The Gateway has a key of its own because it is billed apart from speech.
 // ask.js writes the prompt, checks every change the model proposes against the room, and asks again (three times at most) when something doesn't
 // fit. What is stored is only what passed. Which model is asked, and when, is in utils/relay.ts.
 import { env, internalAction } from './_generated/server';
@@ -13,8 +13,8 @@ import { report } from './utils/report';
 import type { askAnswer } from './utils/shapes.ts';
 
 const GATEWAY = 'https://llmgw.us.assemblyai.com/v1';
-const MAIN = 'gpt-oss-120b';
-const BACKUP = 'claude-haiku-5-5';
+const ON_GATEWAY = { main: 'gpt-oss-120b', backup: 'claude-haiku-5-5' };
+const ON_CLOUDFLARE = { main: '@cf/openai/gpt-oss-120b', backup: '@cf/meta/llama-4-scout-17b-16e-instruct' };
 
 const ONE_QUESTION = 70_000; // ms, all calls together. The page stops waiting at 75 seconds
 const TOO_SHORT = 5_000; // with less than this left, another call has no chance
@@ -41,7 +41,8 @@ type Question = {
 };
 const { ask } = AskJs as unknown as { ask(question: Question): Promise<Omit<Answer, 'seconds'>> };
 
-export const hasModel = () => !!env.ASSEMBLYAI_API_KEY;
+const onGateway = () => !!env.ASSEMBLYAI_LLM_KEY;
+export const hasModel = () => onGateway() || !!(env.AI_PROXY_URL && env.AI_PROXY_TOKEN);
 
 export const think = internalAction({
   args: { askId: v.id('asks') },
@@ -78,19 +79,18 @@ function sender(deadline: number, troubles: Set<unknown>): Send {
 }
 
 async function callModel(who: Caller, messages: Message[], deadline: number, signal: AbortSignal) {
-  const model = who === 'main' ? MAIN : BACKUP;
+  const gateway = onGateway();
+  const model = (gateway ? ON_GATEWAY : ON_CLOUDFLARE)[who];
   const startedAt = Date.now();
   const ms = deadline - startedAt;
   if (ms < TOO_SHORT) throw new PartnerError('timeout');
-  // The Gateway refuses a setting its model doesn't take: Haiku has no temperature, and gpt-oss is told in words to think briefly
-  const body =
-    model === MAIN
-      ? { temperature: 0.2, messages: [{ role: 'system', content: 'Reasoning: low' }, ...messages] }
-      : { messages };
+  // gpt-oss is told in words to think briefly. The Gateway refuses a setting its model doesn't take, and Haiku has no temperature
+  const effort = who === 'main' ? [{ role: 'system', content: 'Reasoning: low' }] : [];
+  const temperature = gateway && who === 'backup' ? {} : { temperature: 0.2 };
   const reply = await post(
-    `${env.ASSEMBLYAI_LLM_URL || GATEWAY}/chat/completions`,
-    env.ASSEMBLYAI_API_KEY!, // the key alone, no "Bearer"
-    { model, max_tokens: 8000, ...body },
+    `${gateway ? env.ASSEMBLYAI_LLM_URL || GATEWAY : env.AI_PROXY_URL!.replace(/\/+$/, '')}/chat/completions`,
+    gateway ? env.ASSEMBLYAI_LLM_KEY! : `Bearer ${env.AI_PROXY_TOKEN}`, // the Gateway takes the key alone
+    { model, max_tokens: 8000, ...temperature, messages: [...effort, ...messages] },
     ms,
     signal,
   );
