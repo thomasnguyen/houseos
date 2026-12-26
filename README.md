@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://buildbreak.sh"><img src="https://img.shields.io/badge/%F0%9F%9B%8B%EF%B8%8F%20Build%20Break-week%202-ffb456?style=for-the-badge&labelColor=12141f" alt="Build Break, week 2"></a>
   <a href="https://www.convex.dev"><img src="https://img.shields.io/badge/Built%20on-Convex-8fb0ff?style=for-the-badge&labelColor=12141f&logo=convex&logoColor=ffffff" alt="Built on Convex"></a>
+  <a href="#3-ask-and-only-what-fits-gets-in"><img src="https://img.shields.io/badge/AI%20by-Hedra%2C%20live-ff9ec4?style=for-the-badge&labelColor=12141f" alt="AI by Hedra, live"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f4ead9?style=for-the-badge&labelColor=12141f" alt="License: MIT"></a>
   <a href="https://determined-okapi-225.convex.site/?showroom"><img src="https://img.shields.io/badge/%E2%96%B6%20Live-determined--okapi--225.convex.site-ff6b5e?style=for-the-badge&labelColor=12141f" alt="Live at determined-okapi-225.convex.site"></a>
 </p>
@@ -30,9 +31,11 @@
 
 The sofa fits the room. It won't fit through the door. Everyone finds that out on delivery day, after weeks of arguing about it with the people they live with. HouseOS settles both before you pay. Paste a link from a furniture shop: it reads the real size from the shop's own page, stands the piece in a lit 3D copy of your home, checks your doors on the way in, and answers in one line: "Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door is 80 cm wide." Send the house to the person you live with and move things together, live. Or ask for a change in words, and watch the room change, because even the AI is only allowed to suggest what fits.
 
-Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://www.convex.dev), [Firecrawl](https://firecrawl.dev), [AssemblyAI](https://www.assemblyai.com), [Sentry](https://sentry.io), [Photon](https://photon.codes), [Supermemory](https://supermemory.ai), [WorkOS](https://workos.com) and [Revyl](https://www.revyl.com) ([how it was built](#how-it-was-built)). Reviewing it? [Two minutes with it](#try-it-in-two-minutes), then [the proof](#proof-not-promises), [what is faked](docs/FAKED.md) and [what it can't do yet](#what-it-cant-do-yet).
+Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://www.convex.dev), [Firecrawl](https://firecrawl.dev), [AssemblyAI](https://www.assemblyai.com), [Hedra](https://www.hedra.com), [Sentry](https://sentry.io), [Photon](https://photon.codes), [Supermemory](https://supermemory.ai), [WorkOS](https://workos.com) and [Revyl](https://www.revyl.com) ([how it was built](#how-it-was-built)). Reviewing it? [Two minutes with it](#try-it-in-two-minutes), then [the proof](#proof-not-promises), [what is faked](docs/FAKED.md) and [what it can't do yet](#what-it-cant-do-yet).
 
-**[Open the app](https://determined-okapi-225.convex.site/?showroom)** · **[Watch the film, 69 seconds](https://youtu.be/Tj6Vadkkkqc)** · [Build log](hackathon.md) · [The test of real links](docs/links.md) · [What has run against the real partners](docs/live-runs.md) · [How it changed, in pictures](docs/progress.md)
+> **The AI in HouseOS runs on [Hedra](https://www.hedra.com), live, on a wallet we paid for ourselves: the full $20.** Type or say "give the living room a makeover" and GLM-5.3 on Hedra plans the whole room. In our ten live requests it took 1.7 to 5.3 seconds and about half a cent each. Our fit check then tests every change before it gets in. See [the code](convex/hedra.ts) and [the live runs](docs/live-runs.md#ask-on-hedra).
+
+**[Open the app](https://determined-okapi-225.convex.site/?showroom)** · **[Watch the film, 69 seconds](https://youtu.be/Hmp9KuSNq0o)** · [Build log](hackathon.md) · [The test of real links](docs/links.md) · [What has run against the real partners](docs/live-runs.md) · [How it changed, in pictures](docs/progress.md)
 
 ![The kids' room with the KIVIK sofa standing in it and the door marked red, 80 cm door. The card says: Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door to the kids' room is 80 cm wide. Then the loop shows how it got there: IKEA's KIVIK link is pasted and read, KIVIK sofa, 227 × 94.9 cm, 82.9 cm high, $1,299, and Find a place for it stands the sofa in the room. The reading is the saved one of 23 December 2026; the fit and the door are checked as it plays.](docs/readme/door.avif)
 
@@ -42,7 +45,7 @@ Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://ww
 
 1. [Open the kids' room](https://determined-okapi-225.convex.site/?focus=room:Kids%27%20room), press **Try a sofa**, pick **IKEA Kivik**, then **Find a place for it**. There is room for it, and the door is marked in red.
 2. Press **Share this house** and open the link on your phone. Move a chair on one screen and watch the other.
-3. Press **Ask** and type, or say, "Make the walls green". Most answers take 4 to 25 seconds.
+3. Press **Ask** and type, or say, "Make the walls green". Hedra answers, usually in 2 to 5 seconds.
 4. Now try to break it: drag the sofa into a doorway. It is refused, and told why.
 
 No sign-up needed. The sample house, its catalog and its prices are made up, and the app says so. The three example links are real pages of real shops; they are read live at most once a day for the whole site, and otherwise shown from a saved reading that the card dates.
@@ -65,7 +68,7 @@ What HouseOS does with this:
 | **The door** | Paste a link and the piece stands in the room at its real size. If it won't get in, the door that stops it is marked red, with the two numbers that decide it. |
 | **One judge of what fits** | One file measures every piece against walls, doorways, paths and other furniture. The browser runs it as you drag; Convex runs it again before it saves. |
 | **Live, together** | One link puts two people in the same house. A move in one window shows in the other, and nobody's save can silently undo another's. |
-| **Ask** | "Make it cosier for movie nights, under $500." The AI proposes; the same rules decide. Lit helpers carry each change into the room. |
+| **Ask** | "Make it cosier for movie nights, under $500." Hedra's AI proposes; the same rules decide. Lit helpers carry each change into the room. |
 
 ### 1. Paste a link
 
@@ -89,7 +92,7 @@ Pick a piece up, turn it, lock it, swap it, undo it. Every refusal says why: "Th
 
 Press the lamp and type, or speak. The request, the room and its pieces go to the model, which answers with changes, never with the room itself. Each change goes through the same fit rules as a drag; one that doesn't fit is refused, the model is told why, and it may try again, three rounds at most ([ask.js](ask.js)). Lit helpers then carry the changes into the room, each named for the piece it brings. They are the page's own drawing of the answer, not separate AIs.
 
-- **The model** is GLM-5.3 on [Hedra](convex/hedra.ts), since 26 December 2026. It made the right change on 24 of 24 tries of our 12 test requests. The same ten requests on the live site took a middle time of 7 seconds on 24 December, on gpt-oss-120b, and 2.3 on Hedra; the slowest went from 58 to 5.3 ([what happened](docs/live-runs.md#ask-on-hedra)). An agent, not a person, read the answers. When Hedra is slow, down or out of credit, gpt-oss-120b on Cloudflare Workers AI answers instead, or on AssemblyAI's LLM Gateway if that key is set.
+- **The model** is GLM-5.3 on [Hedra](convex/hedra.ts), live since 26 December 2026 on a prepaid wallet we put $20 in. It made the right change on 24 of 24 tries of our 12 test requests. The same ten requests on the live site took a middle time of 7 seconds on 24 December, on gpt-oss-120b, and 2.3 on Hedra; the slowest went from 58 to 5.3 ([what happened](docs/live-runs.md#ask-on-hedra)). An agent, not a person, read the answers. When Hedra is slow, down or out of credit, gpt-oss-120b on Cloudflare Workers AI answers instead, or on AssemblyAI's LLM Gateway if that key is set.
 - **Speaking** goes through [AssemblyAI](convex/assemblyai.ts): the browser streams straight to it with a token that opens speech to text only and must be used within a minute. The key never leaves Convex. One person said "Make the walls green" into a real microphone on the live site on 24 December 2026 and reported that it was heard right and the walls changed.
 - **With no AI set up,** a simple built-in planner answers.
 
@@ -142,7 +145,7 @@ Plain JavaScript and [three.js](https://threejs.org) in the browser, with no bui
 | --- | --- | --- | --- |
 | Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Three components: the rate limiter, Photon, and static hosting to serve the site | Live, 24 December 2026 | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
 | Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md), and 8 more on 24 December | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/utils/page.ts) |
-| Hedra | Runs GLM-5.3, the model that plans the changes in Ask. It proposes, and our fit check decides | Live on 26 December 2026: ten requests on the live site, answered in 1.7 to 5.3 seconds | [hedra.ts](convex/hedra.ts), [model.ts](convex/model.ts) |
+| Hedra | Runs GLM-5.3, the model that plans the changes in Ask. It proposes, and our fit check decides | Live on 26 December 2026, on $20 we paid ourselves: ten requests on the live site, answered in 1.7 to 5.3 seconds | [hedra.ts](convex/hedra.ts), [model.ts](convex/model.ts) |
 | AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
 | Sentry | Gets errors from visitors' browsers and failed partners from the server, each rebuilt first without anything personal | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is switched off, and on 24 December a second report went from the live site without it and was accepted | [web/errors.js](web/errors.js), [report.ts](convex/utils/report.ts) |
 | Photon | Carries text messages. Send HouseOS your house's link once, then any shop's link, and it writes back whether the piece fits | Live on 26 December 2026: one person texted a house's link and an IKEA sofa's over iMessage, and was told that it fits and goes through the doors | [photon.ts](convex/photon.ts), [chats.ts](convex/chats.ts), [texting.ts](convex/utils/texting.ts) |

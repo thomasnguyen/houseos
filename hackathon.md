@@ -2,9 +2,9 @@
 
 - **Project:** HouseOS
 - **Event:** Build Break
-- **What it does:** The sofa fits the room. It won't fit through the door. Everyone finds that out on delivery day, after weeks of arguing about it with the people they live with. HouseOS settles both before you pay. Paste a link from a furniture shop: it reads the real size, stands the piece in a 3D copy of your home, checks your own doors on the way in, and answers in one line: "Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door is 80 cm wide." Send the house to your partner, or to Mom and Dad, and plan it together, live: everyone sees the same room, so nobody has to imagine it, or win the argument. Or just say "make it cosier for movie nights" and watch it change: even the AI may only suggest what fits.
+- **What it does:** The sofa fits the room. It won't fit through the door. Everyone finds that out on delivery day, after weeks of arguing about it with the people they live with. HouseOS settles both before you pay. Paste a link from a furniture shop: it reads the real size, stands the piece in a 3D copy of your home, checks your own doors on the way in, and answers in one line: "Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door is 80 cm wide." Send the house to your partner, or to Mom and Dad, and plan it together, live, so nobody has to win the argument. Or say "make it cosier for movie nights": Hedra's AI plans it in seconds, and even the AI may only suggest what fits.
 - **Live app:** https://determined-okapi-225.convex.site/?showroom
-- **Film:** https://youtu.be/Tj6Vadkkkqc
+- **Film:** https://youtu.be/Hmp9KuSNq0o
 - **Repo:** https://github.com/thomasnguyen/houseos
 - **Frontend:** Convex static hosting (`@convex-dev/static-hosting`), same address
 - **Convex deployment:** https://determined-okapi-225.convex.cloud
@@ -12,9 +12,9 @@
 - **Partner stack:** convex, firecrawl, hedra, assemblyai, photon, supermemory, workos, sentry, revyl
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, HTTP actions, crons, scheduled functions, realtime subscriptions, components
 - **Auth:** a house opens with a random edit link or a view-only link; signing in with WorkOS AuthKit is optional and keeps your houses
-- **AI models:** glm-5.3 (Hedra), gpt-oss-120b as backup (Cloudflare Workers AI), assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming)
+- **AI models:** glm-5.3 (Hedra, live), gpt-oss-120b as backup (Cloudflare Workers AI), assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-26T21:48:00Z
+- **Last updated:** 2026-12-26T22:10:00Z
 
 ## What is new here
 
@@ -51,7 +51,7 @@ Short on time? Read `convex/rooms.ts`, `convex/utils/limits.ts` and `convex/util
 
 1. **Firecrawl reads the shop.** One scrape turns a product page into a real object in the room. Plain code, not a model, then finds the name, price and size in the page's own words, so the same page always gives the same answer. It asks instead of guessing. IKEA, Article and Crate & Barrel links were read live in 2.4 to 3.8 seconds (`convex/firecrawl.ts`, `convex/utils/page.ts`, `convex/utils/sizes.ts`)
 2. **Convex decides, and everyone sees it.** Backend, hosting and every live screen. **The same fit engine runs in the browser while you drag and again inside the Convex mutation before anything is saved**, so a forged request can't put a sofa through a wall (`convex/rooms.ts`, `convex/utils/core.ts`, `web/core.js`). Every save carries a version, so a stale one is refused. Scrapes and AI calls are scheduled actions whose answers arrive by subscription, and one page being read answers every house waiting for it (`convex/utils/readings.ts`). Crons clear away people who left. The rate-limiter component holds 18 limits: per house, per hour and per day for each paid service (`convex/utils/limits.ts`)
-3. **Hedra plans the change.** GLM-5.3 on Hedra turns "make it cosier" into moves, swaps and colours; the fit engine checks each one and sends refusals back with the reason. 24 of 24 test tries were right. Its backup is at another company, so Ask outlives an outage or empty wallet (`convex/hedra.ts`, `convex/model.ts`)
+3. **Hedra is the brain, and we paid the full $20 for it.** GLM-5.3 on Hedra, live, turns "make it cosier" into moves, swaps and colours; the fit engine checks each one and sends refusals back with the reason. 24 of 24 test tries were right. A backup at another company covers outages (`convex/hedra.ts`, `convex/model.ts`)
 4. **AssemblyAI lets you just say it.** The browser streams straight to AssemblyAI with a token that opens speech to text only, must be used within a minute and dies after one. The key never leaves Convex (`convex/assemblyai.ts`, `convex/voice.ts`, `web/voice.js`).
 5. **Photon brings it to your messages.** Text HouseOS your house's link once, then any shop's link, and it writes back whether the piece fits and goes through the doors. Its Convex component checks each delivery's signature; our mutation reads the page and runs the same fit engine. Replace the house's link and the chat loses its access (`convex/chats.ts`, `convex/photon.ts`). Live: on 26 December one person texted an IKEA sofa by iMessage and got its answer
 6. **Sentry hears what broke, not who it broke for.** Browser errors are rebuilt from a short list of allowed fields, with links, requests, ids and emails cut out. We caught the library asking for visitors' IP addresses and shut that off. A partner that fails on the server is reported by name, kind of trouble and HTTP status, and nothing else (`web/errors.js`, `convex/utils/report.ts`)
@@ -127,4 +127,4 @@ Tell it about the cat once. Memory anyone in the house can see and clear, and My
 
 ### 2026-12-26 - Ask, from 7 seconds to 2.3
 
-Ask moved to Hedra. Ten requests on the live site, twice: middle time 7 s on 24 December, 2.3 s now; the slowest, 58 s to 5.3 (`docs/live-runs.md`).
+We paid Hedra $20 and moved Ask to it. Ten requests on the live site, twice: middle time 7 s on 24 December, 2.3 s now; the slowest, 58 s to 5.3 (`docs/live-runs.md`).

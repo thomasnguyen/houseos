@@ -100,7 +100,7 @@ The live project is `houseos` on Convex. `.env.local` here points at the local o
 ## Ask on Hedra
 
 26 December 2026, the sample house, https://determined-okapi-225.convex.site. The ten requests sent straight to the backend on 24 December, sent again the same way with GLM-5.3 on Hedra
-answering. Hedra's own count of calls went up with them. Two requests ran at a time. An agent read the answers, not a person.
+answering, on a prepaid wallet we put $20 in. Hedra's own count of calls went up with them. Two requests ran at a time. An agent read the answers, not a person.
 
 | Room | Request | 24 Dec, s | Hedra, s | What came back from Hedra |
 | --- | --- | ---: | ---: | --- |

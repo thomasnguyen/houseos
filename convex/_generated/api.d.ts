@@ -14,6 +14,7 @@ import type * as assemblyai from "../assemblyai.js";
 import type * as chats from "../chats.js";
 import type * as crons from "../crons.js";
 import type * as firecrawl from "../firecrawl.js";
+import type * as hedra from "../hedra.js";
 import type * as houses from "../houses.js";
 import type * as http from "../http.js";
 import type * as memory from "../memory.js";
@@ -61,6 +62,7 @@ declare const fullApi: ApiFromModules<{
   chats: typeof chats;
   crons: typeof crons;
   firecrawl: typeof firecrawl;
+  hedra: typeof hedra;
   houses: typeof houses;
   http: typeof http;
   memory: typeof memory;
