@@ -42,6 +42,8 @@ try {
     { name: 'share replacement confirmation', path: '/?showroom', open: '#share', replace: true },
     { name: 'share edit replacement', path: '/?showroom', open: '#share', editReplace: true },
     { name: 'share edit finishing', path: '/?showroom', open: '#share', editReplace: true, editFinish: true },
+    { name: 'what Ask remembers', path: '/?showroom', keeps: ['#orb', '#lmem button'] },
+    { name: 'My houses', path: '/?showroom', keeps: ['#which', '#my-houses'] },
     { name: 'measured room doors', path: '/?showroom', measure: true },
   ];
   // The narrowest window WCAG asks a page to work in without scrolling sideways (1.4.10), 320 CSS pixels, is checked too
@@ -59,7 +61,7 @@ try {
             return ['localhost', '127.0.0.1'].includes(host) ? route.continue() : route.abort();
           });
           const page = await context.newPage();
-          if (screen.name !== 'landing') await fakeConvex({ status: { ask: true, telegram: 'houseos_test_bot' } }).give(page);
+          if (screen.name !== 'landing') await fakeConvex({ status: { ask: true, telegram: 'houseos_test_bot', memory: true, workos: { clientId: 'client_made_up' } } }).give(page);
           // Test a successful clipboard write without changing the person's actual clipboard.
           if (screen.name.startsWith('share ')) await page.addInitScript(() => {
             Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async () => {}, writeText: async () => {} } });
@@ -97,6 +99,11 @@ try {
                 await page.locator('#finish-edit-link').waitFor({ state: 'visible', timeout: 15000 });
               }
             }
+          }
+          if (screen.keeps) {
+            for (const button of screen.keeps) { await page.locator(button).waitFor({ state: 'visible' }); await page.locator(button).focus(); await page.keyboard.press('Enter'); }
+            await page.locator('#keepcard').waitFor({ state: 'visible' }); await wait(400);
+            if (await page.evaluate(() => document.activeElement?.id) !== 'keepcard') throw new Error(`${screen.name}: the card did not receive focus`);
           }
           if (screen.measure) {
             await page.locator('#which').click(); await page.locator('#menu [data-start=mine]').click();
