@@ -50,7 +50,7 @@ export const PUBLIC = {
 };
 
 // The web addresses the server answers by itself. None of them takes a house's link.
-export const ROUTES = ['GET /health'];
+export const ROUTES = ['GET /health', 'POST /photon/webhook'];
 
 // Three of the refusals come in another shape, because the page shows them where an answer would stand
 export const LOOK_ONLY = 'This link is only for looking. Ask for the link that can edit.';

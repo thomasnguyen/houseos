@@ -10,11 +10,13 @@
 
 import type * as asks from "../asks.js";
 import type * as assemblyai from "../assemblyai.js";
+import type * as chats from "../chats.js";
 import type * as crons from "../crons.js";
 import type * as firecrawl from "../firecrawl.js";
 import type * as houses from "../houses.js";
 import type * as http from "../http.js";
 import type * as model from "../model.js";
+import type * as photon from "../photon.js";
 import type * as presence from "../presence.js";
 import type * as products from "../products.js";
 import type * as rooms from "../rooms.js";
@@ -39,6 +41,7 @@ import type * as utils_relay from "../utils/relay.js";
 import type * as utils_report from "../utils/report.js";
 import type * as utils_shapes from "../utils/shapes.js";
 import type * as utils_sizes from "../utils/sizes.js";
+import type * as utils_texting from "../utils/texting.js";
 import type * as voice from "../voice.js";
 
 import type {
@@ -50,11 +53,13 @@ import type {
 declare const fullApi: ApiFromModules<{
   asks: typeof asks;
   assemblyai: typeof assemblyai;
+  chats: typeof chats;
   crons: typeof crons;
   firecrawl: typeof firecrawl;
   houses: typeof houses;
   http: typeof http;
   model: typeof model;
+  photon: typeof photon;
   presence: typeof presence;
   products: typeof products;
   rooms: typeof rooms;
@@ -79,6 +84,7 @@ declare const fullApi: ApiFromModules<{
   "utils/report": typeof utils_report;
   "utils/shapes": typeof utils_shapes;
   "utils/sizes": typeof utils_sizes;
+  "utils/texting": typeof utils_texting;
   voice: typeof voice;
 }>;
 
@@ -110,5 +116,6 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  photon: import("@photon-ai/convex/_generated/component.js").ComponentApi<"photon">;
   staticHosting: import("@convex-dev/static-hosting/_generated/component.js").ComponentApi<"staticHosting">;
 };

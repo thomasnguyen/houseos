@@ -59,7 +59,7 @@ try {
             return ['localhost', '127.0.0.1'].includes(host) ? route.continue() : route.abort();
           });
           const page = await context.newPage();
-          if (screen.name !== 'landing') await fakeConvex({ status: { ask: true } }).give(page);
+          if (screen.name !== 'landing') await fakeConvex({ status: { ask: true, telegram: 'houseos_test_bot' } }).give(page);
           // Test a successful clipboard write without changing the person's actual clipboard.
           if (screen.name.startsWith('share ')) await page.addInitScript(() => {
             Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async () => {}, writeText: async () => {} } });

@@ -25,6 +25,7 @@
     "test:accessibility": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/check-accessibility.mjs",
     "test:keyboard": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/check-keyboard.mjs",
     "test:webkit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/check-webkit.mjs",
+    "verify:iphone": "node verify/iphone.mts",
     "shots": "node tools/shoot.mjs --out /tmp/house-shots",
     "models": "node tools/make-models.mjs",
     "vendor": "node tools/vendor.mjs"
@@ -32,12 +33,14 @@
   "dependencies": {
     "@convex-dev/rate-limiter": "^0.5.0",
     "@convex-dev/static-hosting": "^0.2.2",
+    "@photon-ai/convex": "^0.3.1",
     "@sentry/browser": "^11.29.0",
     "convex": "^1.52.0",
     "three": "^0.160.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@revyl/verify": "^0.9.4",
     "@types/node": "^26.6.12",
     "axe-core": "4.10.3",
     "esbuild": "0.27.0",

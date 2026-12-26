@@ -95,4 +95,10 @@ export default defineSchema({
     // Loose on purpose: answers saved before the shape was written down must not block a deploy. asks.finish checks each new one.
     answer: v.optional(v.any()),
   }).index('by_startedAt', ['startedAt']),
+
+  // A chat with HouseOS on someone's phone, and the house it is about. `slug` is the link that was sent, so replacing the link ends the chat's access.
+  chats: defineTable({
+    spaceId: v.string(), // Photon's name for the chat
+    slug: v.string(),
+  }).index('by_spaceId', ['spaceId']),
 });

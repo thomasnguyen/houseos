@@ -30,3 +30,4 @@ xcuserdata/
 DerivedData/
 *.log
 *.sqlite3
+.verify/

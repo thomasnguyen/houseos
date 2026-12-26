@@ -1,7 +1,8 @@
 // Plays the whole backend on this computer: npm run test:convex. About two minutes: it waits out the model's real time limit.
 // It copies convex/ to an empty folder and runs a local, anonymous Convex there, so your own local data, keys and .env.local stay as they are.
-// Firecrawl, the model and AssemblyAI are a STAND-IN server in this file. What passes here shows our side works; it says nothing about the partners themselves.
+// Firecrawl, the model, AssemblyAI and Photon are a STAND-IN server in this file. What passes here shows our side works; it says nothing about the partners themselves.
 import assert from 'node:assert';
+import { createHmac } from 'node:crypto';
 import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -17,8 +18,8 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))), need = 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(5)}s  ${s}`);
 const until = async (what, f, ms = 20000) => { for (const end = Date.now() + ms; ;) { const v = await f(); if (v) return v; if (Date.now() > end) throw new Error('waited too long for ' + what); await wait(150); } };
 
-// ---------- the stand-in for the three partners ----------
-const KEYS = { FIRECRAWL_API_KEY: 'standin-firecrawl-k3y', ASSEMBLYAI_API_KEY: 'standin-assembly-k3y' }, heard = [], reports = [], unanswered = [], slowOnce = []; // the last two: questions that wait a long time, kept apart because their later calls come at any moment
+// ---------- the stand-in for the partners ----------
+const KEYS = { FIRECRAWL_API_KEY: 'standin-firecrawl-k3y', ASSEMBLYAI_API_KEY: 'standin-assembly-k3y', PHOTON_API_KEY: 'pho_sk_standin-photon-k3y', PHOTON_WEBHOOK_SECRET: `whsec_${Buffer.from('standin-photon-webhook-secret-01').toString('base64')}` }, PROJECT = 'pho_prj_00000000000000000000000001', texts = [], heard = [], reports = [], unanswered = [], slowOnce = []; // the last two: questions that wait a long time, kept apart because their later calls come at any moment
 let modelSays = () => ({}), tokenMode = 'ok';
 const page = (name, lines, price) => ({ markdown: `# ${name}\n\n${price}\n\n${lines.join('\n')}`, json: { is_furniture_product: true, name, kind: 'sofa', size_lines: lines, price_text: price }, metadata: { title: name, statusCode: 200 } });
 const PAGES = {
@@ -26,6 +27,7 @@ const PAGES = {
   '/probe-sofa': page('Probe sofa', ['Overall: 62"W x 33"D x 32"H'], '$649.00'), '/no-depth': page('Mystery sofa', ['Width: 180 cm', 'Height: 80 cm'], '1.299,00 €'), '/liar': { ...page('Quiet sofa', ['Free delivery'], '$10.00'), json: { is_furniture_product: true, name: 'Quiet sofa', kind: 'sofa', size_lines: ['Width: 200 cm', 'Depth: 90 cm', 'Height: 80 cm'], price_text: '$1.00' } },
   '/two-sizes': page('Double sofa', ['Overall: 84"W x 36"D x 30"H', 'Product Dimensions: 84"W x 36"D x 33"H', 'Quantity: Individual', 'Sold in pairs'], '$700.00'),
   '/bare': page('Bare sofa', ['Dimensions: 228 x 95 x 83 cm'], '-$700.00'),
+  '/text-sofa': page('Texted sofa', ['Overall: 62"W x 33"D x 32"H'], '$649.00'),
   '/article': { markdown: '# Ten nice sofas', json: { is_furniture_product: false, name: 'Ten nice sofas', size_lines: [] }, metadata: { statusCode: 200 } },
 };
 const EXAMPLES = json('web/examples.json').map((e) => e.url), examplePrice = {}, exampleDown = new Set();
@@ -38,6 +40,7 @@ const standIn = http.createServer(async (q, r) => {
   if (q.url === '/chat/completions' && raw.includes('SLOW-ONCE')) { const n = slowOnce.length; if (n === 1) r.once('close', () => { slowOnce.stopped = !r.writableEnded; }); return n === 1 ? undefined : send(200, { choices: [{ message: { content: JSON.stringify({ reply: 'Painted.', changes: [{ do: 'wall', colour: '#9db79a', name: 'sage', why: 'Calm.' }], cannot: [] }) } }], usage: { completion_tokens: 321 } }); }
   if (q.url === '/chat/completions') { const s = modelSays(body); return s.status ? send(s.status, { error: { message: 'LEAK-ME from outside' } }) : send(200, { choices: [{ message: { role: 'assistant', content: typeof s === 'string' ? s : JSON.stringify(s), reasoning_content: 'hm' }, finish_reason: 'stop' }] }); }
   if (q.url === '/v1/token') return tokenMode === 'hang' ? undefined : send(200, { token: 'short-lived-token', expires_in_seconds: body.expires_in_seconds });
+  if (q.url === `/v1/projects/${PROJECT}/messages`) { texts.push({ auth: q.headers.authorization, ...body }); return send(202, { id: `pho_msg_${String(texts.length).padStart(26, '0')}`, status: 'queued' }); }
   send(404, {});
 });
 
@@ -103,7 +106,7 @@ async function main() {
 
   // ---------- no keys ----------
   const living = got.house.floors.flatMap((f) => f.rooms).find((r) => r.name === 'Living room'), roomId = living.id, link = (p) => `https://www.nice-sofas.example.com${p}`, readLink = (p, more) => m(api.products.read, { slug, url: link(p), visitor: ann, ...more });
-  assert.deepEqual(await q(api.status.get, {}), { firecrawl: false, ask: false, assemblyai: false, sentryDsn: null }); await no(readLink('/small-sofa'), 'off'); await no(m(api.asks.start, { slug, roomId, request: 'hello', visitor: ann }), 'off'); await no(client.action(api.voice.token, { slug, visitor: ann }), 'off'); assert.equal(heard.length, 0);
+  assert.deepEqual(await q(api.status.get, {}), { firecrawl: false, ask: false, assemblyai: false, sentryDsn: null, telegram: null }); await no(readLink('/small-sofa'), 'off'); await no(m(api.asks.start, { slug, roomId, request: 'hello', visitor: ann }), 'off'); await no(client.action(api.voice.token, { slug, visitor: ann }), 'off'); assert.equal(heard.length, 0);
   for (const { url } of json('web/examples.json')) { const r = await m(api.products.read, { slug, url, visitor: ann }), p = await q(api.products.get, { slug, productId: r.productId }), again = await m(api.products.read, { slug, url, visitor: ann }); assert.equal(p.status, 'ready'); assert(p.product.w && p.product.price && p.product.readAt < Date.now() - 3600e3 && p.product.sizeFrom === 'page' && p.product.saved, 'without a key: the saved reading, marked as one'); assert.equal(again.productId, r.productId); await no(readLink('/small-sofa'), 'off'); await no(m(api.products.read, { slug, url: url + '?x=1', visitor: ann }), 'off'); } assert.equal(heard.length, 0, 'the example links need nobody');
   say('without keys: links, Ask and speaking say they are off, the rest works, and the example links answer with a saved reading that says so');
   // tools/probe-partners.mjs, which asks the real partners when there are keys: here it meets the same stand-in
@@ -115,7 +118,7 @@ async function main() {
     const one = await put(() => gone), first = heard.at(-1); assert.equal(one.answer.status, 'done', JSON.stringify(one)); assert.equal(first.auth, 'Bearer standin-proxy-k3y'); assert.match(first.body.model, /gpt-oss-120b$/); assert.equal(first.body.messages[0].content, 'Reasoning: low');
     const two = await put((b) => (/gpt-oss/.test(b.model) ? { status: 503 } : gone)); assert.equal(two.answer.status, 'done'); assert.match(heard.at(-1).body.model, /llama-4-scout/); const n = heard.length, shut = await put(() => ({ status: 401 })); assert.equal(shut.status, 'failed'); assert.equal(heard.length, n + 1, 'a refused key is not tried twice'); }
   say('Ask on our own proxy: the main model answers, the backup steps in when it is busy');
-  setEnv({ ...KEYS, SENTRY_DSN: 'https://public:LEAK-ME@o0.ingest.sentry.io/1', FIRECRAWL_BASE_URL: base, ASSEMBLYAI_BASE_URL: base }); await until('the keys', async () => (await q(api.status.get, {})).firecrawl); assert.equal((await q(api.status.get, {})).sentryDsn, null, 'an address with a secret in it stays here');
+  setEnv({ ...KEYS, SENTRY_DSN: 'https://public:LEAK-ME@o0.ingest.sentry.io/1', FIRECRAWL_BASE_URL: base, ASSEMBLYAI_BASE_URL: base, PHOTON_BASE_URL: base, PHOTON_PROJECT_ID: PROJECT, PHOTON_TELEGRAM_BOT: 'houseos_test_bot' }); await until('the keys', async () => (await q(api.status.get, {})).firecrawl); assert.equal((await q(api.status.get, {})).sentryDsn, null, 'an address with a secret in it stays here');
   setEnv({ SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1', SENTRY_BASE_URL: base }); await until('Sentry’s address', async () => (await q(api.status.get, {})).sentryDsn); assert.equal(reports.length, 0, 'nothing is reported without a proper address');
   { const before = heard.length; for (const request of ['under £500', 'budget 500 euros', '€500 budget', 'under $500 CAD', '€2k budget', '2k CAD to spend', 'under CAD500']) await no(m(api.asks.start, { slug, roomId, request, visitor: ann }), 'bad', /Only US-dollar/); assert.equal(heard.length, before, 'foreign-currency budgets are refused before a model call'); }
   const asked = Date.now(), silent = await m(api.asks.start, { slug, roomId, request: 'NEVER-ANSWER', visitor: ann }); assert(silent.ok); // The model says nothing: looked at again near the end
@@ -147,6 +150,27 @@ async function main() {
   assert.equal(noDepth.status, 'needs_size'); assert.match(noDepth.message, /how deep/); assert.deepEqual([noDepth.product.w, noDepth.product.d, noDepth.product.price, noDepth.product.currency], [1.8, null, 1299, 'EUR']);
   assert.equal(liar.status, 'needs_size', 'a size the page does not hold is not believed'); assert.deepEqual([liar.product.w, liar.product.price], [null, null]); assert.equal(article.status, 'failed'); assert.equal(down.status, 'failed'); assert(!/LEAK/.test(JSON.stringify(down)));
   assert.equal((await readLink('/small-sofa?utm_source=ad', { visitor: ben })).productId, small.id, 'the same link is not read twice'); await no(m(api.products.read, { slug, url: 'http://127.0.0.1/x', visitor: ann }), 'bad');
+
+  // ---------- by text message ----------
+  // Ben stays in the house all this while: the last check is that he is still on the list as himself
+  const bensBeat = setInterval(() => m(api.presence.beat, { slug, visitor: ben }).catch(() => {}), 10000); bensBeat.unref();
+  { const home = (await m(api.houses.create, { house: made, visitor: ann })).slug, look = (await m(api.houses.viewLink, { slug: home })).viewSlug, chat = 'pho_spc_00000000000000000000000001', scrapes = (url) => heard.filter((h) => h.path === '/v2/scrape' && h.body.url === url).length; let sent = 0;
+    const deliver = async (content, { space = chat, id = ++sent, key = KEYS.PHOTON_WEBHOOK_SECRET } = {}) => {
+      const name = `pho_msg_in_${id}`, at_ = String(Math.floor(Date.now() / 1000)), raw = JSON.stringify({ id: `pho_evt_${id}`, type: 'message.received', apiVersion: '2026-07-01', data: { object: { id: name, platform: 'telegram', space: { id: space, kind: 'direct' }, receivedBy: { id: 'pho_usr_00000000000000000000000002' }, sentBy: { id: 'pho_usr_00000000000000000000000003' }, content } } });
+      const signature = createHmac('sha256', Buffer.from(key.slice(6), 'base64')).update(`${name}.${at_}.${raw}`).digest('base64');
+      return (await fetch(at.CONVEX_SITE_URL + '/api/photon/webhook', { method: 'POST', body: raw, headers: { 'content-type': 'application/json', 'webhook-id': name, 'webhook-timestamp': at_, 'webhook-signature': `v1,${signature}` } })).status;
+    };
+    const text = (words, more) => deliver({ type: 'text', format: 'plain', text: words }, more), replies = (space = chat) => texts.filter((o) => o.spaceId === space).map((o) => o.content.text), says = (words, space) => until(`the reply ${words}`, () => replies(space).find((s) => words.test(s))).catch((e) => { throw new Error(`${e.message}. Replies: ${JSON.stringify(replies(space))}`); });
+    assert.equal((await q(api.status.get, {})).telegram, 'houseos_test_bot'); assert.equal(await text('hello', { key: `whsec_${Buffer.from('somebody-else-entirely-00000000').toString('base64')}` }), 401, 'a forged message is turned away');
+    assert.equal(await text(link('/text-sofa')), 200); await says(/First send me your house/); assert.equal(scrapes(link('/text-sofa')), 0, 'no page is read for a chat without a house');
+    await text(`/start ${look}`); await says(/only for looking/); await text(`/start ${home}`); await says(/knows your house now/);
+    await text(`will this fit? ${link('/text-sofa')}`); await says(/Reading the shop/); const yes = await says(/^It fits.* Texted sofa \(158 × 84 × 81 cm\) can take the place of/s); assert(yes.includes(`/?house=${home}`)); assert.equal(scrapes(link('/text-sofa')), 1);
+    assert((await q(api.products.list, { slug: home })).some((p) => p.name === 'Texted sofa'), 'and the sofa is there when they open the house');
+    await text(link('/big-sofa')); await says(/^It doesn’t fit\. I tried Endless sofa/); await text(link('/no-depth')); await says(/^Mystery sofa: the page doesn’t give its full size/);
+    await deliver({ type: 'attachment', attachmentId: 'pho_att_1' }); await until('help', () => replies().filter((s) => /First send me your house/.test(s)).length === 2); const n = texts.length; await text(link('/big-sofa'), { id: sent }); await wait(2500); assert.equal(texts.length, n, 'a message delivered twice is answered once');
+    const next = (await m(api.houses.prepareEditLink, { slug: home })).editSlug; assert((await m(api.houses.finishEditLink, { slug: next })).ok); await text(link('/big-sofa')); await says(/can’t be found/); say('Texting: a signed message ties a chat to a house, a link is read and answered, and replacing the house’s link ends the chat’s access');
+    await text(`/start ${next}`); await until('welcome', () => replies().filter((s) => /knows your house now/.test(s)).length === 2); await text('forget'); await says(/no longer knows/); await text(link('/big-sofa')); await until('help again', () => replies().filter((s) => /First send me your house/.test(s)).length === 3);
+    const loud = 'pho_spc_00000000000000000000000009'; for (let i = 0; i < 20; i++) assert.equal(await text('hello', { space: loud }), 200); await until('the limit', () => replies(loud).length >= 15); await wait(2500); assert(replies(loud).length <= 16, `${replies(loud).length} replies to 20 messages`); assert(texts.every((o) => o.auth === `Bearer ${KEYS.PHOTON_API_KEY}`)); say('Texting: a chat can be forgotten, and a flood of messages stops being answered'); }
   const size = { slug, productId: noDepth.id, type: 'sofa', w: 1.8, d: 0.9, h: 0.8, visitor: ann }; await no(m(api.products.setSize, { ...size, d: 90 }), 'bad', /metres/); await no(m(api.products.setSize, { ...size, w: 0.78, d: 0.35, h: 0.33 }), 'bad', /^78 cm wide .* Did you mean 78 inches\?$/); assert((await m(api.products.setSize, size)).ok); assert.equal((await q(api.products.get, { slug, productId: noDepth.id })).product.sizeFrom, 'you');
   const fit = (p) => q(api.products.fit, { slug, productId: p.id, roomId, pieceId: sofa.id }); assert.deepEqual(await fit(small), { fits: true, reason: null }); const tooBig = await fit(large); assert.equal(tooBig.fits, false); assert.match(tooBig.reason, /\w+\.$/); say(`links: read, asked for, refused. The big sofa: "${tooBig.reason}"`);
   const other = (await m(api.houses.create, { house: made, visitor: ben })).slug; assert.equal((await q(api.products.get, { slug: other, productId: small.id })).status, 'failed', 'another house can’t see it'); assert.deepEqual(await q(api.products.list, { slug: other }), []); assert.equal((await q(api.products.list, { slug })).length, 6);
@@ -231,7 +255,7 @@ async function main() {
     await m(api.testonly.crowd, { slug, n: 501 }); await until('all who left to be cleared in one go', async () => (await q(api.testonly.gone, {})) === 0, 8000); { const { all } = await q(api.testonly.asksLeft, {}); await m(api.testonly.oldAsks, { slug, n: 101 }); await until('answers older than a day to be cleared', async () => (await q(api.testonly.asksLeft, {})).old === 0, 8000); assert.equal((await q(api.testonly.asksLeft, {})).all, all, 'and no newer one'); }
     say('a full house takes a new link in place of one that failed; 501 people who left and 101 old answers are cleared'); }
   // ---------- a refusal costs nothing ----------
-  await until('the links', async () => heard.filter((h) => h.path === '/v2/scrape').length === 20); const third = (await m(api.houses.create, { house: made, visitor: ben })).slug; let spent = heard.length;
+  await until('the links', async () => heard.filter((h) => h.path === '/v2/scrape').length === 21); const third = (await m(api.houses.create, { house: made, visitor: ben })).slug; let spent = heard.length;
   const paid = { link: (s) => m(api.products.read, { slug: s, url: link('/one-too-many'), visitor: ann }), ask: (s) => m(api.asks.start, { slug: s, roomId, request: 'hello', visitor: ann }), voice: (s) => client.action(api.voice.token, { slug: s, visitor: ann }) };
   const drain = async (name, s) => { for (let n = 0; n < 1000;) { const r = await m(api.testonly.drain, { name, slug: s, from: n }); n += r.turns; if (r.message) return n; } throw new Error(name + ' has no limit'); };
   for (const name of Object.keys(paid)) { const left = await drain(name, slug); if (name === 'ask') assert([20, 21].includes(left + asksTaken.n), `a question takes one turn, however many calls it needs: ${left} left after ${asksTaken.n}`); await no(paid[name](slug), 'busy', /This house has used its turns/); }
@@ -242,6 +266,7 @@ async function main() {
   { let made20 = 0, stopped; while (made20 < 40) { stopped = await m(api.houses.create, { house: { floors: [{ rooms: [{ id: 'a', poly: [[0, 0], [4, 0], [4, 4], [0, 4]] }] }] }, visitor: ann }); if (!stopped.ok) break; made20++; } assert.equal(stopped.kind, 'busy', 'new houses run out too'); assert(made20 <= 22, `${made20} houses at once`); } for (const s of ['none', slug]) for (const f of Object.values(paid)) assert.equal((await f(s)).ok, false); await no(m(api.asks.start, { slug, roomId, request: 'hello', visitor: 'short' }), 'bad'); await no(client.action(api.voice.token, { slug, visitor: 'no' }), 'bad');
   await wait(2000); assert.equal(heard.length, spent, 'a refused call asks no partner'); say('a house’s limit, the whole site’s limit and every other refusal: not one request to a partner');
 
+  clearInterval(bensBeat); { const now = await q(api.presence.list, { slug }); assert(now.some((p) => p.visitor === b1.visitor), 'Ben is still himself'); }
   await until('Ann to be taken off the list', async () => { await m(api.presence.beat, { slug, visitor: ben }); const l = await q(api.presence.list, { slug }); return l.length === 1 && l[0].visitor === b1.visitor; }, 75000); assert(Date.now() - beaten > 29000); say('someone who left is off the list, someone who stayed is on it');
   const given = await until('the silent AI', async () => { const a = await q(api.asks.get, { slug, askId: silent.askId }); return a.status !== 'thinking' && a; }, 120000), took = (Date.now() - asked) / 1000; assert.equal(given.status, 'failed'); assert.match(given.message, /too long/); assert.deepEqual(unanswered.map((h) => (/gpt-oss/.test(h.body.model) ? 'main' : 'backup')), ['main', 'main', 'backup']); assert.match(log, /model: timeout/);
   setEnv({ SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1' }); assert.equal(await until('the address', async () => (await q(api.status.get, {})).sentryDsn), 'https://public@o0.ingest.sentry.io/1'); say(`Model silent: told plainly (within ${took.toFixed(0)} s), main twice and backup once`);
@@ -256,5 +281,5 @@ async function main() {
   assert(!/Uncaught|Server Error/.test(log), log.slice(-3000)); say('no key, secret id or outside error text in any answer or in the log');
 }
 let failed = false; process.on('SIGINT', () => stop().then(() => process.exit(1)));
-try { await main(); console.log('convex: all good, against stand-ins for the three partners'); } catch (e) { failed = true; console.error(e); console.error(log.slice(-2500)); } finally { await stop(); }
+try { await main(); console.log('convex: all good, against stand-ins for the partners'); } catch (e) { failed = true; console.error(e); console.error(log.slice(-2500)); } finally { await stop(); }
 process.exit(failed ? 1 : 0);

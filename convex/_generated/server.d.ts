@@ -36,6 +36,11 @@ type Env = {
   readonly ASSEMBLYAI_BASE_URL: string | undefined;
   readonly FIRECRAWL_API_KEY: string | undefined;
   readonly FIRECRAWL_BASE_URL: string | undefined;
+  readonly PHOTON_API_KEY: string | undefined;
+  readonly PHOTON_BASE_URL: string | undefined;
+  readonly PHOTON_PROJECT_ID: string | undefined;
+  readonly PHOTON_TELEGRAM_BOT: string | undefined;
+  readonly PHOTON_WEBHOOK_SECRET: string | undefined;
   readonly SENTRY_BASE_URL: string | undefined;
   readonly SENTRY_DSN: string | undefined;
 };

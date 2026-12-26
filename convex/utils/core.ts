@@ -37,6 +37,16 @@ export type CatalogPiece = {
 };
 type Issue = { id: string; kind: string; text: string; other?: string };
 
+// One room a piece was tried in, the best first. `v` is null when what stands there is locked; `spot` is another free place in the same room
+type Tried = {
+  room: Room;
+  old: Piece;
+  v: { fits: boolean; at: Piece; why: Issue | null } | null;
+  spot: unknown;
+};
+// The tightest door on the easiest way in. `spare`: metres left there, below 0 when the piece is too big. `to`: null for outside
+type WayIn = { spare: number; room: Room; to: Room | null; partial: boolean };
+
 // The functions of core.js that the server uses
 type CoreFunctions = {
   normalise(room: unknown): Room;
@@ -46,6 +56,9 @@ type CoreFunctions = {
   check(room: Room, options: { baseline: Room }): Issue[];
   tryHere(room: Room, id: string, piece: Piece): { fits: boolean; at: Piece; why: Issue | null };
   reason(rooms: Room[], room: Room, issue: Issue, piece: Piece): string;
+  whereFits(rooms: Room[], piece: Piece): Tried[];
+  wayIn(rooms: Room[], room: Room, piece: Piece): WayIn | null;
+  inWords(name: string): string;
   asItem(product: CatalogPiece, at?: Partial<Piece>): Piece;
   loadCatalog(list: unknown): CatalogPiece[];
   limitIn(request: string): number | null;

@@ -10,6 +10,7 @@ const limiter = new RateLimiter(components.rateLimiter, {
   create: { kind: 'token bucket', rate: 120, period: HOUR, capacity: 20 }, // new houses, whole site
   save: { kind: 'token bucket', rate: 120, period: MINUTE },
   beat: { kind: 'token bucket', rate: 600, period: MINUTE },
+  text: { kind: 'token bucket', rate: 60, period: HOUR, capacity: 15 }, // messages in one chat
   // Firecrawl
   link: { kind: 'token bucket', rate: 12, period: HOUR },
   linkHour: { kind: 'token bucket', rate: 40, period: HOUR },
@@ -31,7 +32,7 @@ const limiter = new RateLimiter(components.rateLimiter, {
 // Takes one turn from a limit that costs nothing. null: go ahead.
 export async function takeFreeTurn(
   ctx: MutationCtx,
-  name: 'create' | 'save' | 'beat',
+  name: 'create' | 'save' | 'beat' | 'text',
   key?: string,
 ): Promise<Refusal | null> {
   const turn = await limiter.limit(ctx, name, { key });
