@@ -4,8 +4,9 @@
 - **Event:** Build Break
 - **What it does:** The sofa fits the room. It won't fit through the door. Everyone finds that out on delivery day, after weeks of arguing about it with the people they live with. HouseOS settles both before you pay. Paste a link from a furniture shop: it reads the real size, stands the piece in a 3D copy of your home, checks your own doors on the way in, and answers in one line: "Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door is 80 cm wide." Send the house to your partner, or to Mom and Dad, and plan it together, live: everyone sees the same room, so nobody has to imagine it, or win the argument. Or just say "make it cosier for movie nights" and watch it change: even the AI may only suggest what fits.
 - **Live app:** https://determined-okapi-225.convex.site/?showroom
+- **Film:** https://youtu.be/Tj6Vadkkkqc
 - **Repo:** https://github.com/thomasnguyen/houseos
-- **Frontend:** Convex static hosting (`@convex-dev/static-hosting`), same address as the live app
+- **Frontend:** Convex static hosting (`@convex-dev/static-hosting`), same address
 - **Convex deployment:** https://determined-okapi-225.convex.cloud
 - **Components:** @convex-dev/static-hosting, @convex-dev/rate-limiter, @photon-ai/convex
 - **Partner stack:** convex, firecrawl, assemblyai, photon, supermemory, workos, sentry, revyl
@@ -13,7 +14,7 @@
 - **Auth:** a house opens with a random edit link or a view-only link; signing in with WorkOS AuthKit is optional and keeps your houses
 - **AI models:** assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming), gpt-oss-120b with llama-4-scout as backup (Cloudflare Workers AI, or AssemblyAI's LLM Gateway when its key is set)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-26T20:10:00Z
+- **Last updated:** 2026-12-26T20:50:00Z
 
 ## What is new here
 
