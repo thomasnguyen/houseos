@@ -11,11 +11,13 @@
   <a href="https://www.convex.dev"><img src="docs/readme/logo-convex.svg" alt="Convex" height="52"></a>
   <a href="https://firecrawl.dev"><img src="docs/readme/logo-firecrawl.svg" alt="Firecrawl" height="52"></a>
   <a href="https://www.assemblyai.com"><img src="docs/readme/logo-assemblyai.svg" alt="AssemblyAI" height="52"></a>
-  <a href="https://www.hedra.com"><img src="docs/readme/logo-hedra.svg" alt="Hedra" height="52"></a>
-  <a href="https://sentry.io"><img src="docs/readme/logo-sentry.svg" alt="Sentry" height="52"></a>
 </p>
 <p align="center">
+  <a href="https://www.hedra.com"><img src="docs/readme/logo-hedra.svg" alt="Hedra" height="52"></a>
+  <a href="https://sentry.io"><img src="docs/readme/logo-sentry.svg" alt="Sentry" height="52"></a>
   <a href="https://photon.codes"><img src="docs/readme/logo-photon.svg" alt="Photon" height="52"></a>
+</p>
+<p align="center">
   <a href="https://supermemory.ai"><img src="docs/readme/logo-supermemory.svg" alt="Supermemory" height="52"></a>
   <a href="https://workos.com"><img src="docs/readme/logo-workos.svg" alt="WorkOS" height="52"></a>
   <a href="https://www.revyl.com"><img src="docs/readme/logo-revyl.svg" alt="Revyl" height="52"></a>
