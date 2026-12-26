@@ -77,4 +77,4 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## The partners' logos
 
-The logos of Convex, Firecrawl, AssemblyAI and Sentry (`web/logos`, `docs/readme/logo-*.svg`) belong to those companies. The MIT license of this repository does not cover them. They are here to say what HouseOS is built with; the files are the ones on the Build Break site.
+The logos of Convex, Firecrawl, AssemblyAI, Sentry, Photon, Supermemory, WorkOS and Revyl (`web/logos`, `docs/readme/logo-*.svg`) belong to those companies. The MIT license of this repository does not cover them. They are here to say what HouseOS is built with; the first four files are the ones on the Build Break site, the others come from each company's own site; Revyl's mark has its name set beside it in our type.

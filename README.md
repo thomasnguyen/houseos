@@ -13,6 +13,12 @@
   <a href="https://sentry.io"><img src="docs/readme/logo-sentry.svg" alt="Sentry" height="52"></a>
 </p>
 <p align="center">
+  <a href="https://photon.codes"><img src="docs/readme/logo-photon.svg" alt="Photon" height="52"></a>
+  <a href="https://supermemory.ai"><img src="docs/readme/logo-supermemory.svg" alt="Supermemory" height="52"></a>
+  <a href="https://workos.com"><img src="docs/readme/logo-workos.svg" alt="WorkOS" height="52"></a>
+  <a href="https://www.revyl.com"><img src="docs/readme/logo-revyl.svg" alt="Revyl" height="52"></a>
+</p>
+<p align="center">
   <img src="https://img.shields.io/badge/three.js-r160-1c2030?style=for-the-badge&labelColor=12141f&logo=threedotjs&logoColor=ffb456" alt="three.js r160">
   <img src="https://img.shields.io/badge/TypeScript-7-1c2030?style=for-the-badge&labelColor=12141f&logo=typescript&logoColor=8fb0ff" alt="TypeScript 7">
   <img src="https://img.shields.io/badge/Node-22-1c2030?style=for-the-badge&labelColor=12141f&logo=nodedotjs&logoColor=ffb456" alt="Node 22">
@@ -23,7 +29,7 @@
 
 The sofa fits the room. It won't fit through the door. Everyone finds that out on delivery day, with two people holding it in the hall. HouseOS tells you before you pay. Paste a link from a furniture shop: it reads the real size from the shop's own page, stands the piece in a lit 3D copy of your home, checks your doors on the way in, and answers in one line: "Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door is 80 cm wide." Send the house to the person you live with and move things together, live. Or ask for a change in words, and watch the room change, because even the AI is only allowed to suggest what fits.
 
-Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://www.convex.dev), [Firecrawl](https://firecrawl.dev), [AssemblyAI](https://www.assemblyai.com) and [Sentry](https://sentry.io) ([how it was built](#how-it-was-built)). Reviewing it? [Two minutes with it](#try-it-in-two-minutes), then [the proof](#proof-not-promises), [what is faked](docs/FAKED.md) and [what it can't do yet](#what-it-cant-do-yet).
+Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://www.convex.dev), [Firecrawl](https://firecrawl.dev), [AssemblyAI](https://www.assemblyai.com), [Sentry](https://sentry.io), [Photon](https://photon.codes), [Supermemory](https://supermemory.ai), [WorkOS](https://workos.com) and [Revyl](https://www.revyl.com) ([how it was built](#how-it-was-built)). Reviewing it? [Two minutes with it](#try-it-in-two-minutes), then [the proof](#proof-not-promises), [what is faked](docs/FAKED.md) and [what it can't do yet](#what-it-cant-do-yet).
 
 **[Open the app](https://determined-okapi-225.convex.site/?showroom)** · [Build log](hackathon.md) · [The test of real links](docs/links.md) · [What has run against the real partners](docs/live-runs.md) · [How it changed, in pictures](docs/progress.md) · [The earlier film, 59 seconds](docs/demo.mp4)
 
@@ -38,7 +44,7 @@ Built for week 2 of [Build Break](https://buildbreak.sh), on [Convex](https://ww
 3. Press **Ask** and type, or say, "Make the walls green". Most answers take 4 to 25 seconds.
 4. Now try to break it: drag the sofa into a doorway. It is refused, and told why.
 
-No sign-up. The sample house, its catalog and its prices are made up, and the app says so. The three example links are real pages of real shops; they are read live at most once a day for the whole site, and otherwise shown from a saved reading that the card dates.
+No sign-up needed. The sample house, its catalog and its prices are made up, and the app says so. The three example links are real pages of real shops; they are read live at most once a day for the whole site, and otherwise shown from a saved reading that the card dates.
 
 ## Why HouseOS exists
 
@@ -117,9 +123,9 @@ Under **Your own house**, enter the width, length and ceiling height of an empty
 | --- | --- |
 | Rectangle overlap | 20,000 synthetic rectangle pairs agree with an independent polygon library (`test/geometry.test.cjs`) |
 | Door orientation rule | 3,000 synthetic boxes and openings agree with a separate 90-degree orientation calculation (`test/core.test.js`); this is not a delivery test |
-| A view-only link can't change anything | 13 of 13 functions refuse it, and so did the live site, five times out of five (`test/access.test.mjs`) |
-| Paid service limits | 15 limits checked; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
-| Automated accessibility | axe found no WCAG 2.2 A or AA violation in 54 screen states, down to 320 px wide; manual review remains (`tools/check-accessibility.mjs`) |
+| A view-only link can't change anything | 16 of 16 functions refuse it, and so did the live site, five times out of five (`test/access.test.mjs`) |
+| Paid service limits | 18 limits checked; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
+| Automated accessibility | axe found no WCAG 2.2 A or AA violation in 66 screen states, down to 320 px wide; manual review remains (`tools/check-accessibility.mjs`) |
 
 **One file decides what fits.** [web/core.js](web/core.js) measures the piece against walls, doorways, paths and other furniture. The browser runs it to answer you. Convex imports the same file and runs it again before it saves ([rooms.ts](convex/rooms.ts)), so a forged request can't put a sofa through a wall. No AI has a say in it.
 
@@ -129,7 +135,7 @@ Under **Your own house**, enter the width, length and ceiling height of an empty
 
 ## How it was built
 
-Plain JavaScript and [three.js](https://threejs.org) in the browser, with no build step; the backend is TypeScript on [Convex](https://www.convex.dev), which also serves the site. The whole thing was built between 22 and 25 December 2026; the [build log](hackathon.md) has each step with its commits.
+Plain JavaScript and [three.js](https://threejs.org) in the browser, with no build step; the backend is TypeScript on [Convex](https://www.convex.dev), which also serves the site. The whole thing was built between 22 and 26 December 2026; the [build log](hackathon.md) has each step with its commits.
 
 | Partner | Its job here | State | Where to look |
 | --- | --- | --- | --- |
@@ -138,6 +144,8 @@ Plain JavaScript and [three.js](https://threejs.org) in the browser, with no bui
 | AssemblyAI | Turns speech into words in the Ask box, and runs Ask's model when its Gateway key is set. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
 | Sentry | Gets errors from visitors' browsers and failed partners from the server, each rebuilt first without anything personal | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is switched off, and on 24 December a second report went from the live site without it and was accepted | [web/errors.js](web/errors.js), [report.ts](convex/utils/report.ts) |
 | Photon | Carries text messages. Send HouseOS your house's link once, then any shop's link, and it writes back whether the piece fits | Live on 26 December 2026: one person texted a house's link and an IKEA sofa's over iMessage, and was told that it fits and goes through the doors | [photon.ts](convex/photon.ts), [chats.ts](convex/chats.ts), [texting.ts](convex/utils/texting.ts) |
+| Supermemory | Keeps what a household asked for and hands the next Ask what it learned, like "we have a cat". Each house has its own namespace, and anyone who can edit the house can see it or clear it | Live on 26 December 2026: a cat was remembered, shown and cleared on the live site | [supermemory.ts](convex/supermemory.ts), [memory.ts](convex/memory.ts) |
+| WorkOS | Optional sign-in with AuthKit, so the houses you keep are there on another device. Convex checks the token itself and stores no name or email | Live on 26 December 2026 | [workos.ts](convex/workos.ts), [accounts.ts](convex/accounts.ts), [web/account.js](web/account.js) |
 | Revyl | Opens the live site on an iOS simulator in the cloud and tries a sofa, from plain sentences and the screen alone | Live, 25 December 2026: one run, four checks passed | [verify/iphone.mts](verify/iphone.mts) |
 
 Every key is optional. Without one, that feature says it is off and the rest works.

@@ -187,3 +187,11 @@ Each run reserved one AssemblyAI session of up to one minute and one Ask, with u
 ## Texting over iMessage, 2026-12-26
 
 One person texted the live backend through Photon's shared iMessage line. The first text got the instructions back. They sent their house's link, and the chat was tied to it. They sent IKEA's KIVIK sofa link, and it answered: "It fits. KIVIK sofa, Grann/Bomstad black (227 × 95 × 83 cm) can take the place of your sofa in the living room. It goes through the door into the entry hall, the tightest I know of, with 12 cm to spare if carried straight." Photon counted 3 messages received, 5 sent and none failed. The shared line only takes people we have added, so a visitor can't text it.
+
+## Supermemory through the deployed app, 2026-12-26
+
+Commit `0240ec6` was deployed to the production backend and site. A headless Chrome opened the live showroom and asked "We have a cat, so no glass tables. Add a floor lamp." Ask added an arc floor lamp for $145. The card "What Ask remembers" then listed two memories: "The user's household avoids glass tables because they have a cat." and "The household has a cat." Clearing them left the card empty, with "Cleared. Ask starts afresh."
+
+## Signing in with WorkOS through the deployed app, 2026-12-26
+
+On the live site one person opened My houses, signed in through WorkOS AuthKit, pressed Keep this house, and the house appeared in their list.
