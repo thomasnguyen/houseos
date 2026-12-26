@@ -1,4 +1,5 @@
-// The language model behind Ask: gpt-oss-120b on Cloudflare Workers AI, through our own proxy, with a quicker model standing by.
+// The language model behind Ask: gpt-oss-120b through AssemblyAI's LLM Gateway, with Claude Haiku standing by. The same key and the same partner
+// turn speech into words (assemblyai.ts) and words into a checked redesign.
 // ask.js writes the prompt, checks every change the model proposes against the room, and asks again (three times at most) when something doesn't
 // fit. What is stored is only what passed. Which model is asked, and when, is in utils/relay.ts.
 import { env, internalAction } from './_generated/server';
@@ -11,8 +12,9 @@ import { relay, type Caller } from './utils/relay';
 import { report } from './utils/report';
 import type { askAnswer } from './utils/shapes.ts';
 
-const MAIN = '@cf/openai/gpt-oss-120b';
-const BACKUP = '@cf/meta/llama-4-scout-17b-16e-instruct';
+const GATEWAY = 'https://llmgw.us.assemblyai.com/v1';
+const MAIN = 'gpt-oss-120b';
+const BACKUP = 'claude-haiku-5-5';
 
 const ONE_QUESTION = 70_000; // ms, all calls together. The page stops waiting at 75 seconds
 const TOO_SHORT = 5_000; // with less than this left, another call has no chance
@@ -39,7 +41,7 @@ type Question = {
 };
 const { ask } = AskJs as unknown as { ask(question: Question): Promise<Omit<Answer, 'seconds'>> };
 
-export const hasModel = () => !!(env.AI_PROXY_URL && env.AI_PROXY_TOKEN);
+export const hasModel = () => !!env.ASSEMBLYAI_API_KEY;
 
 export const think = internalAction({
   args: { askId: v.id('asks') },
@@ -80,11 +82,15 @@ async function callModel(who: Caller, messages: Message[], deadline: number, sig
   const startedAt = Date.now();
   const ms = deadline - startedAt;
   if (ms < TOO_SHORT) throw new PartnerError('timeout');
-  const effort = model === MAIN ? [{ role: 'system', content: 'Reasoning: low' }] : []; // only the main model reasons first
+  // The Gateway refuses a setting its model doesn't take: Haiku has no temperature, and gpt-oss is told in words to think briefly
+  const body =
+    model === MAIN
+      ? { temperature: 0.2, messages: [{ role: 'system', content: 'Reasoning: low' }, ...messages] }
+      : { messages };
   const reply = await post(
-    `${env.AI_PROXY_URL!.replace(/\/+$/, '')}/chat/completions`,
-    `Bearer ${env.AI_PROXY_TOKEN}`,
-    { model, max_tokens: 8000, temperature: 0.2, messages: [...effort, ...messages] },
+    `${env.ASSEMBLYAI_LLM_URL || GATEWAY}/chat/completions`,
+    env.ASSEMBLYAI_API_KEY!, // the key alone, no "Bearer"
+    { model, max_tokens: 8000, ...body },
     ms,
     signal,
   );
@@ -95,11 +101,11 @@ async function callModel(who: Caller, messages: Message[], deadline: number, sig
   return contentOf(reply);
 }
 
-// The text of the first choice. The proxy may already have parsed JSON into an object.
+// The text of the first choice, without the thinking gpt-oss may put in front of it.
 function contentOf(reply: Record<string, unknown>): string {
   const choices = reply.choices as { message?: { content?: unknown } }[] | undefined;
   const content = choices?.[0]?.message?.content;
-  if (typeof content === 'string') return content;
+  if (typeof content === 'string') return content.replace(/^[\s\S]*<\/(?:reasoning|think)>/, '').trim();
   return content && typeof content === 'object' ? JSON.stringify(content) : '';
 }
 

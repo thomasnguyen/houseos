@@ -80,7 +80,7 @@ Pick a piece up, turn it, lock it, swap it, undo it. Every refusal says why: "Th
 
 Press the lamp and type, or speak. The request, the room and its pieces go to the model, which answers with changes, never with the room itself. Each change goes through the same fit rules as a drag; one that doesn't fit is refused, the model is told why, and it may try again, three rounds at most ([ask.js](ask.js)). Lit helpers then carry the changes into the room, each named for the piece it brings. They are the page's own drawing of the answer, not separate AIs.
 
-- **The model** on the live site is gpt-oss-120b on Cloudflare Workers AI, with llama-4-scout as the backup. In a test of 12 requests, it made the right change 12 times; the runner-up, at 10 of 12, became the backup ([docs/ai-results.md](docs/ai-results.md)). On the live site on 24 December 2026, 9 of 11 requests changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers ([what happened](docs/live-runs.md#ask-on-the-live-site)).
+- **The model** on the live site is gpt-oss-120b on AssemblyAI's LLM Gateway, with Claude Haiku as the backup. The results here are from before the move to the Gateway, when both models ran on Cloudflare: in a test of 12 requests, gpt-oss-120b made the right change 12 times ([docs/ai-results.md](docs/ai-results.md)). On the live site on 24 December 2026, 9 of 11 requests changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers ([what happened](docs/live-runs.md#ask-on-the-live-site)).
 - **Speaking** goes through [AssemblyAI](convex/assemblyai.ts): the browser streams straight to it with a token that opens speech to text only and must be used within a minute. The key never leaves Convex. One person said "Make the walls green" into a real microphone on the live site on 24 December 2026 and reported that it was heard right and the walls changed.
 - **With no AI set up,** a simple built-in planner answers.
 
@@ -116,7 +116,7 @@ Under **Your own house**, enter the width, length and ceiling height of an empty
 | Rectangle overlap | 20,000 synthetic rectangle pairs agree with an independent polygon library (`test/geometry.test.cjs`) |
 | Door orientation rule | 3,000 synthetic boxes and openings agree with a separate 90-degree orientation calculation (`test/core.test.js`); this is not a delivery test |
 | A view-only link can't change anything | 13 of 13 functions refuse it, and so did the live site, five times out of five (`test/access.test.mjs`) |
-| Paid service limits | 14 limits checked with stand-ins; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
+| Paid service limits | 15 limits checked with stand-ins; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
 | Automated accessibility | axe found no WCAG 2.2 A or AA violation in 54 screen states, down to 320 px wide; manual review remains (`tools/check-accessibility.mjs`) |
 
 **One file decides what fits.** [web/core.js](web/core.js) measures the piece against walls, doorways, paths and other furniture. The browser runs it to answer you. Convex imports the same file and runs it again before it saves ([rooms.ts](convex/rooms.ts)), so a forged request can't put a sofa through a wall. No AI has a say in it.
@@ -131,10 +131,12 @@ Plain JavaScript and [three.js](https://threejs.org) in the browser, with no bui
 
 | Partner | Its job here | State | Where to look |
 | --- | --- | --- | --- |
-| Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Two components: the rate limiter, and static hosting to serve the site | Live, 24 December 2026 | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
+| Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Three components: the rate limiter, Photon, and static hosting to serve the site | Live, 24 December 2026 | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
 | Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md), and 8 more on 24 December | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/utils/page.ts) |
-| AssemblyAI | Turns speech into words in the Ask box. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
+| AssemblyAI | Turns speech into words in the Ask box, and runs the model that answers. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
 | Sentry | Gets errors from visitors' browsers and failed partners from the server, each rebuilt first without anything personal | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is switched off, and on 24 December a second report went from the live site without it and was accepted | [web/errors.js](web/errors.js), [report.ts](convex/utils/report.ts) |
+| Photon | Carries text messages. Send HouseOS your house's link once, then any shop's link, and it writes back whether the piece fits | Tested with a stand-in and signed messages; no real phone yet | [photon.ts](convex/photon.ts), [chats.ts](convex/chats.ts), [texting.ts](convex/utils/texting.ts) |
+| Revyl | Opens the live site on an iOS simulator in the cloud and tries a sofa, from plain sentences and the screen alone | Live, 25 December 2026: one run, four checks passed | [verify/iphone.mts](verify/iphone.mts) |
 
 Every key is optional. Without one, that feature says it is off and the rest works.
 
@@ -179,7 +181,7 @@ npm start          # in a second terminal, then open http://localhost:8787/?show
 
 The second step is optional. Without it there are no links, sharing or live sync, and the house works as before. On the bare address, a first visit shows the landing page: a box for a sofa's link, the scan film, then one real sofa followed through the app, step by step, with the partner that does each step.
 
-**Partner keys** live in Convex, never in this repo or a browser. With the local Convex running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `ASSEMBLYAI_API_KEY` and `SENTRY_DSN`. Ask uses `AI_PROXY_URL` and `AI_PROXY_TOKEN`: any address that speaks the OpenAI chat format.
+**Partner keys** live in Convex, never in this repo or a browser. With the local Convex running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `ASSEMBLYAI_API_KEY` (speech and Ask), `SENTRY_DSN`, and for texting `PHOTON_PROJECT_ID`, `PHOTON_API_KEY`, `PHOTON_WEBHOOK_SECRET` and `PHOTON_TELEGRAM_BOT`.
 
 **Ask without Convex.** Put `AI_PROXY_URL` and `AI_PROXY_TOKEN`, or `ANTHROPIC_API_KEY`, in `.env.local`, which git ignores. If both are set, the proxy is used; `AI=claude` switches and `AI=off` turns it off. With neither, a simple built-in planner answers. That local server has no login, so keep it on a private network: whoever reaches it can spend your credit.
 

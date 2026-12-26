@@ -31,7 +31,7 @@ assert.deepEqual([...page.matchAll(/<a href="\.\/\?showroom&amp;link=([^"]+)">([
 // who does the work: the four that do, by plain name, linked in the story and in the credits, and nobody who does not
 for (const [name, url] of [['Convex', 'https://www.convex.dev'], ['Firecrawl', 'https://firecrawl.dev'], ['AssemblyAI', 'https://www.assemblyai.com'], ['Sentry', 'https://sentry.io']]) assert.equal(page.split(`<a href="${url}" target="_blank" rel="noopener">`).length, 3, `${name} is linked in the story and in the credits`)
 assert.equal([...page.matchAll(/href="https:[^"]*"/g)].length, 9, 'four partners twice, and the event'); has('<a href="https://buildbreak.sh" target="_blank" rel="noopener">Build Break</a>'); assert(!/<img[^>]*(logo|convex|firecrawl|assembly|sentry)/i.test(page), 'names in our own type, no logos')
-has('The words above came from a computer voice. One person has also tried Ask with a microphone and reported that it worked.'); has('Also in use, and not a Build Break partner: Cloudflare Workers AI runs gpt-oss-120b'); has('The shape is our nearest 3D model, stretched to the real size.'); has('The pictures are drawn by the showroom, in the sample house.')
+has('The words above came from a computer voice. One person has also tried Ask with a microphone and reported that it worked.'); has('Ask is answered by gpt-oss-120b on AssemblyAI’s LLM Gateway.'); has('The shape is our nearest 3D model, stretched to the real size.'); has('The pictures are drawn by the showroom, in the sample house.')
 
 // what it may not say
 for (const no of [/app store/i, /testflight/i, /\bdownload/i, /get the app/i, /available (now|on)/i, /google play/i]) assert(!no.test(page), `the page says ${no}`)

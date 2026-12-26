@@ -17,8 +17,8 @@ const C = need('../web/core.js');
 const json = (file) => JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
-process.env.FIRECRAWL_API_KEY = process.env.ASSEMBLYAI_API_KEY = process.env.AI_PROXY_TOKEN = 'made-up';
-process.env.AI_PROXY_URL = 'https://proxy.invalid/';
+process.env.FIRECRAWL_API_KEY = process.env.ASSEMBLYAI_API_KEY = 'made-up';
+process.env.ASSEMBLYAI_LLM_URL = 'https://gateway.invalid';
 let fetched = 0;
 console.warn = () => {}; // the server's own log lines
 globalThis.fetch = async () => {

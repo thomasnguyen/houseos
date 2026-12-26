@@ -10,11 +10,8 @@ const app = defineApp({
   httpPrefix: '/api', // our own routes (http.ts), so the site can own the root
   env: {
     FIRECRAWL_API_KEY: text,
-    ASSEMBLYAI_API_KEY: text,
+    ASSEMBLYAI_API_KEY: text, // speech to text, and the model behind Ask
     SENTRY_DSN: text,
-    // The model behind Ask
-    AI_PROXY_URL: text,
-    AI_PROXY_TOKEN: text,
     // Texting with HouseOS. The bot is the name behind t.me/, for the page's button
     PHOTON_PROJECT_ID: text,
     PHOTON_API_KEY: text,
@@ -23,6 +20,7 @@ const app = defineApp({
     // Only for tests against a local stand-in
     FIRECRAWL_BASE_URL: text,
     ASSEMBLYAI_BASE_URL: text,
+    ASSEMBLYAI_LLM_URL: text,
     SENTRY_BASE_URL: text,
     PHOTON_BASE_URL: text,
   },
