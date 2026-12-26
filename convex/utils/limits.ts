@@ -25,6 +25,10 @@ const limiter = new RateLimiter(components.rateLimiter, {
   voice: { kind: 'token bucket', rate: 20, period: HOUR },
   voiceHour: { kind: 'token bucket', rate: 40, period: HOUR },
   voiceSite: { kind: 'fixed window', rate: 200, period: DAY },
+  // Supermemory: one turn for each request it keeps and looks up, and for each look at what it knows. Without a turn, Ask goes on without it
+  memory: { kind: 'token bucket', rate: 20, period: HOUR },
+  memoryHour: { kind: 'token bucket', rate: 60, period: HOUR },
+  memorySite: { kind: 'fixed window', rate: 300, period: DAY },
   // Sentry, for each partner and sort of trouble: a partner that is down for a day must not send a report for every visitor
   report: { kind: 'token bucket', rate: 2, period: HOUR },
 });
@@ -58,7 +62,7 @@ export async function takeReportTurn(ctx: ActionCtx, trouble: string): Promise<b
 // Takes one turn from all three limits of a paid service, or from none. null: go ahead.
 export async function takePaidTurn(
   ctx: MutationCtx,
-  service: 'link' | 'ask' | 'voice',
+  service: 'link' | 'ask' | 'voice' | 'memory',
   houseId: string,
 ): Promise<Refusal | null> {
   const siteLimits = [`${service}Hour`, `${service}Site`] as const;

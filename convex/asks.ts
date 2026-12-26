@@ -3,6 +3,7 @@
 import { internalMutation, internalQuery, mutation, query } from './_generated/server';
 import { internal } from './_generated/api';
 import { v } from 'convex/values';
+import { memoryFor, namespaceOf } from './memory';
 import { hasModel } from './model';
 import { CATALOG, Core, toRoom, type CatalogPiece } from './utils/core';
 import { houseToEdit, isVisitor, refuse, roomIn, roomsIn } from './utils/access';
@@ -43,11 +44,13 @@ export const start = mutation({
     const busy = await takePaidTurn(ctx, 'ask', house._id);
     if (busy) return busy;
 
+    const memory = await memoryFor(ctx, house, request);
     const askId = await ctx.db.insert('asks', {
       houseId: house._id,
       roomId: args.roomId,
       request,
       selected: args.selected?.slice(0, 80) ?? null,
+      ...(memory ? { memory } : {}),
       startedAt: Date.now(),
       status: 'thinking',
     });
@@ -90,6 +93,7 @@ export const material = internalQuery({
     const hasMoneyLimit = Core.limitIn(row.request) != null;
     const linked = forModel(await linkedCatalog(ctx, house), hasMoneyLimit);
     return {
+      memory: row.memory === namespaceOf(house) ? row.memory : null, // not when it was cleared since
       request: row.request,
       selected: row.selected,
       room: { ...room, items: room.items.map(({ mine, ...piece }) => piece) },

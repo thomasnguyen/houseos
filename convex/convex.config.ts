@@ -17,12 +17,16 @@ const app = defineApp({
     PHOTON_API_KEY: text,
     PHOTON_WEBHOOK_SECRET: text,
     PHOTON_TELEGRAM_BOT: text,
+    SUPERMEMORY_API_KEY: text, // what Ask remembers about a household
+    WORKOS_CLIENT_ID: text, // signing in, to find your houses again. Public by design
     // Only for tests against a local stand-in
     FIRECRAWL_BASE_URL: text,
     ASSEMBLYAI_BASE_URL: text,
     ASSEMBLYAI_LLM_URL: text,
     SENTRY_BASE_URL: text,
     PHOTON_BASE_URL: text,
+    SUPERMEMORY_BASE_URL: text,
+    WORKOS_BASE_URL: text,
   },
 });
 app.use(rateLimiter);

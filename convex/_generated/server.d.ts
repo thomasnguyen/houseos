@@ -42,6 +42,10 @@ type Env = {
   readonly PHOTON_WEBHOOK_SECRET: string | undefined;
   readonly SENTRY_BASE_URL: string | undefined;
   readonly SENTRY_DSN: string | undefined;
+  readonly SUPERMEMORY_API_KEY: string | undefined;
+  readonly SUPERMEMORY_BASE_URL: string | undefined;
+  readonly WORKOS_BASE_URL: string | undefined;
+  readonly WORKOS_CLIENT_ID: string | undefined;
 };
 
 /**

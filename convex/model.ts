@@ -1,12 +1,13 @@
 // The language model behind Ask: gpt-oss-120b through AssemblyAI's LLM Gateway, with Claude Haiku standing by. The same key and the same partner
 // turn speech into words (assemblyai.ts) and words into a checked redesign.
 // ask.js writes the prompt, checks every change the model proposes against the room, and asks again (three times at most) when something doesn't
-// fit. What is stored is only what passed. Which model is asked, and when, is in utils/relay.ts.
+// fit. What the household told it before comes from Supermemory, as preferences only. What is stored is only what passed. Which model is asked, and when, is in utils/relay.ts.
 import { env, internalAction } from './_generated/server';
 import { internal } from './_generated/api';
 import { v, type Infer } from 'convex/values';
 import AskJs from '../ask.js';
 import type { CatalogPiece, Room } from './utils/core';
+import { recall } from './supermemory';
 import { PartnerError, logTrouble, post, type Trouble } from './utils/partner';
 import { relay, type Caller } from './utils/relay';
 import { report } from './utils/report';
@@ -37,6 +38,7 @@ type Question = {
   selected: string | null;
   house: string;
   catalog: CatalogPiece[];
+  memories: string[];
   send: Send;
 };
 const { ask } = AskJs as unknown as { ask(question: Question): Promise<Omit<Answer, 'seconds'>> };
@@ -53,8 +55,15 @@ export const think = internalAction({
     }
     const startedAt = Date.now();
     const troubles = new Set<unknown>(); // also those another call made up for
+    const { memory, ...question } = material;
+    let forgot: unknown = null;
+    const memories = await (memory ? recall(memory) : Promise.resolve([])).catch((e): string[] => {
+      logTrouble('supermemory', e); // Ask goes on without
+      forgot = e;
+      return [];
+    });
     try {
-      const found = await ask({ ...material, send: sender(startedAt + ONE_QUESTION, troubles) });
+      const found = await ask({ ...question, memories, send: sender(startedAt + ONE_QUESTION, troubles) });
       const seconds = Math.round((Date.now() - startedAt) / 100) / 10;
       await ctx.runMutation(internal.asks.finish, { askId, answer: inCents({ ...found, seconds }) });
     } catch (e) {
@@ -63,6 +72,7 @@ export const think = internalAction({
       if (!isFromAskJs(e)) troubles.add(e);
     }
     for (const e of troubles) await report(ctx, 'model', e);
+    if (forgot) await report(ctx, 'supermemory', forgot);
   },
 });
 

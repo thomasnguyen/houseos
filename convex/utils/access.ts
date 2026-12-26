@@ -4,7 +4,7 @@
 import type { Doc } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 
-type RefusalKind = 'off' | 'busy' | 'look' | 'missing' | 'bad' | 'stale' | 'fit' | 'failed';
+type RefusalKind = 'off' | 'busy' | 'look' | 'missing' | 'bad' | 'stale' | 'fit' | 'failed' | 'account';
 export const refuse = (kind: RefusalKind, message: string) => ({ ok: false as const, kind, message });
 export type Refusal = ReturnType<typeof refuse>;
 

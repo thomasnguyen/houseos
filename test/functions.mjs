@@ -44,10 +44,20 @@ export const PUBLIC = {
   },
   'asks.get': { use: 'edit', args: ({ slug, askId }) => ({ slug, askId }) },
   'voice.token': { use: 'edit', args: door },
+  'memory.show': { use: 'edit', args: door },
+  'memory.forget': { use: 'edit', args: door },
+  'accounts.keep': { use: 'edit', args: ({ slug }) => ({ slug, token: 'a.made-up.token' }) },
 
   'houses.create': { use: 'none', args: ({ visitor, house }) => ({ visitor, house }) },
+  // Whose houses these are comes from the token, once its signature is checked
+  'accounts.list': { use: 'none', args: () => ({ token: 'a.made-up.token' }) },
+  'accounts.remove': { use: 'none', args: () => ({ id: 'kept1', token: 'a.made-up.token' }) },
   'status.get': { use: 'none', args: () => ({}) },
 };
+
+// Which of Convex's three kinds of function this is
+export const kindOf = (name) =>
+  /^(voice|memory|accounts)\./.test(name) ? 'action' : /\.(get|list|fit)$/.test(name) ? 'query' : 'mutation';
 
 // The web addresses the server answers by itself. None of them takes a house's link.
 export const ROUTES = ['GET /health', 'POST /photon/webhook'];

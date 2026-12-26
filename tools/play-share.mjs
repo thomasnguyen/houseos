@@ -6,7 +6,7 @@
 // Either way the shops, the AI and the speech service are stand-ins. What passes here says nothing about Firecrawl, the AI, AssemblyAI or Sentry.
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { PUBLIC, isRefused } from '../test/functions.mjs'
+import { PUBLIC, isRefused, kindOf } from '../test/functions.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -165,7 +165,7 @@ for (const [size, other] of [[DESK, PHONE], [PHONE, DESK]]) run(`view-only link 
   await v.page.evaluate(async (url) => { const h = window.__house, r = h.floors.flatMap((f) => f.rooms).find((r) => r.room.name === 'Living room').room, A = h.arranger; for (const act of ['turn', 'lock', 'keep', 'back', 'undo', 'redo', 'paste']) A.act(act); await A.attempt(r, { ...r, items: r.items.slice(1) }, [], r.items[1].id); const t = new DataTransfer(); t.setData('text', url); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true })); document.querySelector('#orb').click(); document.querySelector('#linkbtn').click() }, shop('fits')); await wait(300); await same('buttons pressed from a script'); await hidden('after that too')
 
   // the page is not what keeps the house safe: every function, called from the viewer's page with the only link it has
-  const r = await v.data(), args = { slug: view, visitor: 'forged-visitor-secret', house: null, room: r, piece: r.items.find((i) => i.type === 'sofa'), version: 1, productId: 'none', askId: 'none' }, calls = Object.entries(PUBLIC).filter(([, p]) => p.use === 'edit').map(([name, p]) => ({ name, kind: name === 'voice.token' ? 'action' : /\.(get|fit)$/.test(name) ? 'query' : 'mutation', args: p.args(args) }))
+  const r = await v.data(), args = { slug: view, visitor: 'forged-visitor-secret', house: null, room: r, piece: r.items.find((i) => i.type === 'sofa'), version: 1, productId: 'none', askId: 'none' }, calls = Object.entries(PUBLIC).filter(([, p]) => p.use === 'edit').map(([name, p]) => ({ name, kind: kindOf(name), args: p.args(args) }))
   const answers = await v.page.evaluate(async (calls) => { const lib = await import(location.origin + '/vendor/live.js'), c = window.__convex || new lib.ConvexClient((await (await fetch('/live.json')).json()).convexUrl), out = []; for (const { name, kind, args } of calls) { const [m, f] = name.split('.'); out.push([name, await c[kind](lib.anyApi[m][f], args)]) } return out }, calls); assert(answers.length >= 9); /* the real Convex here has no key for speaking, and says so before it looks at the link. tools/play-convex.mjs asks with a key */ for (const [name, got] of answers) assert(isRefused(got) || (REAL && name === 'voice.token' && got.kind === 'off'), `${name} let a viewer in: ${JSON.stringify(got)}`); await same('forged calls'); assert.equal(flat(await back.room(slug, 'Living room')), was, 'and the server has the same room')
 
   // what the editor does still arrives

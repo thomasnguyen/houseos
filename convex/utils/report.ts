@@ -6,7 +6,7 @@ import { PartnerError } from './partner';
 
 const PATIENCE = 5_000; // ms
 
-type Partner = 'firecrawl' | 'model' | 'assemblyai';
+type Partner = 'firecrawl' | 'model' | 'assemblyai' | 'supermemory';
 
 // Called after the person has their answer. It never throws: a failed report must not become a second failure.
 export async function report(ctx: ActionCtx, partner: Partner, e: unknown): Promise<void> {

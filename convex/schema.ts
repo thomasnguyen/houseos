@@ -2,6 +2,7 @@
 //   products  a shop's page, read once by Firecrawl for every house that asked, and believed only where plain code can point at the words
 //   rooms     a house is split into its rooms, so two people working in two rooms never get in each other's way. Each save carries a version
 //   asks      what someone typed or said, and an answer that has already passed the same fit check as a hand-made change
+//   kept      the houses someone who signed in chose to find again on another device
 //   presence  who is here and what they hold, live
 // Every screen is a subscription, so a change shows up everywhere at once. Every argument is validated (utils/shapes.ts), every paid call is limited three ways (utils/limits.ts),
 // and every id a browser sends is checked against the link it came with (utils/access.ts).
@@ -19,6 +20,8 @@ export default defineSchema({
     viewSlug: v.optional(v.string()),
     pendingEditSlug: v.optional(v.string()),
     name: v.string(),
+    remembers: v.optional(v.boolean()), // Supermemory was sent a request from here, and nobody has cleared it since
+    forgotten: v.optional(v.number()), // how often what it remembered was cleared. Part of the name it is kept under (memory.ts)
     floors: v.array(v.object({ id: v.string(), name: v.string() })),
   })
     .index('by_slug', ['slug'])
@@ -90,12 +93,21 @@ export default defineSchema({
     roomId: v.string(),
     request: v.string(),
     selected: textOrNull,
+    memory: v.optional(v.string()), // where Supermemory has this house's earlier requests, if there are any
     startedAt: v.number(),
     status: v.union(v.literal('thinking'), v.literal('ready'), v.literal('failed')),
     message: v.optional(v.string()),
     // Loose on purpose: answers saved before the shape was written down must not block a deploy. asks.finish checks each new one.
     answer: v.optional(v.any()),
   }).index('by_startedAt', ['startedAt']),
+
+  // A house in someone's account (accounts.ts). `userId` is WorkOS's id for the person: no name and no email address is stored. `slug` is the edit
+  // link they held when they kept it, so replacing the link ends the account's access.
+  kept: defineTable({
+    userId: v.string(),
+    houseId: v.id('houses'),
+    slug: v.string(),
+  }).index('by_userId_and_houseId', ['userId', 'houseId']),
 
   // A chat with HouseOS on someone's phone, and the house it is about. `slug` is the link that was sent, so replacing the link ends the chat's access.
   chats: defineTable({

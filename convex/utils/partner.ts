@@ -11,23 +11,30 @@ export class PartnerError extends Error {
   }
 }
 
-export async function post(
+export const post = (
   url: string,
   authorization: string,
   body: unknown,
   ms: number,
   cancel?: AbortSignal, // when the answer is no longer needed
+) => {
+  const headers = { 'content-type': 'application/json', authorization };
+  return call(url, { method: 'POST', headers, body: JSON.stringify(body) }, ms, cancel);
+};
+
+export const get = (url: string, ms: number) => call(url, {}, ms);
+
+async function call(
+  url: string,
+  request: RequestInit,
+  ms: number,
+  cancel?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), ms);
   const signal = cancel ? AbortSignal.any([stop.signal, cancel]) : stop.signal;
   try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization },
-      body: JSON.stringify(body),
-      signal,
-    });
+    const response = await fetch(url, { ...request, signal });
     if (!response.ok) throw new PartnerError(troubleFor(response.status), response.status);
     const answer: unknown = await response.json();
     if (!answer || typeof answer !== 'object') throw new PartnerError('error', response.status);
@@ -41,7 +48,7 @@ export async function post(
   }
 }
 
-function troubleFor(status: number): Trouble {
+export function troubleFor(status: number): Trouble {
   switch (status) {
     case 408:
     case 504:

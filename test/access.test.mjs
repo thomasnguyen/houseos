@@ -18,6 +18,8 @@ const json = (file) => JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 process.env.FIRECRAWL_API_KEY = process.env.ASSEMBLYAI_API_KEY = 'made-up';
+process.env.SUPERMEMORY_API_KEY = 'made-up';
+process.env.WORKOS_CLIENT_ID = 'client_made_up';
 process.env.ASSEMBLYAI_LLM_URL = 'https://gateway.invalid';
 let fetched = 0;
 console.warn = () => {}; // the server's own log lines
@@ -106,6 +108,7 @@ function world() {
       { _id: 'ask1', houseId: 'house1', roomId, status: 'ready', answer: { reply: 'A private answer' } },
     ],
   };
+  tables.kept = [{ _id: 'kept1', userId: 'user_ann', houseId: 'house1', slug: EDIT }];
   const touched = []; // everything that was written, planned or counted
   const query = (table) => {
     let rows = tables[table];
@@ -269,6 +272,47 @@ for (const [name, { use }] of Object.entries(PUBLIC)) {
   assert.equal(odd.name, 'A B' + 'x'.repeat(17), 'one short line, nothing invisible');
   assert.equal(odd.face, given.face, 'a face we do not have is no face');
   assert.equal((await beat({ name: ' \u200b ' })).name, given.name, 'an empty name is no name');
+}
+// ---------- the houses in someone's account ----------
+{
+  const { ctx, tables, touched } = world();
+  const run = (name, args) => functions[`accounts.${name}`]._handler(ctx, args);
+  const names = async (userId) => (await run('keptBy', { userId })).map((h) => [h.name, h.slug]);
+  assert.deepEqual(await names('user_ann'), [['Home', EDIT]]);
+  assert.deepEqual(await names('user_ben'), [], 'nobody sees another person’s houses');
+  assert.equal((await run('drop', { userId: 'user_ben', id: 'kept1' })).kind, 'missing', 'or takes one out');
+  assert.deepEqual(touched, []);
+  assert(isRefused(await run('add', { userId: 'user_ben', slug: VIEW })), 'a view-only link keeps nothing');
+  assert.equal((await run('add', { userId: 'user_ben', slug: 'x'.repeat(24) })).kind, 'missing');
+  assert((await run('add', { userId: 'user_ann', slug: EDIT })).ok);
+  assert.equal(tables.kept.length, 1, 'kept twice is kept once');
+  assert((await run('add', { userId: 'user_ben', slug: EDIT })).ok);
+  assert.deepEqual(Object.keys(tables.kept.at(-1)).sort(), ['_id', 'houseId', 'slug', 'userId']);
+  tables.houses[0].slug = 'the-link-was-replaced-now';
+  assert.deepEqual(await names('user_ann'), [[null, null]], 'replacing a link shuts an account out as well');
+  const { answer, touched: did } = await call('accounts.keep', EDIT, { token: 'nonsense' });
+  assert.equal(answer.kind, 'account');
+  assert.deepEqual(did, [], 'something that is no token asks nobody');
+}
+// ---------- what Ask remembers ----------
+{
+  const { ctx, tables } = world();
+  const ask = (request) =>
+    functions['asks.start']._handler(ctx, { slug: EDIT, roomId: room.id, request, visitor: VISITOR });
+  const place = () => functions['memory.lookUp']._handler(ctx, { slug: EDIT });
+  assert.deepEqual(await place(), { ok: true, namespace: null }, 'nothing was asked, so nobody is asked');
+  assert((await ask('We have a cat')).ok);
+  assert.equal(tables.asks.at(-1).memory, undefined, 'the first request has nothing to look up');
+  assert((await ask('A new table')).ok);
+  const { namespace } = await place();
+  assert.equal(namespace, 'house-house1-0');
+  assert(![EDIT, VIEW].some((s) => namespace.includes(s)), 'the link is not in the name');
+  assert.equal(tables.asks.at(-1).memory, namespace);
+  assert.equal((await functions['memory.startOver']._handler(ctx, { slug: EDIT })).namespace, namespace);
+  assert((await functions['memory.isCurrent']._handler(ctx, { houseId: 'house1', namespace })) === false);
+  assert.deepEqual(await place(), { ok: true, namespace: null });
+  const { memory } = await functions['asks.material']._handler(ctx, { askId: tables.asks.at(-1)._id });
+  assert.equal(memory, null, 'a request from before it was cleared no longer looks there');
 }
 // ---------- the view-only link itself ----------
 {

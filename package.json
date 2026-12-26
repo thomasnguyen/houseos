@@ -36,12 +36,15 @@
     "@photon-ai/convex": "^0.3.1",
     "@sentry/browser": "^11.29.0",
     "convex": "^1.52.0",
+    "jose": "^6.3.1",
+    "supermemory": "^5.1.7",
     "three": "^0.160.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@revyl/verify": "^0.9.4",
     "@types/node": "^26.6.12",
+    "@workos-inc/authkit-js": "^0.20.5",
     "axe-core": "4.10.3",
     "esbuild": "0.27.0",
     "playwright-core": "^1.66.1",
