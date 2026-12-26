@@ -50,8 +50,9 @@ export default defineSchema({
     houseId: v.id('houses'),
     visitor: v.string(),
     publicId: v.string(),
-    name: v.string(),
+    name: v.string(), // theirs, or one the server gave them
     colour: v.string(),
+    face: v.optional(v.string()), // one of the pictures in web/faces
     roomId: textOrNull,
     pieceId: textOrNull,
     looking: v.optional(v.boolean()), // came by a view-only link

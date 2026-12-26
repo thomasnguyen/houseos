@@ -7,11 +7,13 @@
   <a href="https://determined-okapi-225.convex.site/?showroom"><img src="https://img.shields.io/badge/%E2%96%B6%20Live-determined--okapi--225.convex.site-ff6b5e?style=for-the-badge&labelColor=12141f" alt="Live at determined-okapi-225.convex.site"></a>
 </p>
 <p align="center">
+  <a href="https://www.convex.dev"><img src="docs/readme/logo-convex.svg" alt="Convex" height="52"></a>
+  <a href="https://firecrawl.dev"><img src="docs/readme/logo-firecrawl.svg" alt="Firecrawl" height="52"></a>
+  <a href="https://www.assemblyai.com"><img src="docs/readme/logo-assemblyai.svg" alt="AssemblyAI" height="52"></a>
+  <a href="https://sentry.io"><img src="docs/readme/logo-sentry.svg" alt="Sentry" height="52"></a>
+</p>
+<p align="center">
   <img src="https://img.shields.io/badge/three.js-r160-1c2030?style=for-the-badge&labelColor=12141f&logo=threedotjs&logoColor=ffb456" alt="three.js r160">
-  <img src="https://img.shields.io/badge/Convex-1.52-1c2030?style=for-the-badge&labelColor=12141f&logo=convex&logoColor=8fb0ff" alt="Convex 1.52">
-  <img src="https://img.shields.io/badge/Firecrawl-1c2030?style=for-the-badge&labelColor=12141f" alt="Firecrawl">
-  <img src="https://img.shields.io/badge/AssemblyAI-1c2030?style=for-the-badge&labelColor=12141f" alt="AssemblyAI">
-  <img src="https://img.shields.io/badge/Sentry-1c2030?style=for-the-badge&labelColor=12141f&logo=sentry&logoColor=ffb456" alt="Sentry">
   <img src="https://img.shields.io/badge/TypeScript-7-1c2030?style=for-the-badge&labelColor=12141f&logo=typescript&logoColor=8fb0ff" alt="TypeScript 7">
   <img src="https://img.shields.io/badge/Node-22-1c2030?style=for-the-badge&labelColor=12141f&logo=nodedotjs&logoColor=ffb456" alt="Node 22">
   <a href="https://github.com/thomasnguyen/houseos/actions/workflows/checks.yml"><img src="https://github.com/thomasnguyen/houseos/actions/workflows/checks.yml/badge.svg" alt="CI status"></a>

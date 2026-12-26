@@ -177,10 +177,11 @@ function world() {
 }
 
 // One call, in a world of its own. An error is an answer too: it must not give anything away either.
-async function call(name, slug) {
+async function call(name, slug, more = {}) {
   const { ctx, touched, tables } = world();
   const ids = { productId: 'product1', askId: 'ask1', version: 1 };
   const args = PUBLIC[name].args({ slug, visitor: VISITOR, house, room, piece, ...ids });
+  Object.assign(args, more);
   const shape = argsOf(name);
   assert.equal(wrongWith(shape, copy(args)), null, name + ': the call itself must be right');
   fetched = 0;
@@ -256,6 +257,18 @@ for (const [name, { use }] of Object.entries(PUBLIC)) {
   );
   const editor = (await call('presence.beat', EDIT)).tables.presence.at(-1);
   assert.equal(editor.looking, false);
+}
+// ---------- a name and a face ----------
+{
+  const beat = async (more) => (await call('presence.beat', EDIT, more)).tables.presence.at(-1);
+  const given = await beat({});
+  assert(given.name && given.name !== 'Maple' && given.face, 'nobody picked: a free name with a face');
+  const mom = await beat({ name: '  Mom ', face: 'mom' });
+  assert.deepEqual([mom.name, mom.face, mom.colour], ['Mom', 'mom', '#6fb98f'], 'the colour comes with the face');
+  const odd = await beat({ name: 'A\u202e\n\u0000B' + 'x'.repeat(400), face: '../../secret' });
+  assert.equal(odd.name, 'A B' + 'x'.repeat(17), 'one short line, nothing invisible');
+  assert.equal(odd.face, given.face, 'a face we do not have is no face');
+  assert.equal((await beat({ name: ' \u200b ' })).name, given.name, 'an empty name is no name');
 }
 // ---------- the view-only link itself ----------
 {

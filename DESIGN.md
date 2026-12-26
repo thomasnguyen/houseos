@@ -42,7 +42,8 @@ glows, and it is never amber-for-new: no price and no count sits on it.
   chips, the one card in the slot, the bar on a piece, a menu) is night glass (`--glass`): dark, blurred, a 1 px
   cream hairline, never a glowing or coloured edge, the lamp in the dock excepted (brief 07): it is a light with a
   source. Never more than the bar and one card over the house at once; the lamp's line takes the chips' place and is
-  not a card. No gradient buttons, no sparkle icons, no chat bubbles, no avatar, no purple. Nothing in the dock is
+  not a card. No gradient buttons, no sparkle icons, no chat bubbles, no avatar for the assistant (people
+  in a shared house do have small faces), no purple. Nothing in the dock is
   filled; the text line inside the lamp's line is the only filled surface.
 - No pure black (`#000`) and no pure white anywhere. No neon outline on the house. No light without a source.
 - No daylight state, no theme switch. The panel does not get a light mode.

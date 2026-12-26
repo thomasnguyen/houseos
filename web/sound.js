@@ -57,11 +57,11 @@ export function tine(e, t, { f, level, decay = .7, bright = .16, soft = .004, ou
 }
 // a lamp comes on: the switch, then a warm hum that blooms and settles. `up`: which note of a quiet chord the hum leans on
 const CHORD = [146.8, 220, 185, 293.7, 246.9, 220, 370, 293.7];
-export function lamp(e, t, { n = 0, level = 1, last = false, click = true, out = e.hand, pan = 0, keep = 0 } = {}) {
+export function lamp(e, t, { n = 0, level = 1, glow = 1, last = false, click = true, out = e.hand, pan = 0, keep = 0 } = {}) {
   if (click) strike(e, t, { f: 1500 * wide(e, 90), level: .05 * level, modes: [[1, 1, .016], [2.4, .4, .008]], click: .7, hz: 2600, out, pan, keep });
   const len = last ? 3.4 : 1.7, at = t + .11, end = at + len, f = last ? 73.4 : CHORD[n % CHORD.length]; if (!e.voice(at, end, keep)) return false; // the light itself is late by the same 110 ms: film.js, the held breath
   const [to, extra] = place(e, out, pan), g = vol(e), b = band(e, 'lowpass', 1400, .5), nodes = [g, b, ...extra]; b.frequency.setValueAtTime(last ? 1500 : 1700, at); b.frequency.setTargetAtTime(last ? 640 : 420, at + .05, .22); b.connect(g).connect(to);
-  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime((last ? .15 : .05) * level, at + .07); g.gain.setTargetAtTime((last ? .05 : .016) * level, at + .07, .2); g.gain.setTargetAtTime(0, at + len * .45, len * .13);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime((last ? .15 : .05) * level * glow, at + .07); g.gain.setTargetAtTime((last ? .05 : .016) * level * glow, at + .07, .2); g.gain.setTargetAtTime(0, at + len * .45, len * .13);
   let first = null; for (const [type, ratio, share] of last ? [['triangle', 1, .55], ['sine', 2, .8], ['sine', 3, .5], ['sine', 4, .55]] : [['triangle', 1, .7], ['sine', 1.003, .6], ['sine', 2, .22]]) { const o = osc(e, type, f * ratio), m = vol(e, share); o.connect(m).connect(b); o.start(at); o.stop(end); nodes.push(m); if (first) nodes.push(o); else first = o; }
   tidy(first, ...nodes); return true;
 }
