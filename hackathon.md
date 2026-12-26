@@ -2,7 +2,7 @@
 
 - **Project:** HouseOS
 - **Event:** Build Break
-- **What it does:** The sofa fits the room. It won't fit through the door. Everyone finds that out on delivery day, with two people holding it in the hall. HouseOS tells you before you pay. Paste a link from a furniture shop: it reads the real size, stands the piece in a 3D copy of your home, checks your own doors on the way in, and answers in one line: "Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door is 80 cm wide." Send the house to the person you live with and move things together, live. Or just say "make it cosier for movie nights" and watch the room change, because even the AI is only allowed to suggest what fits.
+- **What it does:** The sofa fits the room. It won't fit through the door. Everyone finds that out on delivery day, after weeks of arguing about it with the people they live with. HouseOS settles both before you pay. Paste a link from a furniture shop: it reads the real size, stands the piece in a 3D copy of your home, checks your own doors on the way in, and answers in one line: "Fits the kids' room, but not through the door. Its smallest side is 82.9 cm, and the door is 80 cm wide." Send the house to your partner, or to Mom and Dad, and plan it together, live: everyone sees the same room, so nobody has to imagine it, or win the argument. Or just say "make it cosier for movie nights" and watch it change: even the AI may only suggest what fits.
 - **Live app:** https://determined-okapi-225.convex.site/?showroom
 - **Repo:** https://github.com/thomasnguyen/houseos
 - **Frontend:** Convex static hosting (`@convex-dev/static-hosting`), same address as the live app
@@ -13,7 +13,7 @@
 - **Auth:** a house opens with a random edit link or a view-only link; signing in with WorkOS AuthKit is optional and keeps your houses
 - **AI models:** assemblyai-stt-3-7-realtime-agent (AssemblyAI streaming), gpt-oss-120b with llama-4-scout as backup (Cloudflare Workers AI, or AssemblyAI's LLM Gateway when its key is set)
 - **Started:** 2026-12-22T09:48:47Z
-- **Last updated:** 2026-12-26T20:30:00Z
+- **Last updated:** 2026-12-26T20:10:00Z
 
 ## What is new here
 
@@ -21,13 +21,13 @@ A picture of a sofa in your room answers "do I like it?". HouseOS answers "can I
 
 - **The real size, from the shop's own words,** or a question back to you when the page isn't clear.
 - **Known doors and the spot:** known doors on the way in, room to open them, and a clear path left to everything else.
-- **One set of rules for everybody.** A hand, a shop's link, the person you live with and the AI all get the same answer from the same code, and none of them can talk their way past it.
+- **One set of rules for everybody.** You, your partner, a shop's link and the AI all get the same answer from the same code, and nobody can talk their way past it. It is the house that says no, not the person you love.
 
 The door check follows known doors, for a piece carried straight and in one part; you can add one stairway or hallway opening you measured. A missing route is flagged. Beds and rugs are left out, as their packed shape can differ. Stair slopes, landings and corners are not checked.
 
 ## Review it in two minutes
 
-1. Open the [kids' room](https://determined-okapi-225.convex.site/?focus=room:Kids%27%20room), press **Try a sofa**, pick **IKEA Kivik**, then **Find a place for it**. There is room for it, and the door is marked in red. Press **Check a stairway or hallway opening** and enter 75 cm wide by 200 cm high: the measured opening is too small, too.
+1. Open the [kids' room](https://determined-okapi-225.convex.site/?focus=room:Kids%27%20room), press **Try a sofa**, pick **IKEA Kivik**, then **Find a place for it**. There is room for it, and the door is marked in red.
 2. Press **Share this house** and open the link on your phone. Move a chair on one screen and watch the other.
 3. Press **Ask** and type or say "Make the walls green".
 4. Now try to break it: drag a sofa into a doorway. It is refused, and told why.
@@ -73,7 +73,7 @@ A lit two-floor home you walk through. Pick up, turn, lock, swap and undo anythi
 
 ### 2026-12-24 - 62fd233 to d57bd56: everything moves to Convex
 
-Rooms, people, links, voice and error reports, all live. One test plays the whole backend on a real local Convex with two people in one house (`tools/play-convex.mjs`).
+Two people can now plan one home from two places. Rooms, people, links and voice are all live; one test plays it with two people on a real local Convex (`tools/play-convex.mjs`).
 
 ### 2026-12-24 - 571b0ae to df14b54: tested on shops, not on demos
 
@@ -85,7 +85,7 @@ Site and backend both on Convex. A chair moved in one window moved in the other.
 
 ### 2026-12-24 - 1be9aef to a141e52: share it without giving it away
 
-A view-only link beside the edit link. Five forged edits on the live site: five refused (`convex/utils/access.ts`).
+Let the family look before you let them move the sofa: a view-only link beside the edit link. Five forged edits on the live site: five refused (`convex/utils/access.ts`).
 
 ### 2026-12-24 - 7be23b8 to d53c45d: a real home, not a sample
 
@@ -113,16 +113,16 @@ HouseOS follows known doors from outside, or from the stairs, to the room and ma
 
 ### 2026-12-25 - usable without a mouse
 
-Page regions for screen readers, a focus ring that was missing on two boxes, WCAG 2.2 rules at three widths, and the whole sofa journey played with a keyboard alone (`tools/check-keyboard.mjs`).
+WCAG 2.2 rules at three widths, and the whole sofa journey played with a keyboard alone (`tools/check-keyboard.mjs`).
 
 ### 2026-12-25 - ask by text message
 
-A chat tied to a house by its link, answers in words from the same fit check; floods go unanswered (`convex/chats.ts`, `test/texting.test.mjs`).
+In the shop, unsure? Text the link and your house answers, from the same fit check (`convex/chats.ts`, `test/texting.test.mjs`).
 
 ### 2026-12-26 - one key moves the model
 
-With a key for AssemblyAI's LLM Gateway, Ask runs there; without one, on Cloudflare Workers AI. Both take the same path through the fit check, with a backup model behind each (`convex/convex.config.ts`, `convex/model.ts`).
+With a key for AssemblyAI's LLM Gateway, Ask runs there; without one, on Cloudflare Workers AI, with a backup model behind each (`convex/convex.config.ts`, `convex/model.ts`).
 
 ### 2026-12-26 - it remembers, and so does your account
 
-What Ask remembers, and My houses; forged and broken sign-ins are refused (`tools/play-partners.mjs`, `test/partners.test.mjs`).
+Tell it about the cat once. Memory anyone in the house can see and clear, and My houses on any device; forged sign-ins are refused (`tools/play-partners.mjs`, `test/partners.test.mjs`).
