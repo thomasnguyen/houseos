@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Signing in to HouseOS</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; box-sizing: border-box; background: #0d0e16; color: #f4ead9; font: 500 15px/1.45 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; text-align: center; }
+  h1 { margin: 0; font-size: 17px; font-weight: 650; } p { margin: 0; max-width: 340px; color: #b9b0a4; } a { display: inline-block; padding: 11px 18px; border-radius: 12px; background: #f4ead9; color: #14151d; font-weight: 600; text-decoration: none; } a:focus-visible { outline: 2px solid #ffb456; outline-offset: 3px; } [hidden] { display: none !important; }
+</style>
+<main><h1 id="head" role="status">Signing you in</h1><p id="why" hidden>Nothing has changed, and your links work as before.</p><p id="way" hidden><a id="back" href="/?showroom">Back to the house</a></p></main>
+<script type="module">
+  // WorkOS sends people back here (web/account.js). The house itself never sees the code.
+  const failed = (to) => { document.getElementById('head').textContent = 'You are not signed in'; for (const id of ['why', 'way']) document.getElementById(id).hidden = false; if (to) document.getElementById('back').href = to; };
+  try {
+    const { comeBack } = await import('./account.js'), { to, failed: no } = await comeBack();
+    if (no) failed(to); else { try { sessionStorage.setItem('houseos-show-houses', '1'); } catch {} location.replace(to); }
+  } catch (e) { console.warn(e); failed(); }
+</script>
+</html>

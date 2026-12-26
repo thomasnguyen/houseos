@@ -149,7 +149,7 @@ export function createStart({ draw, show, house, view, link = () => '' }) {
 
   return {
     paint, leave, get mode() { return mode; }, get making() { return making; }, get caption() { return caption; }, get staged() { return staged; }, short: () => short(name()),
-    get at() { return at; }, get busy() { return !!mode || !!going; }, get resting() { return resting; }, get own() { return at === 'mine'; }, get dressed() { return at === 'sample' || (at === 'live' && dressed(house())); }, get key() { return key(); }, name, share, live: () => sets.live, say(t) { notes = [t]; draw(); }, get coming() { return coming; }, // coming: the house a build is on its way to
+    get at() { return at; }, get busy() { return !!mode || !!going; }, get resting() { return resting; }, get own() { return at === 'mine'; }, get changed() { const s = sets[at]; return at !== 'live' && !!s?.fresh && JSON.stringify(s.house) !== s.fresh; }, /* a house without a link that is not as it was opened */ get dressed() { return at === 'sample' || (at === 'live' && dressed(house())); }, get key() { return key(); }, name, share, live: () => sets.live, say(t) { notes = [t]; draw(); }, get coming() { return coming; }, // coming: the house a build is on its way to
     // which house the page opens on: the one the address names (coming back from the workbench), else the one that was in view
     first(sample, shared) {
       const want = new URLSearchParams(location.hash.slice(1)).get('house') || store(() => localStorage.getItem(SEEN)), mine = kept(); sets.sample = { fresh: JSON.stringify(sample), house: sample, view: null }; if (mine) sets.mine = { fresh: JSON.stringify(mine), house: mine, view: null };

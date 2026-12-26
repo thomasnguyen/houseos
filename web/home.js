@@ -7,6 +7,7 @@ import { createLamp } from './lamp.js';
 import { createLive, slugIn, brokenIn } from './live.js';
 import { createLink, price } from './link.js';
 import { createShare } from './share.js';
+import { createKeeps } from './keeps.js';
 import { begin, hush } from './errors.js';
 const C = window.Core, $ = (s) => document.querySelector(s), body = document.body, q = new URLSearchParams(location.search);
 // ?showroom&link=<a shop's address>, from the landing page. It is taken out of the address at once, so a reload does not read it again. ours: it came from our own page
@@ -36,6 +37,7 @@ const dock = createDock({ start, view: () => view, draw: () => draw(), quiet: ()
 const lamp = createLamp({ cue, hush: hushed, start, dock, at: () => at(), draw: (calm) => house && draw(calm), view: () => view, hands, catalog: () => catalog, worth, live, money, esc, count, other: () => link.shut(false, true) });
 const link = createLink({ cue, live, dock, at: () => at(), draw: (calm) => house && draw(calm), view: () => view, hands, esc, tell, clear: () => lamp.dismiss(), keys: (on) => lamp.keys(on), other: () => lamp.shut() });
 const share = createShare({ live, at: () => at(), view: () => view, dock, esc, C });
+const keeps = createKeeps({ live, at: () => at(), start, dock, esc, hush, other: () => { share.shut(false); lamp.shut(); } });
 // what is in view, once, for everything that draws it
 function at() {
   const f = view ? view.focus : { level: 'house', floor: null, room: null }, floor = f.floor == null ? null : house.floors[f.floor], room = floor && f.room ? floor.rooms.find((r) => r.id === f.room) : null, id = hands()?.selected;
@@ -46,7 +48,7 @@ function at() {
 function draw(calm) { // calm: the camera is about to travel, or to be placed, and takes the new frame by itself
   if (view) { lamp.heed(); link.heed(); } const w = at(), { level, room, piece } = w; body.classList.remove('lv-house', 'lv-floor', 'lv-room'); body.classList.add('lv-' + level); body.classList.toggle('look', w.look); // look: this house came by a view-only link
   if (level !== 'house') turn = false; if (piece && !picked) { picked = true; once('localStorage', 'showroom-picked'); }
-  link.paint(); share.paint(); dock.paint(w); lamp.paint(); start.paint(); hands()?.paint(room); dock.lay(w); dock.fit(piece ? piece.id : null, hands()?.picks); hands()?.slideCards(); quiet(); lamp.after(); shots(); live.here(w.room?.id, piece?.id); live.poke();
+  link.paint(); share.paint(); keeps.paint(); dock.paint(w); lamp.paint(); start.paint(); hands()?.paint(room); dock.lay(w); dock.fit(piece ? piece.id : null, hands()?.picks); hands()?.slideCards(); quiet(); lamp.after(); shots(); live.here(w.room?.id, piece?.id); live.poke();
   if (!calm && view && start.mode !== 'load' && start.mode !== 'build') view.refit(); // only when the free part of the window changed
 }
 // the one line over the chips: what a scan had to say, or how to begin
@@ -71,7 +73,7 @@ for (const box of [$('#chips'), $('#slot')]) {
   box.addEventListener('pointerleave', () => { if (view && !start.busy && view.focus.level !== 'room') view.hint(null); });
 }
 addEventListener('keydown', (e) => { // Escape goes one step at a time; the menu, the lamp and the start step answer it before this
-  if (start.busy) return; const out = e.key === 'Escape'; if (out && share.open) return; if (out && dock.sheetOpen && !view?.held) return dock.toggle(false);
+  if (start.busy) return; const out = e.key === 'Escape'; if (out && (share.open || keeps.open)) return; if (out && dock.sheetOpen && !view?.held) return dock.toggle(false);
   if (hands()?.key(e)) return; if (out && view && view.focus.level !== 'house') view.back();
 });
 addEventListener('resize', () => { if (house) draw(); });
@@ -100,7 +102,7 @@ try {
     start.stage(v, make); if (got && !got.h) tell(got.e ? 'The shared house can’t be reached right now. This is the sample house.' : 'No house was found behind this link. Part of it may be missing, so ask for it again. This is the sample house.', { ms: 0, ...(got.e ? { label: 'Try again', act: () => location.reload() } : {}) });
     if (got?.h && live.locked(got.h)) tell('This is a view-only link. You can look around, but not change anything. What others change shows up here.', { ms: 12000 });
     if (brokenIn(location.search)) tell('This link is incomplete, so it opens no house. Ask for it again. This is the sample house.', { ms: 0 });
-    (window.requestIdleCallback || setTimeout)(async () => { await down; await offers; link.begin(); if (live.there) draw(); if (await live.start()) { draw(); if (sent) link.arrive(sent, ours); } }); // after the first picture: the house never waits for the server
+    (window.requestIdleCallback || setTimeout)(async () => { await down; await offers; link.begin(); if (live.there) draw(); if (await live.start()) { draw(); keeps.returned(); if (sent) link.arrive(sent, ours); } }); // after the first picture: the house never waits for the server
     if (view.focus.level === 'house' && !start.busy && once('localStorage', 'showroom-turned')) { turn = true; quiet(); $('#c').addEventListener('pointerdown', () => { turn = false; quiet(); }, { once: true }); }
   } catch (e) { console.warn(e); clearTimeout(late); view = null; start.failed(); plain('<p>This browser can’t draw the 3D house. The plan view still works.</p><a class="btn main" href="workbench.html">Open the plan view</a>'); }
 } catch (e) { console.warn(e); clearTimeout(late); start.failed(); plain('<p>The showroom didn’t load. Check the connection and reload.</p><button class="btn main" id="again">Reload</button>'); }
