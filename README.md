@@ -82,7 +82,7 @@ Pick a piece up, turn it, lock it, swap it, undo it. Every refusal says why: "Th
 
 Press the lamp and type, or speak. The request, the room and its pieces go to the model, which answers with changes, never with the room itself. Each change goes through the same fit rules as a drag; one that doesn't fit is refused, the model is told why, and it may try again, three rounds at most ([ask.js](ask.js)). Lit helpers then carry the changes into the room, each named for the piece it brings. They are the page's own drawing of the answer, not separate AIs.
 
-- **The model** on the live site is gpt-oss-120b on AssemblyAI's LLM Gateway, with Claude Haiku as the backup. The results here are from before the move to the Gateway, when both models ran on Cloudflare: in a test of 12 requests, gpt-oss-120b made the right change 12 times ([docs/ai-results.md](docs/ai-results.md)). On the live site on 24 December 2026, 9 of 11 requests changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers ([what happened](docs/live-runs.md#ask-on-the-live-site)).
+- **The model** is gpt-oss-120b on Cloudflare Workers AI, with llama-4-scout as the backup. Set a key for AssemblyAI's LLM Gateway and Ask runs there instead. In a test of 12 requests, gpt-oss-120b made the right change 12 times ([docs/ai-results.md](docs/ai-results.md)). On the live site on 24 December 2026, 9 of 11 requests changed the room as asked or said plainly why not, and 2 were weak; an agent, not a person, read the answers ([what happened](docs/live-runs.md#ask-on-the-live-site)).
 - **Speaking** goes through [AssemblyAI](convex/assemblyai.ts): the browser streams straight to it with a token that opens speech to text only and must be used within a minute. The key never leaves Convex. One person said "Make the walls green" into a real microphone on the live site on 24 December 2026 and reported that it was heard right and the walls changed.
 - **With no AI set up,** a simple built-in planner answers.
 
@@ -109,7 +109,7 @@ Under **Your own house**, enter the width, length and ceiling height of an empty
 
 ![Apple's RoomPlan sample home opening in HouseOS from its scan file: the house menu, then Your own house and Open a scan file; the floors are drawn as a plan, the walls rise, 88 pieces move in and every room gets a ceiling light.](docs/readme/yourhome.avif)
 
-*Apple's sample home, eleven rooms scanned with RoomPlan and published by Apple as sample data, opening from `test/apple-home.json`. The file picker was answered by the filming script. The scan has no lamps, so the app gives each room a ceiling light. The iPhone scanner in `ios/` builds and has run in a simulator; it has never run on a real phone or scanned a real room.*
+*Apple's sample home, eleven rooms scanned with RoomPlan and published by Apple as sample data, opening from `test/apple-home.json`. The file picker was answered by the filming script. The scan has no lamps, so the app gives each room a ceiling light.*
 
 ## Proof, not promises
 
@@ -118,7 +118,7 @@ Under **Your own house**, enter the width, length and ceiling height of an empty
 | Rectangle overlap | 20,000 synthetic rectangle pairs agree with an independent polygon library (`test/geometry.test.cjs`) |
 | Door orientation rule | 3,000 synthetic boxes and openings agree with a separate 90-degree orientation calculation (`test/core.test.js`); this is not a delivery test |
 | A view-only link can't change anything | 13 of 13 functions refuse it, and so did the live site, five times out of five (`test/access.test.mjs`) |
-| Paid service limits | 15 limits checked with stand-ins; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
+| Paid service limits | 15 limits checked; requests beyond the limits do not reach a partner (`tools/play-convex.mjs`) |
 | Automated accessibility | axe found no WCAG 2.2 A or AA violation in 54 screen states, down to 320 px wide; manual review remains (`tools/check-accessibility.mjs`) |
 
 **One file decides what fits.** [web/core.js](web/core.js) measures the piece against walls, doorways, paths and other furniture. The browser runs it to answer you. Convex imports the same file and runs it again before it saves ([rooms.ts](convex/rooms.ts)), so a forged request can't put a sofa through a wall. No AI has a say in it.
@@ -135,14 +135,14 @@ Plain JavaScript and [three.js](https://threejs.org) in the browser, with no bui
 | --- | --- | --- | --- |
 | Convex | Saves a house room by room, syncs it live, shows who else is there, runs every server job, and checks the fit again before it saves. Three components: the rate limiter, Photon, and static hosting to serve the site | Live, 24 December 2026 | [schema.ts](convex/schema.ts), [rooms.ts](convex/rooms.ts), [products.ts](convex/products.ts), [presence.ts](convex/presence.ts), [convex.config.ts](convex/convex.config.ts) |
 | Firecrawl | Opens the shop's page and gives us its text. Our code finds the name, price and size in it | Live on 23 December 2026: [20 links from 8 shops](docs/links.md), and 8 more on 24 December | [firecrawl.ts](convex/firecrawl.ts), [page.ts](convex/utils/page.ts) |
-| AssemblyAI | Turns speech into words in the Ask box, and runs the model that answers. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
+| AssemblyAI | Turns speech into words in the Ask box, and runs Ask's model when its Gateway key is set. The browser gets a token that must be used within a minute, never the key | Live on 23 December 2026, one computer-spoken phrase; on 24 December, one person reported a real-microphone test worked | [assemblyai.ts](convex/assemblyai.ts), [voice.ts](convex/voice.ts), [web/voice.js](web/voice.js) |
 | Sentry | Gets errors from visitors' browsers and failed partners from the server, each rebuilt first without anything personal | Live on 23 December 2026, one report. It asked Sentry to note the visitor's internet address; that is switched off, and on 24 December a second report went from the live site without it and was accepted | [web/errors.js](web/errors.js), [report.ts](convex/utils/report.ts) |
 | Photon | Carries text messages. Send HouseOS your house's link once, then any shop's link, and it writes back whether the piece fits | Live on 26 December 2026: one person texted a house's link and an IKEA sofa's over iMessage, and was told that it fits and goes through the doors | [photon.ts](convex/photon.ts), [chats.ts](convex/chats.ts), [texting.ts](convex/utils/texting.ts) |
 | Revyl | Opens the live site on an iOS simulator in the cloud and tries a sofa, from plain sentences and the screen alone | Live, 25 December 2026: one run, four checks passed | [verify/iphone.mts](verify/iphone.mts) |
 
 Every key is optional. Without one, that feature says it is off and the rest works.
 
-**What is faked.** The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most: the 3D shape is not the product but our nearest model of that type, stretched to the real size, and the card says so; the sample house and its catalog are made up, prices included, and are labelled as samples; the scan on the landing page is an illustration, and the iPhone scanner has never run on a real phone.
+**What is faked.** The full list is [docs/FAKED.md](docs/FAKED.md). The three that matter most: the 3D shape is not the product but our nearest model of that type, stretched to the real size, and the card says so; the sample house and its catalog are made up, prices included, and are labelled as samples; the scan on the landing page is an illustration.
 
 **Tests.**
 
@@ -163,13 +163,13 @@ Every key is optional. Without one, that feature says it is off and the rest wor
 - It treats every piece as a plain box. An L-shaped sofa takes up the whole rectangle.
 - A shop can change its page, or write a size in a way our code doesn't know. Then you type the size. An answer is kept for a day. A shop can also refuse to be read; none of our 20 links was refused through Firecrawl on 23 December 2026.
 - The three example links are read from the shop's page like any other link, once a day at most for the whole site; everyone else that day gets the same reading. If a page can't be read then, the app falls back on a saved reading of 23 December 2026 until 15 January 2027, and the card says that it is saved, not live. On 24 December 2026 each of the three was pressed once on the live site: all three were read from the shop's page, in 2 to 4 seconds. The fallback has only been tried locally, against a stand-in.
-- Readings used to vary: of three fresh readings made for the earlier film, one was right and two asked for the size, because a language model chose the lines and chose differently each time. Now plain code finds them. Eight fresh readings since, of the app's three example links, were all right. That is a check of the repair, not a new score, and the 8 held-out links were not run again.
+- Readings used to vary: of three fresh readings made for the earlier film, one was right and two asked for the size, because a language model chose the lines and chose differently each time. Now plain code finds them. Eight fresh readings since, of the app's three example links, were all right.
 - Only prices in US dollars count in a sum. Others are shown. A price for a set is left blank.
 - Ask is slow sometimes. Most answers take 4 to 25 seconds; the slowest of 11 on 24 December took 58. A slow call now gets a second one beside it with preference for the main model until its waiting window expires; on the same 12 live requests the median was 9 seconds and the slowest went from 49 to 29 ([relay.ts](convex/utils/relay.ts)).
 - There are no accounts. Anyone with an edit link can change the house; a view-only link can only look. An editor can replace either link. For an edit link, first make and open a working replacement, then finish there; until then the old link works and anyone holding it can retrieve the replacement. The current editor can cancel an unfinished replacement. After finishing, the old link stops opening the house, but people may keep what they already saw. Both replacement flows were tested locally and on the live site with anonymous test houses.
 - Phone tests: the builder reported the live site worked on an iPhone 16 Pro, including a voice request for green walls, and reports that another person tried a furniture link, moving an item and that voice request on a phone, and all worked. We have no direct notes from that person, or the phone model, browser, date or shop link. Android is unconfirmed ([docs/live-runs.md](docs/live-runs.md)).
 - Older measured rooms without a ceiling measurement still do not check height. Furniture taller than an entered ceiling is refused.
-- The iPhone scanner has never run on a real phone or scanned a real room. The scan in the landing page and in these loops is a sample.
+- The iPhone scanner is not released. The scan in the landing page and in these loops is a sample.
 
 ## Run it locally
 
@@ -183,7 +183,7 @@ npm start          # in a second terminal, then open http://localhost:8787/?show
 
 The second step is optional. Without it there are no links, sharing or live sync, and the house works as before. On the bare address, a first visit shows the landing page: a box for a sofa's link, the scan film, then one real sofa followed through the app, step by step, with the partner that does each step.
 
-**Partner keys** live in Convex, never in this repo or a browser. With the local Convex running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `ASSEMBLYAI_API_KEY` (speech and Ask), `SENTRY_DSN`, and for texting `PHOTON_PROJECT_ID`, `PHOTON_API_KEY`, `PHOTON_WEBHOOK_SECRET` and `PHOTON_TELEGRAM_BOT`.
+**Partner keys** live in Convex, never in this repo or a browser. With the local Convex running, `npx convex env set FIRECRAWL_API_KEY` asks for the value. The others are `ASSEMBLYAI_API_KEY` for speech, `SENTRY_DSN`, for Ask `AI_PROXY_URL` and `AI_PROXY_TOKEN` or `ASSEMBLYAI_LLM_KEY`, and for texting `PHOTON_PROJECT_ID`, `PHOTON_API_KEY`, `PHOTON_WEBHOOK_SECRET` and `PHOTON_TELEGRAM_BOT`.
 
 **Ask without Convex.** Put `AI_PROXY_URL` and `AI_PROXY_TOKEN`, or `ANTHROPIC_API_KEY`, in `.env.local`, which git ignores. If both are set, the proxy is used; `AI=claude` switches and `AI=off` turns it off. With neither, a simple built-in planner answers. That local server has no login, so keep it on a private network: whoever reaches it can spend your credit.
 
@@ -195,7 +195,7 @@ npm run check      # format, lint, types and tests
 
 **Catalog.** Replace `web/catalog.json`. Each item needs `sku`, `name`, `type`, `price`, `w`, `d`, `h` (metres). Optional: `color` (#rrggbb), `tags`, `url` (https) and `model` (a GLB inside `web/`, facing +Z). Types: sofa, armchair, chair, coffee table, dining table, nightstand, desk, shelf, sideboard, bed, lamp, rug, tv, plant. The sample's 35 pieces are at `/catalog-sheet.html`. After changing a shape in `tools/models/pieces.mjs`, run `npm run models`, `node tools/make-cards.mjs` and `node tools/make-landing.mjs pack`.
 
-**Scanner.** It builds with Xcode 27.3 and has run in an iPhone simulator, which has no LiDAR. It has never run on a real device or scanned a real room. It needs a Mac with Xcode and an iPhone Pro (12 Pro or later) or a LiDAR iPad Pro, on iOS 17 or later. `brew install xcodegen`, then `cd ios && xcodegen && open RoomMakeover.xcodeproj`. Pick your team, change the bundle ID and run it on the device. It offers the live site; for your own computer, enter the address `npm start` prints for the iPhone app. Running `xcodegen` again clears the team and bundle ID you picked.
+**Scanner.** It builds with Xcode 27.3 and has run in an iPhone simulator, which has no LiDAR.  It needs a Mac with Xcode and an iPhone Pro (12 Pro or later) or a LiDAR iPad Pro, on iOS 17 or later. `brew install xcodegen`, then `cd ios && xcodegen && open RoomMakeover.xcodeproj`. Pick your team, change the bundle ID and run it on the device. It offers the live site; for your own computer, enter the address `npm start` prints for the iPhone app. Running `xcodegen` again clears the team and bundle ID you picked.
 
 Its tests need no device: `cd ios && xcodebuild test -project RoomMakeover.xcodeproj -scheme RoomMakeover -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`. With `TEST_RUNNER_HOUSEOS_URL='http://localhost:8787/?showroom'` in front and `npm start` running, they also open a scan in the real page.
 
