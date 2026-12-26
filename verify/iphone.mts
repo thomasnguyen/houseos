@@ -4,7 +4,7 @@ import { open } from '@revyl/verify';
 
 const SITE = process.env.SITE ?? 'https://determined-okapi-225.convex.site/?showroom';
 
-const phone = await open({ platform: 'ios', app: { bundleId: 'com.apple.mobilesafari' } });
+const phone = await open('safari');
 try {
   await phone.openUrl(SITE);
   await phone.instruction('If Safari shows a welcome or tips screen, close it. Wait until the page has finished loading.');
